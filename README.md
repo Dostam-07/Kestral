@@ -248,5 +248,4 @@ Not yet tested in this environment: macOS and Linux runtime builds, live cloud p
 ## License notices
 
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): runtime, optional local tool, font, and model license notices.
-#   K e s t r a l  
- 
+#
