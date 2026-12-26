@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Kestrel — local-first desktop AI assistant: run commands, open the live dashboard loop">
+  <defs>
+    <style>
+      .t { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+      .m { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Hero background: solid neutral -->
+  <rect width="1200" height="360" fill="#0c1211" rx="0"/>
+
+  <!-- Subtle accent border at top -->
+  <rect x="0" y="0" width="1200" height="6" fill="#08b293"/>
+
+  <!-- accent bar along bottom -->
+  <rect x="0" y="354" width="1200" height="6" fill="#08b293"/>
+
+  <!-- brand mark: simplified Kestrel icon -->
+  <g transform="translate(56 48) scale(0.42)">
+    <path fill="#08b293" d="M10 44C52 40 84 66 98 108C112 146 74 172 70 148C66 122 134 122 130 148C126 172 88 146 102 108C116 66 148 40 190 44M96 156C92 172 80 182 66 188M104 156C108 172 120 182 134 188"/>
+    <circle cx="100" cy="70" r="23" fill="#08b293"/>
+  </g>
+
+  <!-- title + hook -->
+  <text x="152" y="106" class="t" font-size="46" font-weight="600" fill="#e7f1ee">Kestrel</text>
+  <text x="154" y="140" class="t" font-size="18" fill="#8ea8a2">Local-first desktop AI assistant</text>
+  <text x="154" y="166" class="t" font-size="18" fill="#8ea8a2">No sign-in. No account. No telemetry.</text>
+
+  <!-- terminal card -->
+  <g>
+    <rect x="56" y="206" width="470" height="108" rx="6" fill="#0a100f" stroke="#223230"/>
+    <rect x="56" y="206" width="470" height="30" rx="6" fill="#141f1e"/>
+    <text x="128" y="225" class="m" font-size="12" fill="#8ea8a2">kestrel</text>
+    <text x="76" y="262" class="m" font-size="14" fill="#08b293">$ npm install && npm start</text>
+    <text x="76" y="286" class="m" font-size="14" fill="#c9dad5">smoke -> schema=4 keys.healthy=1</text>
+    <text x="76" y="306" class="m" font-size="12" fill="#8ea8a2">local-first · Electron · SQLite (sql.js)</text>
+  </g>
+
+  <!-- arrow -->
+  <g stroke="#08b293" stroke-width="2.5" fill="none" stroke-linecap="round">
+    <path d="M546 260 H 594"/>
+    <path d="M584 250 L 596 260 L 584 270"/>
+  </g>
+
+  <!-- dashboard card -->
+  <g>
+    <rect x="614" y="150" width="530" height="164" rx="6" fill="#101918" stroke="#223230"/>
+    <rect x="614" y="150" width="530" height="34" rx="6" fill="#141f1e"/>
+    <text x="634" y="172" class="t" font-size="13" font-weight="600" fill="#e7f1ee">Dashboard</text>
+    <circle cx="1108" cy="167" r="5" fill="#08b293"/>
+
+    <!-- left rail -->
+    <rect x="626" y="196" width="96" height="104" rx="6" fill="#0c1211"/>
+    <g class="t" font-size="11">
+      <rect x="634" y="204" width="80" height="16" rx="5" fill="#08b293" opacity="0.1"/>
+      <text x="642" y="215" fill="#08b293">Chat</text>
+      <text x="642" y="233" fill="#8ea8a2">Tasks</text>
+      <text x="642" y="251" fill="#8ea8a2">Workflows</text>
+      <text x="642" y="269" fill="#8ea8a2">Recall</text>
+      <text x="642" y="287" fill="#8ea8a2">Study</text>
+    </g>
+
+    <!-- key expiry banner -->
+    <rect x="734" y="196" width="398" height="34" rx="6" fill="#1a0d0e" stroke="#223230"/>
+    <text x="746" y="214" class="t" font-size="11" font-weight="600" fill="#e75e5e">Critical key alert (1)</text>
+    <text x="746" y="225" class="t" font-size="10" fill="#c9adb7">manage keys · never blocks the chat composer</text>
+
+    <!-- live voice bar -->
+    <rect x="734" y="238" width="398" height="34" rx="6" fill="#141f1e" stroke="#223230"/>
+    <text x="746" y="254" class="t" font-size="11" font-weight="600" fill="#e7f1ee">Live Voice</text>
+    <circle cx="806" cy="253" r="3" fill="#08b293"/>
+    <text x="816" y="256" class="m" font-size="10" fill="#8ea8a2">local-whisper · 16 kHz</text>
+    <rect x="1064" y="244" width="56" height="22" rx="6" fill="#08b293"/>
+    <text x="1073" y="258" class="t" font-size="10" font-weight="700" fill="#08201d">Start</text>
+
+    <!-- composer -->
+    <rect x="734" y="280" width="330" height="20" rx="6" fill="#0a100f" stroke="#223230"/>
+    <text x="746" y="293" class="m" font-size="10" fill="#6f8a84">Ask Kestrel, remind me …</text>
+    <rect x="1070" y="280" width="62" height="20" rx="6" fill="#08b293"/>
+    <text x="1088" y="294" class="t" font-size="10" font-weight="700" fill="#08201d">Send</text>
+  </g>
+</svg>

@@ -1,0 +1,21 @@
+# Normalize line endings across Windows, macOS, and Linux
+* text=auto eol=lf
+
+# Platform-native scripts
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.wav binary
+*.webm binary
+*.mp3 binary
+*.pdf binary
+*.zip binary

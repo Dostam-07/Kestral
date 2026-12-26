@@ -1,0 +1,123 @@
+{
+  "name": "kestrel-desktop",
+  "version": "1.0.0",
+  "description": "Local-first cross-platform desktop AI assistant with encrypted keys, voice I/O, screen guidance, safe automation, recall, tasks, and coaching.",
+  "main": "src/main.js",
+  "private": true,
+  "author": "Kestrel Maintainers <maintainers@kestrel.local>",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke --data-dir=./.smoke-data",
+    "e2e": "electron . --e2e --data-dir=./.e2e-data",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --x64 --publish never"
+  },
+  "dependencies": {
+    "sql.js": "1.17.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "minimatch@>=7.0.0 <11.0.8": "11.0.27",
+    "semver@>=7.0.0 <7.8.6": "7.8.6",
+    "tar@<=8.0.1": "8.2.1"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true
+  },
+  "files": [
+    "src/**/*",
+    "renderer/**/*",
+    "assets/**/*",
+    "locales/**/*",
+    "package.json",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "!.git",
+    "!.git/**",
+    "!.smoke-data",
+    "!.smoke-data/**",
+    "!.e2e-data",
+    "!.e2e-data/**",
+    "!test",
+    "!test/**",
+    "!dist",
+    "!dist/**",
+    "!release",
+    "!release/**",
+    "!*.log",
+    "!*.db",
+    "!*.db-*",
+    "!*.bak",
+    "!*.new",
+    "!*.tmp",
+    "!*.part"
+  ],
+  "build": {
+    "appId": "com.kestrel.desktop",
+    "productName": "Kestrel",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": ["nsis"],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": ["dmg"],
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "assets/icons",
+      "category": "Utility"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "locales/**/*",
+      "package.json",
+      "README.md",
+      "!.git/**",
+      "!.github/**",
+      "!.smoke-data/**",
+      "!.e2e-data/**",
+      "!test/**",
+      "!dist/**",
+      "!release/**",
+      "!out/**",
+      "!*.log",
+      "!*.db",
+      "!*.db-*",
+      "!*.bak",
+      "!*.new",
+      "!*.tmp",
+      "!*.part",
+      "!.env*"
+    ],
+    "extraResources": [
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      }
+    ],
+    "asarUnpack": [
+      "src/*.ps1",
+      "src/*.py",
+      "src/perch-hook-client.js"
+    ]
+  }
+}

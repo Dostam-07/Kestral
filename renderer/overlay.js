@@ -1,0 +1,808 @@
+'use strict';
+/* global beacon */
+// Kestrel Beacon floating widget: geometric diamond animation, drag-to-move,
+// corner presets, mini-thread, voice input, task pill, kill switch, and proper
+// IPC listener cleanup.
+const btn = document.getElementById('beacon-btn');
+const canvas = document.getElementById('beacon-canvas');
+const ctx = canvas.getContext('2d');
+const quickAsk = document.getElementById('quick-ask');
+const quickInput = document.getElementById('quick-input');
+const miniThread = document.getElementById('mini-thread');
+const bubble = document.getElementById('bubble');
+const taskPill = document.getElementById('task-pill');
+const taskLabel = document.getElementById('task-label');
+const micBtn = document.getElementById('quick-mic');
+const listenDot = document.getElementById('listen-dot');
+const listenText = document.getElementById('listen-text');
+const specChip = document.getElementById('spec-chip');
+const muteBtn = document.getElementById('mute-btn');
+const listenPill = document.getElementById('listen-pill');
+const orbHint = document.getElementById('orb-hint');
+const quickCloseBtn = document.getElementById('quick-close');
+const keyWarnDot = document.getElementById('key-warn-dot');
+const tetherSvg = document.getElementById('tether-svg');
+const tetherPathEl = document.getElementById('tether-path');
+const tetherEdgeEl = document.getElementById('tether-edge');
+const tetherDotEl = document.getElementById('tether-knot-dot');
+const BL = (typeof BeaconLayout !== 'undefined') ? BeaconLayout : null;
+const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+// Spatial side state (mirroring opposite side of orb with hysteresis handled in main).
+let layoutSide = 'lhs';
+let layoutVSide = 'up';
+let lastOrbCx = null;
+let lastOrbCy = null;
+let nearNotchDock = false;
+let dragVelocity = 0;
+
+// Tethered spring animation state for the prompt box & bubble unfurl.
+let askSpring = { value: 0, velocity: 0, settled: true };
+let bubbleSpring = { value: 0, velocity: 0, settled: true };
+let springTargetAsk = 0;
+let springTargetBubble = 0;
+let lastFrameTs = 0;
+let physicsRaf = null;
+
+function applyLayoutState(layout) {
+  if (!layout) return;
+  layoutSide = layout.side === 'rhs' ? 'rhs' : 'lhs';
+  layoutVSide = layout.vSide === 'down' ? 'down' : 'up';
+  if (Number.isFinite(layout.orbCx)) lastOrbCx = layout.orbCx;
+  if (Number.isFinite(layout.orbCy)) lastOrbCy = layout.orbCy;
+  document.body.setAttribute('data-side', layoutSide);
+  document.body.setAttribute('data-vside', layoutVSide);
+  schedulePhysics();
+}
+
+function updateTetherSvg() {
+  if (!tetherSvg || !tetherPathEl || !tetherEdgeEl || !tetherDotEl || !BL) return;
+  tetherSvg.classList.toggle('style-stick', guideStyle === 'stick');
+  const askOpen = !quickAsk.classList.contains('hidden');
+  const bubbleOpen = !bubble.classList.contains('hidden');
+  const targetEl = askOpen ? quickAsk : (bubbleOpen ? bubble : null);
+  const progress = askOpen ? askSpring.value : bubbleSpring.value;
+  if (!targetEl || progress <= 0.02) {
+    tetherSvg.classList.remove('active');
+    return;
+  }
+  const orbRect = btn.getBoundingClientRect();
+  const panelRect = targetEl.getBoundingClientRect();
+  if (!orbRect.width || !panelRect.width) {
+    tetherSvg.classList.remove('active');
+    return;
+  }
+  const orbCx = orbRect.left + orbRect.width / 2;
+  const orbCy = orbRect.top + orbRect.height / 2;
+  const orbR = Math.min(orbRect.width, orbRect.height) / 2 - 4;
+  const fromX = layoutSide === 'rhs' ? (orbCx + orbR) : (orbCx - orbR);
+  const fromY = orbCy;
+  const toX = layoutSide === 'rhs' ? panelRect.left : panelRect.right;
+  const toY = layoutVSide === 'down'
+    ? Math.min(panelRect.bottom - 14, Math.max(panelRect.top + 18, orbCy))
+    : Math.max(panelRect.top + 14, Math.min(panelRect.bottom - 18, orbCy));
+  const tension = Math.min(1, Math.max(0.15, progress * 0.8 + Math.min(0.45, dragVelocity * 0.02)));
+  const curve = BL.computeTetherPath({ fromX, fromY, toX, toY, tension, side: layoutSide });
+  tetherPathEl.setAttribute('d', curve.d);
+  tetherEdgeEl.setAttribute('d', curve.d);
+  tetherDotEl.setAttribute('cx', toX.toFixed(1));
+  tetherDotEl.setAttribute('cy', toY.toFixed(1));
+  tetherSvg.classList.add('active');
+}
+
+function applyPanelSpring(el, val) {
+  if (!el) return;
+  const p = Math.max(0, Math.min(1.08, val));
+  const op = Math.max(0, Math.min(1, val));
+  const scale = 0.84 + 0.16 * p;
+  const dir = layoutSide === 'rhs' ? -1 : 1;
+  const shiftX = (1 - p) * 14 * dir;
+  const shiftY = (1 - p) * (layoutVSide === 'down' ? -6 : 6);
+  el.style.transform = `translate3d(${shiftX.toFixed(2)}px, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+  el.style.opacity = op.toFixed(3);
+}
+
+function stepPhysics(ts) {
+  physicsRaf = null;
+  if (!BL) return;
+  const dt = lastFrameTs ? (ts - lastFrameTs) / 1000 : 1 / 60;
+  lastFrameTs = ts;
+  dragVelocity *= 0.82;
+  if (dragVelocity < 0.05) dragVelocity = 0;
+
+  askSpring = BL.stepSpring(askSpring, springTargetAsk, dt, { reducedMotion: REDUCED_MOTION });
+  bubbleSpring = BL.stepSpring(bubbleSpring, springTargetBubble, dt, { reducedMotion: REDUCED_MOTION });
+
+  if (!quickAsk.classList.contains('hidden')) {
+    applyPanelSpring(quickAsk, askSpring.value);
+    if (springTargetAsk === 0 && askSpring.settled) {
+      quickAsk.classList.add('hidden');
+      quickAsk.style.transform = '';
+      quickAsk.style.opacity = '';
+    }
+  }
+  if (!bubble.classList.contains('hidden')) {
+    applyPanelSpring(bubble, bubbleSpring.value);
+    if (springTargetBubble === 0 && bubbleSpring.settled) {
+      bubble.classList.add('hidden');
+      bubble.style.transform = '';
+      bubble.style.opacity = '';
+    }
+  }
+  updateTetherSvg();
+  if (!askSpring.settled || !bubbleSpring.settled || dragVelocity > 0.05) {
+    physicsRaf = requestAnimationFrame(stepPhysics);
+  }
+}
+
+function schedulePhysics() {
+  if (REDUCED_MOTION) {
+    if (springTargetAsk === 0) { quickAsk.classList.add('hidden'); quickAsk.style.transform = ''; quickAsk.style.opacity = ''; }
+    else { quickAsk.classList.remove('hidden'); quickAsk.style.transform = 'none'; quickAsk.style.opacity = '1'; }
+    if (springTargetBubble === 0) { bubble.classList.add('hidden'); bubble.style.transform = ''; bubble.style.opacity = ''; }
+    else { bubble.classList.remove('hidden'); bubble.style.transform = 'none'; bubble.style.opacity = '1'; }
+    askSpring = { value: springTargetAsk, velocity: 0, settled: true };
+    bubbleSpring = { value: springTargetBubble, velocity: 0, settled: true };
+    updateTetherSvg();
+    return;
+  }
+  if (!physicsRaf) {
+    lastFrameTs = 0;
+    physicsRaf = requestAnimationFrame(stepPhysics);
+  }
+}
+
+// True radius click-through: only the circular Beacon orb and visible UI panels
+// capture mouse input; every transparent pixel outside them passes clicks straight through.
+let lastMouseIgnore = true;
+let orbHovered = false;
+function setMouseIgnore(ignore) {
+  if (ignore === lastMouseIgnore) return;
+  lastMouseIgnore = ignore;
+  if (beacon && typeof beacon.setMouseIgnore === 'function') {
+    beacon.setMouseIgnore(ignore).catch(() => {});
+  }
+}
+function pointInRect(x, y, el) {
+  if (!el || el.classList.contains('hidden')) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+function pointInOrb(x, y) {
+  const r = btn.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const rad = Math.min(r.width, r.height) / 2;
+  return Math.hypot(x - cx, y - cy) <= rad;
+}
+function syncOrbHint() {
+  if (!orbHint) return;
+  const show = orbHovered && quickAsk.classList.contains('hidden') && bubble.classList.contains('hidden') && listenPill.classList.contains('hidden');
+  orbHint.classList.toggle('hidden', !show);
+}
+function syncListenPillVisibility() {
+  if (!listenPill) return;
+  // Stay calm & hidden during dormant idle_wake / off; only show when in an active
+  // session (greeting, conversing, speaking, thinking, listening) or explicitly muted.
+  const active = ['listening', 'greeting', 'conversing', 'speaking', 'thinking', 'muted'].includes(aoState);
+  listenPill.classList.toggle('hidden', !active);
+  syncOrbHint();
+}
+function updateHitTest(clientX, clientY) {
+  if (drag) { setMouseIgnore(false); return; }
+  const inOrb = pointInOrb(clientX, clientY);
+  if (inOrb !== orbHovered) { orbHovered = inOrb; syncOrbHint(); }
+  const interactive = inOrb
+    || pointInRect(clientX, clientY, quickAsk)
+    || pointInRect(clientX, clientY, bubble)
+    || pointInRect(clientX, clientY, taskPill)
+    || pointInRect(clientX, clientY, listenPill);
+  setMouseIgnore(!interactive);
+}
+document.addEventListener('mousemove', (e) => updateHitTest(e.clientX, e.clientY), { passive: true });
+document.addEventListener('mouseleave', () => {
+  orbHovered = false;
+  syncOrbHint();
+  if (!drag) setMouseIgnore(true);
+});
+
+let state = 'idle';
+let aoState = 'off';
+let aoEnabled = false;
+let aoMuted = false;
+let guideStyle = 'rope';
+let t = 0;
+let activeStreamId = null;
+let streamSeq = 0;
+let bubbleTimer = null;
+let lastBubble = '';
+let voiceRec = null;
+
+function draw() {
+  const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+  ctx.clearRect(0, 0, w, h);
+  const energy = state === 'listening' ? 1.8 : state === 'thinking' ? 2.4 : 0.9;
+  const pulse = Math.sin(t * 0.05 * energy);
+
+  // Outer spruce-slate badge circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(12, 20, 19, 0.92)';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = state === 'listening' ? '#f87171' : 'rgba(94, 234, 212, 0.55)';
+  ctx.stroke();
+
+  // Breathing geometric ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34 + pulse * 2.5, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(231, 241, 238, 0.42)';
+  ctx.stroke();
+
+  // Draw the single active guide-style emblem inside the home Beacon badge.
+  const breath = 1 + pulse * 0.04;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(breath, breath);
+  if (guideStyle === 'stick' && typeof GuideStick !== 'undefined') {
+    GuideStick.drawEmblem(ctx, 0, 2, 74);
+  } else if (typeof GuideRope !== 'undefined') {
+    GuideRope.drawEmblem(ctx, 0, 0, 82);
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fillStyle = state === 'listening' ? '#f87171' : '#2dd4bf';
+    ctx.fill();
+  }
+  ctx.restore();
+
+  t++;
+  requestAnimationFrame(draw);
+}
+draw();
+
+function setState(s) { state = s; btn.className = s; }
+function showBubble(text) {
+  const has = !!text;
+  bubble.textContent = text || '';
+  if (has) {
+    bubble.classList.remove('hidden');
+    springTargetBubble = 1;
+  } else {
+    springTargetBubble = 0;
+  }
+  schedulePhysics();
+  syncOrbHint();
+}
+function openAsk() {
+  quickAsk.classList.remove('hidden');
+  springTargetAsk = 1;
+  setState('listening');
+  setMouseIgnore(false);
+  schedulePhysics();
+  syncOrbHint();
+  quickInput.focus();
+}
+function closeAsk() {
+  springTargetAsk = 0;
+  setState('idle');
+  schedulePhysics();
+  syncOrbHint();
+}
+function appendMini(role, text) {
+  miniThread.classList.remove('hidden');
+  const el = document.createElement('div');
+  el.className = 'mini-msg ' + role;
+  el.textContent = String(text || '');
+  miniThread.appendChild(el);
+  while (miniThread.children.length > 8) miniThread.removeChild(miniThread.firstChild);
+  miniThread.scrollTop = miniThread.scrollHeight;
+  return el;
+}
+
+// Drag vs click vs drag-wiggle nudge handling
+let drag = null;
+let wiggleSamples = [];
+let wiggleTriggered = false;
+function detectWiggle(samples) {
+  if (samples.length < 4) return false;
+  const nowT = samples[samples.length - 1].t;
+  const recent = samples.filter((s) => nowT - s.t <= 800);
+  let pathPx = 0, reversals = 0, lastDir = 0;
+  for (let i = 1; i < recent.length; i++) {
+    const dx = recent[i].x - recent[i - 1].x;
+    const dy = recent[i].y - recent[i - 1].y;
+    pathPx += Math.hypot(dx, dy);
+    if (Math.abs(dx) >= 4) {
+      const dir = dx > 0 ? 1 : -1;
+      if (lastDir !== 0 && dir !== lastDir) reversals++;
+      lastDir = dir;
+    }
+  }
+  return pathPx >= 48 && reversals >= 3;
+}
+btn.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const startOrbX = Number.isFinite(lastOrbCx) ? lastOrbCx : (window.screenX + btn.getBoundingClientRect().left + btn.offsetWidth / 2);
+  const startOrbY = Number.isFinite(lastOrbCy) ? lastOrbCy : (window.screenY + btn.getBoundingClientRect().top + btn.offsetHeight / 2);
+  drag = { sx: e.screenX, sy: e.screenY, lx: e.screenX, ly: e.screenY, startOrbX, startOrbY, moved: false };
+  nearNotchDock = false;
+  btn.removeAttribute('data-dock-ready');
+  wiggleSamples = [{ x: e.screenX, y: e.screenY, t: Date.now() }];
+  wiggleTriggered = false;
+  try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+});
+btn.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.screenX - drag.lx;
+  const dy = e.screenY - drag.ly;
+  if (Math.abs(e.screenX - drag.sx) + Math.abs(e.screenY - drag.sy) > 5) drag.moved = true;
+  if (drag.moved && (dx || dy)) {
+    drag.lx = e.screenX;
+    drag.ly = e.screenY;
+    dragVelocity = Math.min(28, Math.hypot(dx, dy));
+    // Track unclamped virtual orb position directly from pointer delta so dragging
+    // past the top window edge smoothly flips vSide to 'down' instead of stalling.
+    const wantX = drag.startOrbX + (e.screenX - drag.sx);
+    const wantY = drag.startOrbY + (e.screenY - drag.sy);
+    const movePromise = typeof beacon.moveTo === 'function'
+      ? beacon.moveTo(wantX, wantY)
+      : beacon.moveBy(dx, dy);
+    movePromise.then((r) => {
+      if (r && r.ok && r.data) {
+        applyLayoutState(r.data);
+        nearNotchDock = !!r.data.nearNotch;
+        if (nearNotchDock) btn.setAttribute('data-dock-ready', 'true');
+        else btn.removeAttribute('data-dock-ready');
+      }
+    }).catch(() => {});
+    schedulePhysics();
+    wiggleSamples.push({ x: e.screenX, y: e.screenY, t: Date.now() });
+    if (!wiggleTriggered && detectWiggle(wiggleSamples)) {
+      wiggleTriggered = true;
+      beacon.alwaysOnWake('wiggle').catch(() => {});
+    }
+  }
+});
+btn.addEventListener('pointerup', () => {
+  const moved = drag && drag.moved;
+  const shouldDock = moved && nearNotchDock;
+  drag = null;
+  nearNotchDock = false;
+  btn.removeAttribute('data-dock-ready');
+  if (shouldDock && typeof beacon.dockToNotch === 'function') {
+    closeAsk();
+    beacon.dockToNotch(true).catch(() => {});
+    return;
+  }
+  if (!moved) {
+    if (springTargetAsk === 0 || quickAsk.classList.contains('hidden')) {
+      openAsk();
+      beacon.alwaysOnWake('nudge').catch(() => {});
+    } else {
+      closeAsk();
+    }
+  }
+});
+btn.addEventListener('pointercancel', () => {
+  drag = null;
+  nearNotchDock = false;
+  btn.removeAttribute('data-dock-ready');
+});
+
+quickInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') send();
+  if (e.key === 'Escape') { closeAsk(); beacon.ttsStop(); }
+});
+
+function formatReply(val) {
+  if (typeof val === 'string') return val;
+  if (val && typeof val === 'object') return String(val.text || val.detail || val.message || '');
+  return '';
+}
+
+async function send(overrideText, extra = {}) {
+  const text = String(overrideText !== undefined ? overrideText : quickInput.value).trim();
+  if (!text) return;
+  quickInput.value = '';
+  const askOpen = !quickAsk.classList.contains('hidden');
+  appendMini('user', text);
+  let liveEl = null;
+  if (askOpen) {
+    liveEl = appendMini('assistant', '...');
+    showBubble('');
+  } else {
+    showBubble('...');
+  }
+  setState('thinking');
+  const id = ++streamSeq;
+  activeStreamId = id;
+  let acc = '';
+  const offToken = beacon.on('llm:token', (d) => {
+    if (d && d.streamId === id) {
+      acc += d.delta;
+      if (liveEl) { liveEl.textContent = acc; miniThread.scrollTop = miniThread.scrollHeight; }
+      else showBubble(acc);
+    }
+  });
+  try {
+    const r = await beacon.chatSend({ text, streamId: id, ...extra });
+    if (!r.ok) throw new Error(r.error);
+    const out = acc || formatReply(r.data);
+    if (liveEl) {
+      liveEl.textContent = out || '';
+      miniThread.scrollTop = miniThread.scrollHeight;
+    } else {
+      showBubble(out);
+      if (out) appendMini('assistant', out);
+    }
+  } catch (err) {
+    if (liveEl) { liveEl.textContent = err.message; miniThread.scrollTop = miniThread.scrollHeight; }
+    else showBubble(err.message);
+  } finally {
+    offToken();
+    activeStreamId = null;
+    setState('idle');
+  }
+}
+
+document.getElementById('quick-send').addEventListener('click', () => send());
+if (quickCloseBtn) quickCloseBtn.addEventListener('click', () => { closeAsk(); beacon.ttsStop(); });
+document.getElementById('open-dash').addEventListener('click', () => beacon.openDashboard());
+document.getElementById('kill-btn').addEventListener('click', () => beacon.killSwitch('beacon'));
+document.getElementById('task-stop').addEventListener('click', () => beacon.killSwitch('task_pill'));
+document.querySelectorAll('[data-corner]').forEach((b) => {
+  b.addEventListener('click', () => beacon.setCorner(b.dataset.corner));
+});
+
+// Hold-to-talk voice capture in Beacon overlay quick-ask (uses the exact same
+// local voice:transcribe faster-whisper path as the Dashboard; never opens dashboard).
+let voiceEntry = null;
+async function startOverlayVoice() {
+  if (voiceEntry) return;
+  beacon.ttsStop();
+  if (!navigator.mediaDevices || !window.MediaRecorder) { showBubble('Voice capture unavailable.'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { showBubble('Microphone error: ' + e.message); return; }
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const entry = { rec, stream, chunks: [], cancelled: false, mime: rec.mimeType || mime || 'audio/webm' };
+  voiceRec = rec;
+  voiceEntry = entry;
+  if (typeof stopWakeMic === 'function') stopWakeMic();
+  micBtn.classList.add('recording');
+  micBtn.setAttribute('aria-pressed', 'true');
+  setState('listening');
+  showBubble('Recording... release to send, Esc cancels.');
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) entry.chunks.push(e.data); };
+  rec.onstop = async () => {
+    if (voiceEntry === entry) { voiceEntry = null; voiceRec = null; }
+    micBtn.classList.remove('recording');
+    micBtn.setAttribute('aria-pressed', 'false');
+    entry.stream.getTracks().forEach((tr) => tr.stop());
+    if (typeof syncWakeMic === 'function') syncWakeMic();
+    if (entry.cancelled) { setState('idle'); showBubble('Recording cancelled.'); return; }
+    const blob = new Blob(entry.chunks, { type: entry.mime });
+    if (blob.size < 500) { setState('idle'); showBubble('Recording too short.'); return; }
+    showBubble('Transcribing locally...');
+    try {
+      const u8 = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      const r = await beacon.voiceTranscribe({ audioBase64: btoa(bin), mime: entry.mime, final: true, openMic: false });
+      if (r && r.ok && r.data && r.data.ok && r.data.text) {
+        await send(r.data.text, { source: 'voice', final: true, openMic: false });
+      } else {
+        setState('idle');
+        showBubble((r && r.data && r.data.error) || (r && r.error) || 'No speech recognized.');
+      }
+    } catch (err) {
+      setState('idle');
+      showBubble('Transcription error: ' + err.message);
+    }
+  };
+  rec.start();
+}
+function stopOverlayVoice(cancelled) {
+  if (!voiceEntry) return;
+  voiceEntry.cancelled = !!cancelled;
+  try { if (voiceEntry.rec.state !== 'inactive') voiceEntry.rec.stop(); } catch { /* ignore */ }
+}
+micBtn.addEventListener('pointerdown', (e) => {
+  if (e.button === 0) {
+    e.preventDefault();
+    startOverlayVoice();
+  }
+});
+['pointerup', 'pointercancel'].forEach((ev) => micBtn.addEventListener(ev, () => {
+  if (voiceEntry) stopOverlayVoice(false);
+}));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && voiceEntry) stopOverlayVoice(true);
+});
+
+beacon.on('beacon:open-ask', openAsk);
+beacon.on('beacon:bubble', (d) => {
+  if (!d || typeof d.text !== 'string') return;
+  lastBubble = d.text;
+  if (d.streaming) { clearTimeout(bubbleTimer); setState('thinking'); showBubble(d.text || '...'); return; }
+  setState('idle');
+  showBubble(d.text);
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => { if (bubble.textContent === lastBubble) showBubble(''); }, d.kind === 'guidance' ? 30000 : 12000);
+});
+beacon.on('task:event', (e) => {
+  if (!e) return;
+  if (e.type === 'step' && e.status === 'running') {
+    taskLabel.textContent = 'Task: ' + e.label;
+    taskPill.classList.remove('hidden');
+  } else if (e.type === 'status' && ['completed', 'cancelled', 'failed'].includes(e.status)) {
+    taskPill.classList.add('hidden');
+  }
+});
+beacon.on('kill:triggered', () => {
+  if (activeStreamId) beacon.chatCancel(activeStreamId);
+  taskPill.classList.add('hidden');
+  setState('idle');
+  showBubble('Stopped.');
+});
+
+beacon.on('guide:style', (d) => {
+  if (d && (d.style === 'rope' || d.style === 'stick')) guideStyle = d.style;
+});
+
+// --- Always-on listening indicator, mute, specialist chip, & on-device VAD wake loop ---
+const STATE_LABELS = {
+  off: 'Off',
+  muted: 'Muted',
+  idle_wake: 'Wake word',
+  greeting: 'Speaking',
+  conversing: 'Listening',
+  thinking: 'Thinking',
+  speaking: 'Speaking'
+};
+function updateListenUI(st) {
+  if (!st) return;
+  aoState = st.state || 'off';
+  aoEnabled = !!st.enabled;
+  aoMuted = !!st.muted;
+  if (listenDot) listenDot.className = 'listen-dot ' + aoState;
+  if (listenText) listenText.textContent = STATE_LABELS[aoState] || aoState;
+  if (muteBtn) {
+    muteBtn.textContent = aoMuted ? 'Unmute' : 'Mute';
+    muteBtn.classList.toggle('muted', aoMuted);
+  }
+  if (st.specialistLabel && specChip) specChip.textContent = String(st.specialistLabel).split(' ')[0];
+  // Only show the active pulsing ring during a real session, never during dormant idle_wake.
+  if (aoState === 'conversing' || aoState === 'listening') setState('listening');
+  else if (aoState === 'thinking' || aoState === 'speaking' || aoState === 'greeting') setState('thinking');
+  else setState('idle');
+  syncListenPillVisibility();
+  syncWakeMic();
+}
+if (muteBtn) muteBtn.addEventListener('click', () => beacon.alwaysOnMute().catch(() => {}));
+beacon.on('alwayson:state', updateListenUI);
+beacon.on('perch:meeting', (st) => { meetingRecordingActive = !!(st && st.recording); syncWakeMic(); });
+beacon.on('alwayson:utterance', (d) => { if (d && d.text) send(d.text, { source: 'voice', final: true, openMic: true }); });
+beacon.on('specialist:changed', (d) => {
+  if (d && specChip) specChip.textContent = d.shortLabel || String(d.label || 'General').split(' ')[0];
+});
+beacon.on('beacon:layout', applyLayoutState);
+beacon.on('key-expiry:report', (report) => {
+  if (!keyWarnDot || !report || !report.summary) return;
+  const s = report.summary;
+  const crit = (s.expired || 0) + (s.missing || 0) + (s.malformed || 0);
+  const warn = s.expiring || 0;
+  const show = crit > 0 || warn > 0;
+  keyWarnDot.classList.toggle('hidden', !show);
+  keyWarnDot.classList.toggle('critical', crit > 0);
+  if (show) {
+    btn.title = crit > 0
+      ? `Kestrel: ${crit} key issue(s): click Open to manage`
+      : `Kestrel: ${warn} key(s) expiring soon`;
+  }
+});
+if (typeof beacon.getLayout === 'function') {
+  beacon.getLayout().then((r) => { if (r && r.ok && r.data) applyLayoutState(r.data); }).catch(() => {});
+}
+window.addEventListener('resize', () => schedulePhysics());
+
+// Single microphone owner (A1), continuous speech with queue (V8), and adaptive
+// noise-floor / speaker echo guard (V9).
+let vadCtx = null, vadStream = null, vadProc = null, vadBusy = false;
+let vadSpeechChunks = [], vadSilentFrames = 0, vadSpeaking = false;
+let vadQueue = [];
+let vadNoiseFloor = 0.008;
+let vadConsecHot = 0;
+let ttsCooldownUntil = 0;
+let meetingRecordingActive = false;
+
+function currentMicOwner() {
+  if (typeof liveVoice !== 'undefined' && liveVoice && liveVoice.isActive && liveVoice.isActive()) return 'live';
+  if (voiceRec) return 'ptt';
+  if (meetingRecordingActive) return 'meeting';
+  if ((aoEnabled || aoState === 'conversing') && !aoMuted) return 'wake';
+  return 'none';
+}
+
+function flushVadQueue() {
+  if (vadBusy || !vadQueue.length) return;
+  const next = vadQueue.shift();
+  vadBusy = true;
+  beacon.alwaysOnAudio(next)
+    .finally(() => { vadBusy = false; flushVadQueue(); })
+    .catch(() => {});
+}
+
+function encodeWav16k(floatSamples, inputRate) {
+  const ratio = inputRate / 16000;
+  const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+  const pcm = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const idx = Math.min(floatSamples.length - 1, Math.floor(i * ratio));
+    const s = Math.max(-1, Math.min(1, floatSamples[idx]));
+    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  const buf = new ArrayBuffer(44 + pcm.byteLength);
+  const view = new DataView(buf);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, 'RIFF'); view.setUint32(4, 36 + pcm.byteLength, true); writeStr(8, 'WAVE');
+  writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true); view.setUint32(24, 16000, true);
+  view.setUint32(28, 32000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  writeStr(36, 'data'); view.setUint32(40, pcm.byteLength, true);
+  new Uint8Array(buf, 44).set(new Uint8Array(pcm.buffer));
+  return new Uint8Array(buf);
+}
+function stopWakeMic() {
+  if (vadProc) { try { vadProc.disconnect(); } catch { /* ignore */ } vadProc = null; }
+  if (vadStream) { vadStream.getTracks().forEach((tr) => tr.stop()); vadStream = null; }
+  if (vadCtx) { try { vadCtx.close(); } catch { /* ignore */ } vadCtx = null; }
+  vadSpeechChunks = []; vadSpeaking = false; vadSilentFrames = 0; vadConsecHot = 0;
+}
+async function syncWakeMic() {
+  const owner = currentMicOwner();
+  if (owner !== 'wake') { stopWakeMic(); return; }
+  if (vadCtx || !navigator.mediaDevices || !window.AudioContext) return;
+  try {
+    vadStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    vadCtx = new AudioContext();
+    const src = vadCtx.createMediaStreamSource(vadStream);
+    vadProc = vadCtx.createScriptProcessor(4096, 1, 1);
+    const rate = vadCtx.sampleRate || 48000;
+    vadProc.onaudioprocess = (ev) => {
+      if (currentMicOwner() !== 'wake') return;
+      const data = ev.inputBuffer.getChannelData(0);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+      const rms = Math.sqrt(sum / data.length);
+      // Flush buffered audio while Kestrel is speaking so its own voice never echoes into the next turn.
+      const isAssistantSpeaking = aoState === 'speaking' || aoState === 'greeting';
+      if (isAssistantSpeaking) {
+        ttsCooldownUntil = Date.now() + 1000;
+        vadSpeechChunks = [];
+        vadQueue = [];
+        vadSpeaking = false;
+        vadSilentFrames = 0;
+        vadConsecHot = 0;
+        return;
+      }
+      if (ttsCooldownUntil) {
+        // 1000ms post-TTS tail cooldown prevents speaker reverb from self-triggering.
+        if (Date.now() < ttsCooldownUntil) { vadQueue = []; return; }
+        ttsCooldownUntil = 0;
+      }
+
+      if (!vadSpeaking) {
+        vadNoiseFloor = vadNoiseFloor * 0.95 + Math.min(rms, 0.05) * 0.05;
+      }
+      const speechThresh = Math.max(0.022, vadNoiseFloor * 2.6);
+
+      if (rms > speechThresh) {
+        vadConsecHot++;
+        vadSpeaking = true;
+        vadSilentFrames = 0;
+        vadSpeechChunks.push(new Float32Array(data));
+      } else if (vadSpeaking) {
+        vadConsecHot = 0;
+        vadSpeechChunks.push(new Float32Array(data));
+        vadSilentFrames++;
+      } else {
+        vadConsecHot = 0;
+      }
+      const totalSamples = vadSpeechChunks.reduce((a, c) => a + c.length, 0);
+      const sec = totalSamples / rate;
+      // V8 fix: natural end-of-speech silence detection, 30s safety ceiling (not 4s),
+      // and queued dispatch so speech arriving during transcription is never dropped.
+      if (vadSpeaking && (vadSilentFrames >= 10 || sec >= 30.0)) {
+        const chunks = vadSpeechChunks;
+        vadSpeechChunks = []; vadSpeaking = false; vadSilentFrames = 0; vadConsecHot = 0;
+        if (sec < 0.35) return;
+        const merged = new Float32Array(totalSamples);
+        let off = 0;
+        for (const c of chunks) { merged.set(c, off); off += c.length; }
+        const wav = encodeWav16k(merged, rate);
+        let bin = '';
+        for (let i = 0; i < wav.length; i += 0x8000) bin += String.fromCharCode.apply(null, wav.subarray(i, i + 0x8000));
+        vadQueue.push({ audioBase64: btoa(bin), mime: 'audio/wav' });
+        if (vadQueue.length > 4) vadQueue.shift();
+        flushVadQueue();
+      }
+    };
+    src.connect(vadProc);
+    vadProc.connect(vadCtx.destination);
+  } catch (err) {
+    if (listenText) listenText.textContent = 'Mic blocked';
+  }
+}
+
+beacon.alwaysOnStatus().then((r) => { if (r && r.ok) updateListenUI(r.data); }).catch(() => {});
+
+// --- Real-time Live Voice controller in Beacon overlay ---
+const liveDot = document.getElementById('live-dot');
+const liveStateEl = document.getElementById('live-state');
+const liveToggleBtn = document.getElementById('live-toggle');
+const liveMuteBtn = document.getElementById('live-mute');
+const liveInterruptBtn = document.getElementById('live-interrupt');
+const liveTranscriptEl = document.getElementById('live-transcript');
+
+const LIVE_LABELS = {
+  idle: 'Idle', connecting: 'Connecting', listening: 'Listening',
+  thinking: 'Thinking', speaking: 'Speaking', fallback: 'Local Whisper', error: 'Error'
+};
+const liveVoice = (typeof LiveVoice !== 'undefined') ? LiveVoice.create(beacon, {
+  onBeforeMicStart: () => { if (typeof stopWakeMic === 'function') stopWakeMic(); },
+  onState: (snap) => {
+    if (liveDot) liveDot.className = 'listen-dot ' + snap.state;
+    if (liveStateEl) liveStateEl.textContent = (LIVE_LABELS[snap.state] || snap.state) + (snap.muted ? ' (muted)' : '');
+    if (liveToggleBtn) {
+      liveToggleBtn.textContent = snap.active ? 'End' : 'Live';
+      liveToggleBtn.classList.toggle('muted', snap.active);
+    }
+    if (liveMuteBtn) {
+      liveMuteBtn.disabled = !snap.active;
+      liveMuteBtn.textContent = snap.muted ? 'Unmute' : 'Mute';
+      liveMuteBtn.classList.toggle('muted', snap.muted);
+    }
+    if (liveInterruptBtn) liveInterruptBtn.disabled = !snap.active;
+    if (snap.state === 'listening' || snap.state === 'speaking' || snap.state === 'thinking') {
+      setState(snap.state === 'listening' ? 'listening' : 'thinking');
+    }
+    syncWakeMic();
+    if (liveTranscriptEl) {
+      const last = snap.transcripts && snap.transcripts[snap.transcripts.length - 1];
+      const msg = (snap.state === 'fallback' || snap.state === 'error')
+        ? snap.reason
+        : (last ? ((last.role === 'user' ? 'You: ' : '') + last.text) : (snap.reason || ''));
+      liveTranscriptEl.textContent = msg || '';
+      liveTranscriptEl.classList.toggle('hidden', !msg);
+    }
+  },
+  onFallback: (fb) => {
+    showBubble('Live voice fallback: ' + (fb && fb.reason ? fb.reason : 'Using local Whisper.'));
+  }
+}) : null;
+
+if (liveToggleBtn && liveVoice) {
+  liveToggleBtn.addEventListener('click', () => {
+    if (liveVoice.isActive()) liveVoice.stop('overlay_button');
+    else liveVoice.start();
+  });
+}
+if (liveMuteBtn && liveVoice) {
+  liveMuteBtn.addEventListener('click', () => liveVoice.setMuted());
+}
+if (liveInterruptBtn && liveVoice) {
+  liveInterruptBtn.addEventListener('click', () => liveVoice.interrupt());
+}
+
+beacon.settingsGet().then((r) => {
+  if (r.ok && r.data && (r.data.guideStyle === 'rope' || r.data.guideStyle === 'stick')) guideStyle = r.data.guideStyle;
+}).catch(() => {});
+
+beacon.status().then((r) => {
+  if (r.ok && r.data.aiReady) btn.title = 'Kestrel ready (' + r.data.provider + ')';
+}).catch(() => {});

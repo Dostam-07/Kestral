@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'" />
+<title>Kestrel Perch</title>
+<link rel="stylesheet" href="perch.css" />
+</head>
+<body>
+<div id="perch" class="perch collapsed">
+  <div id="notch-wrap" class="notch-wrap">
+    <svg class="notch-ear notch-ear-left" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M0 0 H12 V12 A12 12 0 0 0 0 0 Z" fill="#000000" />
+    </svg>
+    <button id="pill" class="notch" type="button" data-mood="sleepy" data-face="idle" aria-label="Open Kestrel Perch" title="Kestrel Perch (Arrow keys switch face)">
+      <span id="notch-mascot" class="notch-mascot hidden" role="button" tabindex="0" aria-label="Docked Kestrel mascot" title="Click to ask Kestrel, drag down to undock"></span>
+      <svg class="eye eye-left" width="19" height="12" viewBox="0 0 19 12" aria-hidden="true">
+        <path id="eye-left-path" d="M0 2.5 L19 2.5 L19 5.5 Q9.5 12 0 5.5 Z" fill="#ffffff" />
+      </svg>
+      <span id="pill-center" class="notch-center">
+        <span id="pill-dot" class="dot" data-kind="idle" aria-hidden="true"></span>
+        <span id="notch-wave" class="notch-wave hidden" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span id="pill-status" class="notch-status">Ready</span>
+      </span>
+      <svg class="eye eye-right" width="19" height="12" viewBox="0 0 19 12" aria-hidden="true">
+        <path id="eye-right-path" d="M0 2.5 L19 2.5 L19 5.5 Q9.5 12 0 5.5 Z" fill="#ffffff" />
+      </svg>
+    </button>
+    <div id="notch-faces" class="notch-faces" role="tablist" aria-label="Notch faces">
+      <button type="button" data-face-btn="idle" aria-selected="true" title="Idle">•</button>
+      <button type="button" data-face-btn="voice" aria-selected="false" title="Voice">•</button>
+      <button type="button" data-face-btn="recovery" aria-selected="false" title="DB Recovery">•</button>
+      <button type="button" data-face-btn="keys" aria-selected="false" title="Keys">•</button>
+      <button type="button" data-face-btn="prompter" aria-selected="false" title="Prompter">•</button>
+    </div>
+    <svg class="notch-ear notch-ear-right" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M0 0 H12 A12 12 0 0 0 0 12 Z" fill="#000000" />
+    </svg>
+  </div>
+
+  <section id="panel" class="panel hidden" aria-label="Kestrel Perch">
+    <header class="panel-head">
+      <div class="head-left">
+        <img src="../assets/brand/mark.svg" alt="" width="18" height="18" />
+        <strong>Perch</strong>
+        <span id="head-status" class="head-status" role="status">Ready</span>
+      </div>
+      <div class="head-right">
+        <label class="sr-only" for="display-select">Display</label>
+        <select id="display-select" aria-label="Choose display"></select>
+        <button id="customize-tabs" type="button" class="ghost" aria-expanded="false">Tabs</button>
+        <button id="collapse-btn" type="button" class="ghost" aria-label="Close Perch">Close</button>
+      </div>
+    </header>
+
+    <div id="customize-bar" class="customize-bar hidden" role="group" aria-label="Customize tabs"></div>
+    <nav id="tabs" class="tabs" role="tablist" aria-label="Perch sections"></nav>
+    <div id="alert-bar" class="alert-bar hidden" role="alert"></div>
+
+    <!-- TODAY -->
+    <section id="tab-today" class="tab-panel" role="tabpanel" aria-label="Today">
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.today.meetings">Meetings</h3><button id="refresh-cal" class="ghost small" type="button">Refresh</button></div>
+          <div id="next-meeting" class="stack"></div>
+          <div id="today-timeline" class="stack"></div>
+          <p id="cal-errors" class="muted small"></p>
+          <div class="row">
+            <input id="cal-url" type="url" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" aria-label="Calendar ICS URL" />
+            <input id="cal-name" type="text" placeholder="Name" aria-label="Calendar name" class="narrow" />
+            <button id="cal-add" class="primary small" type="button" data-i18n="perch.calendar.add">Add ICS feed</button>
+          </div>
+          <p class="muted small" data-i18n="perch.calendar.hint">Paste a read-only ICS link from Google Calendar, Outlook or any calendar app.</p>
+          <ul id="cal-feeds" class="list"></ul>
+          <div class="row"><button id="cal-snooze" class="ghost small" type="button" data-i18n="perch.calendar.snooze">Snooze alerts 10 min</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.today.reminders">Reminders</h3></div>
+          <form id="rem-form" class="row">
+            <input id="rem-input" type="text" placeholder="kal 5 baje Priya ko call" aria-label="Reminder in English, Hindi or Hinglish" />
+            <button class="primary small" type="submit" data-i18n="perch.reminders.add">Add</button>
+          </form>
+          <p id="rem-confirm" class="warn small hidden" role="alert"></p>
+          <ul id="rem-list" class="list"></ul>
+          <div id="morning-brief" class="brief"></div>
+          <div id="today-tasks" class="stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLIPBOARD -->
+    <section id="tab-clipboard" class="tab-panel hidden" role="tabpanel" aria-label="Clipboard">
+      <div id="clip-consent" class="card consent-card">
+        <h3 data-i18n="perch.clipboard.consent_title">Clipboard history is off</h3>
+        <p data-i18n="perch.clipboard.consent_body">Kestrel can keep a local, encrypted clipboard history. Password-manager copies, concealed items and secrets are skipped. Nothing is uploaded.</p>
+        <div class="row"><button id="clip-enable" class="primary" type="button" data-i18n="perch.clipboard.enable">Enable clipboard history</button><button id="clip-decline" class="ghost" type="button" data-i18n="perch.clipboard.not_now">Not now</button></div>
+      </div>
+      <div id="clip-main" class="hidden">
+        <div class="row wrap">
+          <input id="clip-search" type="search" placeholder="Search clipboard" aria-label="Search clipboard history" />
+          <button id="clip-pause" class="ghost small" type="button">Pause</button>
+          <button id="clip-forget" class="ghost small" type="button" data-i18n="perch.clipboard.forget">Forget last</button>
+          <button id="clip-clear" class="danger-btn small" type="button" data-i18n="perch.clipboard.clear">Clear all</button>
+          <span id="clip-count" class="muted small"></span>
+        </div>
+        <details class="card settings-card">
+          <summary data-i18n="perch.clipboard.settings">Retention and exclusions</summary>
+          <div class="row wrap">
+            <label class="inline">Days <input id="clip-days" type="number" min="1" max="365" value="7" /></label>
+            <label class="inline">Items <input id="clip-max" type="number" min="10" max="5000" value="500" /></label>
+            <button id="clip-save-settings" class="primary small" type="button" data-i18n="perch.save">Save</button>
+            <button id="clip-disable" class="ghost small" type="button" data-i18n="perch.clipboard.disable">Turn off</button>
+          </div>
+          <label class="field"><span data-i18n="perch.clipboard.exclusions">Excluded apps (one name per line)</span><textarea id="clip-exclusions" rows="2" placeholder="e.g. bitwarden, keepass"></textarea></label>
+        </details>
+        <ul id="clip-list" class="list clip-list"></ul>
+        <p id="clip-empty" class="muted empty hidden" data-i18n="perch.clipboard.empty">Nothing copied yet. Copy text, links, images or files and they will appear here.</p>
+      </div>
+    </section>
+
+    <!-- SHELF -->
+    <section id="tab-shelf" class="tab-panel hidden" role="tabpanel" aria-label="Shelf">
+      <div id="shelf-drop" class="drop-zone">
+        <p data-i18n="perch.shelf.drop">Drag files here to keep a reference (not a copy).</p>
+        <div class="row"><button id="shelf-pick" class="primary small" type="button" data-i18n="perch.shelf.add">Add files</button><button id="shelf-compress" class="ghost small" type="button" data-i18n="perch.shelf.compress">Compress selected</button><button id="shelf-summarize" class="ghost small" type="button" data-i18n="perch.shelf.summarize">Summarise selected</button></div>
+      </div>
+      <p id="shelf-status" class="muted small" role="status"></p>
+      <ul id="shelf-list" class="list"></ul>
+      <p id="shelf-empty" class="muted empty hidden" data-i18n="perch.shelf.empty">No files on the shelf. Drop files above or add them.</p>
+      <div id="shelf-summary" class="card hidden"></div>
+    </section>
+
+    <!-- MEETINGS -->
+    <section id="tab-meetings" class="tab-panel hidden" role="tabpanel" aria-label="Meetings">
+      <div id="meeting-call-banner" class="alert-bar hidden" role="alert">
+        <span id="meeting-call-text"></span>
+        <div class="row wrap">
+          <button id="meeting-call-record" class="primary small" type="button" data-i18n="perch.meetings.record_detected">Record this meeting</button>
+          <button id="meeting-call-dismiss" class="ghost small" type="button" data-i18n="perch.meetings.dismiss">Dismiss</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row wrap">
+          <input id="meeting-title" type="text" placeholder="Meeting title" aria-label="Meeting title" />
+          <label class="sr-only" for="meeting-template">Template</label>
+          <select id="meeting-template" aria-label="Meeting template">
+            <option value="standup">Standup</option>
+            <option value="1:1">1:1</option>
+            <option value="client_call">Client call</option>
+            <option value="interview">Interview</option>
+            <option value="lecture">Lecture</option>
+            <option value="personal">Personal</option>
+          </select>
+          <button id="meeting-record" class="danger-btn" type="button" data-i18n="perch.meetings.record">Record</button>
+          <button id="meeting-pause" class="ghost small hidden" type="button" data-i18n="perch.meetings.pause">Pause</button>
+          <button id="meeting-off-1" class="ghost small hidden" type="button" data-i18n="perch.meetings.off_1">Off record 1m</button>
+          <button id="meeting-off-5" class="ghost small hidden" type="button" data-i18n="perch.meetings.off_5">Off record 5m</button>
+          <button id="meeting-mark" class="ghost small hidden" type="button" data-i18n="perch.meetings.mark">Mark moment</button>
+          <button id="meeting-stop" class="primary hidden" type="button" data-i18n="perch.meetings.stop">Stop and analyse</button>
+          <button id="meeting-cancel" class="ghost hidden" type="button" data-i18n="perch.meetings.cancel">Cancel</button>
+          <span id="meeting-indicator" class="rec hidden" role="status">Recording</span>
+        </div>
+        <div class="row wrap">
+          <button id="meeting-detect-btn" class="ghost small" type="button" data-i18n="perch.meetings.detect">Check active call</button>
+          <button id="meeting-notice-btn" class="ghost small" type="button" data-i18n="perch.meetings.copy_notice">Copy chat notice</button>
+          <span id="meeting-disk" class="muted small"></span>
+        </div>
+        <p class="warn small" data-i18n="perch.meetings.reminder">Recording starts only when you press Record. Tell participants you are recording. Audio is transcribed locally with Whisper by default and is not kept after transcription.</p>
+        <p id="meeting-status" class="muted small" role="status"></p>
+        <div id="meeting-live" class="transcript hidden" aria-live="polite"></div>
+
+        <details class="settings-card">
+          <summary data-i18n="perch.meetings.notes_setup">Notes, visuals and privacy settings</summary>
+          <div class="row wrap">
+            <label class="inline"><input id="meeting-capture-visuals" type="checkbox" /> <span data-i18n="perch.meetings.capture_visuals">Capture visuals (ask once per meeting)</span></label>
+            <label class="inline"><input id="meeting-post-mode" type="checkbox" /> <span data-i18n="perch.meetings.post_mode">Transcribe after meeting (slow PC)</span></label>
+            <label class="inline"><input id="meeting-delete-audio" type="checkbox" checked /> <span data-i18n="perch.meetings.delete_audio">Delete audio after transcription</span></label>
+            <label class="inline"><input id="meeting-cloud-tx" type="checkbox" /> <span data-i18n="perch.meetings.cloud_tx">Cloud transcription</span></label>
+            <label class="inline"><input id="meeting-cloud-sum" type="checkbox" /> <span data-i18n="perch.meetings.cloud_sum">Cloud summary</span></label>
+          </div>
+          <label class="field"><span data-i18n="perch.meetings.attendees">Attendees (comma-separated)</span><input id="meeting-attendees" type="text" placeholder="Alice, Bob" /></label>
+          <label class="field"><span data-i18n="perch.meetings.agenda">Agenda</span><input id="meeting-agenda" type="text" placeholder="Topics to cover" /></label>
+          <label class="field"><span data-i18n="perch.meetings.typed_notes">Typed notes (merged into minutes)</span><textarea id="meeting-typed-notes" rows="3" placeholder="Jot down key points during the meeting..."></textarea></label>
+          <div class="row wrap">
+            <label class="field flex-1"><span data-i18n="perch.meetings.vocab">Custom vocabulary (comma-separated)</span><input id="meeting-vocab" type="text" placeholder="Kestrel, Perch, Parakeet" /></label>
+            <label class="field flex-1"><span data-i18n="perch.meetings.emphasis">Emphasis phrases (comma-separated)</span><input id="meeting-emphasis" type="text" placeholder="this is important, deadline, dhyan se suno" /></label>
+          </div>
+          <label class="field"><span data-i18n="perch.meetings.private_windows">Private windows to pause capture (one per line)</span><textarea id="meeting-private-windows" rows="2" placeholder="1password, bank, private"></textarea></label>
+          <div class="row"><button id="meeting-save-notes" class="primary small" type="button" data-i18n="perch.meetings.save_settings">Save notes and settings</button></div>
+          <span class="muted small" id="meeting-sysaudio"></span>
+        </details>
+      </div>
+
+      <div class="card ask-card">
+        <div class="row">
+          <input id="meeting-ask-input" type="text" placeholder="Ask across meetings (e.g. What did we decide about pricing?)" aria-label="Ask across meetings" />
+          <button id="meeting-ask-btn" class="primary small" type="button" data-i18n="perch.meetings.ask">Ask</button>
+        </div>
+        <div id="meeting-ask-result" class="small muted hidden"></div>
+      </div>
+
+      <ul id="meeting-list" class="list"></ul>
+      <p id="meeting-empty" class="muted empty hidden" data-i18n="perch.meetings.empty">No meeting notes yet. Press Record before your next meeting.</p>
+      <div id="meeting-detail" class="card hidden"></div>
+    </section>
+
+    <!-- MEDIA -->
+    <section id="tab-media" class="tab-panel hidden" role="tabpanel" aria-label="Media and system">
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.media.timer">Focus timer</h3></div>
+          <div class="row wrap">
+            <label class="inline">Minutes <input id="timer-min" type="number" min="1" max="240" value="25" /></label>
+            <button id="timer-start" class="primary small" type="button" data-i18n="perch.media.start">Start</button>
+            <button id="timer-pause" class="ghost small" type="button" data-i18n="perch.media.pause">Pause</button>
+            <button id="timer-reset" class="ghost small" type="button" data-i18n="perch.media.reset">Reset</button>
+            <button id="stopwatch-start" class="ghost small" type="button" data-i18n="perch.media.stopwatch">Stopwatch</button>
+          </div>
+          <div id="timer-display" class="timer" role="timer" aria-live="off">25:00</div>
+          <div id="tail" class="tail" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.media.nowplaying">Now playing</h3></div>
+          <div id="np-info" class="muted small">Transport controls only on this platform.</div>
+          <div class="row">
+            <button id="np-prev" class="ghost small" type="button" aria-label="Previous">Prev</button>
+            <button id="np-play" class="primary small" type="button" aria-label="Play or pause">Play/Pause</button>
+            <button id="np-next" class="ghost small" type="button" aria-label="Next">Next</button>
+          </div>
+          <div class="row wrap">
+            <button id="vol-down" class="ghost small" type="button">Vol -</button>
+            <button id="vol-up" class="ghost small" type="button">Vol +</button>
+            <button id="vol-mute" class="ghost small" type="button">Mute</button>
+            <button id="bright-down" class="ghost small" type="button">Bright -</button>
+            <button id="bright-up" class="ghost small" type="button">Bright +</button>
+          </div>
+          <p id="media-note" class="muted small"></p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.media.system">System</h3></div>
+          <div id="battery-info" class="small">Battery: checking</div>
+          <div id="stats-info" class="small">CPU: checking</div>
+          <label class="inline"><input id="keep-awake" type="checkbox" /> Keep display awake</label>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.media.agents">Agent watch</h3></div>
+          <div id="agent-pending" class="stack"></div>
+          <div class="row"><button id="agent-hooks" class="ghost small" type="button" data-i18n="perch.agents.setup">Show hook setup</button></div>
+          <pre id="agent-hook-config" class="code hidden"></pre>
+          <ul id="agent-events" class="list small"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOOLS -->
+    <section id="tab-tools" class="tab-panel hidden" role="tabpanel" aria-label="Quick tools">
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.tools.scratchpad">Scratchpad</h3></div>
+          <textarea id="scratchpad" rows="5" aria-label="Scratchpad" placeholder="Type notes here; saved locally."></textarea>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.tools.quick">Quick tools</h3></div>
+          <div class="row wrap">
+            <button id="tool-colour" class="ghost small" type="button" data-i18n="perch.tools.colour">Pick colour</button>
+            <button id="tool-ocr" class="ghost small" type="button" data-i18n="perch.tools.ocr">Screen region OCR</button>
+            <button id="tool-explain" class="ghost small" type="button" data-i18n="perch.tools.explain">Select and explain</button>
+            <button id="tool-translate" class="ghost small" type="button" data-i18n="perch.tools.translate">Select and translate</button>
+            <button id="tool-fix" class="ghost small" type="button" data-i18n="perch.tools.fix">Select and fix</button>
+            <button id="camera-toggle" class="ghost small" type="button" data-i18n="perch.tools.camera">Camera mirror</button>
+          </div>
+          <div id="colour-result" class="small"></div>
+          <pre id="tool-result" class="output hidden"></pre>
+          <video id="camera" class="camera hidden" autoplay playsinline muted></video>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.tools.teleprompter">Teleprompter</h3></div>
+          <div class="row wrap">
+            <select id="script-select" aria-label="Script"></select>
+            <button id="script-new" class="ghost small" type="button" data-i18n="perch.tools.new_script">New</button>
+            <button id="script-save" class="primary small" type="button" data-i18n="perch.save">Save</button>
+            <button id="script-delete" class="ghost small" type="button" data-i18n="perch.tools.delete">Delete</button>
+          </div>
+          <input id="script-title" type="text" placeholder="Script title" aria-label="Script title" />
+          <textarea id="script-body" rows="4" aria-label="Script body" placeholder="Paste your script here."></textarea>
+          <div class="row wrap">
+            <button id="tp-start" class="primary small" type="button" data-i18n="perch.tools.prompt">Start prompt</button>
+            <label class="inline">Speed <input id="tp-speed" type="range" min="10" max="120" value="40" /></label>
+            <label class="inline">Font <input id="tp-font" type="number" min="16" max="64" value="28" /></label>
+            <label class="inline"><input id="tp-mirror" type="checkbox" /> Mirror</label>
+            <label class="inline"><input id="tp-voice" type="checkbox" /> Voice-follow</label>
+            <label class="inline"><input id="tp-protect" type="checkbox" checked /> Hide from capture</label>
+          </div>
+          <p id="tp-note" class="muted small"></p>
+          <div id="tp-stage" class="tp-stage hidden"><div id="tp-text" class="tp-text"></div></div>
+          <div class="row"><button id="tp-stop" class="danger-btn small hidden" type="button" data-i18n="perch.tools.stop_prompt">Stop prompt</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="perch.tools.data">Stored data</h3></div>
+          <div id="data-summary" class="small"></div>
+          <div class="row wrap">
+            <button id="data-export" class="ghost small" type="button" data-i18n="perch.tools.export">Export JSON</button>
+            <button id="data-delete" class="danger-btn small" type="button" data-i18n="perch.tools.delete_all">Delete all Perch data</button>
+          </div>
+          <p id="data-status" class="muted small" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </section>
+</div>
+<script src="../src/rope-notch.js"></script>
+<script src="perch.js"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<title>Kestrel Beacon</title>
+<link rel="stylesheet" href="overlay.css" />
+</head>
+<body data-side="lhs" data-vside="up">
+<svg id="tether-svg" class="tether-svg" aria-hidden="true">
+  <path id="tether-edge" class="tether-edge" d="" />
+  <path id="tether-path" class="tether-path" d="" />
+  <circle id="tether-knot-dot" class="tether-dot" cx="0" cy="0" r="3.5" />
+</svg>
+<div id="task-pill" class="glass hidden" role="status">
+  <span id="task-label"></span>
+  <button id="task-stop" type="button" class="danger-mini" title="Stop all active tasks">Stop</button>
+</div>
+<div id="quick-ask" class="glass hidden" role="dialog" aria-label="Ask Kestrel">
+  <div class="ask-head">
+    <div class="ask-head-left">
+      <span id="live-dot" class="listen-dot" aria-hidden="true"></span>
+      <span class="ask-title">Kestrel</span>
+      <span id="live-state" class="live-state-pill">Idle</span>
+    </div>
+    <div class="ask-head-actions">
+      <button id="live-toggle" type="button" class="mini-toggle live-pill">Live</button>
+      <button id="open-dash" type="button" class="head-btn" title="Open Dashboard" aria-label="Open Dashboard">Open</button>
+      <button id="quick-close" type="button" class="head-btn close-icon" aria-label="Close quick ask" title="Close (Esc)">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18" />
+          <line x1="18" y1="6" x2="6" y2="18" />
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div id="mini-thread" class="hidden"></div>
+  <div id="live-transcript" class="live-transcript hidden" aria-live="polite"></div>
+  <div class="ask-row">
+    <input id="quick-input" type="text" placeholder="Ask Kestrel..." spellcheck="false" autocomplete="off" />
+    <button id="quick-mic" type="button" class="icon-btn mic-btn" aria-label="Hold to talk" title="Hold to talk (Esc cancels)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <line x1="12" x2="12" y1="19" y2="22" />
+      </svg>
+    </button>
+    <button id="quick-send" type="button" class="primary">Ask</button>
+  </div>
+  <div class="corner-row">
+    <div class="dock-group" role="group" aria-label="Dock position">
+      <button type="button" data-corner="tl" title="Dock top left">TL</button>
+      <button type="button" data-corner="tr" title="Dock top right">TR</button>
+      <button type="button" data-corner="bl" title="Dock bottom left">BL</button>
+      <button type="button" data-corner="br" title="Dock bottom right">BR</button>
+      <button type="button" data-corner="island" title="Dock top center">Top</button>
+    </div>
+    <div class="foot-actions">
+      <button id="live-mute" type="button" class="mini-toggle foot-ctl" disabled>Mute</button>
+      <button id="live-interrupt" type="button" class="mini-toggle foot-ctl" disabled>Stop</button>
+      <button type="button" id="kill-btn" class="danger-mini" title="Kill switch">Kill</button>
+    </div>
+  </div>
+</div>
+<div id="listen-pill" class="glass hidden" role="status" aria-live="polite">
+  <span id="listen-dot" class="listen-dot" aria-hidden="true"></span>
+  <span id="listen-text">Off</span>
+  <span id="spec-chip" class="spec-chip">General</span>
+  <button id="mute-btn" type="button" class="mini-toggle" title="Mute / Unmute (Ctrl+Shift+M)">Mute</button>
+</div>
+<div id="orb-hint" class="glass orb-hint hidden" aria-hidden="true">Click to ask · Drag to move</div>
+<div id="bubble" class="glass hidden" role="status" aria-live="polite"></div>
+<div id="beacon-wrap">
+  <button id="beacon-btn" type="button" aria-label="Kestrel Beacon" title="Click or wiggle to wake, drag to move">
+    <canvas id="beacon-canvas" width="128" height="128"></canvas>
+    <span id="key-warn-dot" class="key-warn-dot hidden" aria-hidden="true"></span>
+  </button>
+</div>
+<script src="../src/beacon-layout.js"></script>
+<script src="guide-rope.js"></script>
+<script src="guide-stick.js"></script>
+<script src="live-voice.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>

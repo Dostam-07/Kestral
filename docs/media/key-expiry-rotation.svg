@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="Key expiration timeline: audit on startup, schedule, and after rotation; warn at 14, 7, and 1 days remaining; surfaces in dashboard banner, Settings Keys and Token Expiration, and smoke output">
+  <defs>
+    <style>
+      .t { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+      .m { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+    </style>
+    <linearGradient id="axis" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="0.55" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#f87171"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="300" rx="20" fill="#0c1211"/>
+  <rect x="1" y="1" width="1198" height="298" rx="19" fill="none" stroke="#223230"/>
+
+  <text x="40" y="52" class="t" font-size="20" font-weight="700" fill="#e7f1ee">Key &amp; token expiration — thresholds and where alerts appear</text>
+  <text x="40" y="76" class="t" font-size="13" fill="#8ea8a2">src/key-expiry.js · default thresholds 14 / 7 / 1 days, configurable in Settings · raw secret values are never logged or returned</text>
+
+  <!-- axis -->
+  <rect x="60" y="132" width="1080" height="10" rx="5" fill="url(#axis)"/>
+
+  <!-- threshold markers -->
+  <g>
+    <line x1="120" y1="120" x2="120" y2="154" stroke="#223230" stroke-width="2"/>
+    <text x="120" y="114" text-anchor="middle" class="t" font-size="13" font-weight="700" fill="#6ee7b7">healthy</text>
+    <text x="120" y="176" text-anchor="middle" class="m" font-size="11" fill="#8ea8a2">&gt; 14 days</text>
+
+    <line x1="430" y1="120" x2="430" y2="154" stroke="#f59e0b" stroke-width="2"/>
+    <circle cx="430" cy="137" r="6" fill="#f59e0b"/>
+    <text x="430" y="114" text-anchor="middle" class="m" font-size="12" font-weight="700" fill="#fcd34d">expiring_14d</text>
+    <text x="430" y="176" text-anchor="middle" class="t" font-size="11" fill="#8ea8a2">14 days left</text>
+
+    <line x1="720" y1="120" x2="720" y2="154" stroke="#f59e0b" stroke-width="2"/>
+    <circle cx="720" cy="137" r="6" fill="#fbbf24"/>
+    <text x="720" y="114" text-anchor="middle" class="m" font-size="12" font-weight="700" fill="#fcd34d">expiring_7d</text>
+    <text x="720" y="176" text-anchor="middle" class="t" font-size="11" fill="#8ea8a2">7 days left</text>
+
+    <line x1="980" y1="120" x2="980" y2="154" stroke="#f87171" stroke-width="2"/>
+    <circle cx="980" cy="137" r="6" fill="#f87171"/>
+    <text x="980" y="114" text-anchor="middle" class="m" font-size="12" font-weight="700" fill="#fca5a5">expiring_1d</text>
+    <text x="980" y="176" text-anchor="middle" class="t" font-size="11" fill="#8ea8a2">1 day left</text>
+
+    <line x1="1110" y1="120" x2="1110" y2="154" stroke="#f87171" stroke-width="2"/>
+    <text x="1110" y="114" text-anchor="middle" class="m" font-size="12" font-weight="700" fill="#fca5a5">expired</text>
+    <text x="1110" y="176" text-anchor="middle" class="t" font-size="11" fill="#8ea8a2">0 or past</text>
+  </g>
+
+  <!-- surfaces -->
+  <g>
+    <rect x="60" y="206" width="330" height="66" rx="10" fill="#141f1e" stroke="#223230"/>
+    <text x="78" y="232" class="t" font-size="12" font-weight="700" fill="#e7f1ee">Dashboard banner</text>
+    <text x="78" y="252" class="t" font-size="11" fill="#8ea8a2">Non-blocking; chat stays usable</text>
+
+    <rect x="406" y="206" width="380" height="66" rx="10" fill="#141f1e" stroke="#223230"/>
+    <text x="424" y="232" class="t" font-size="12" font-weight="700" fill="#e7f1ee">Settings → Keys &amp; Token Expiration</text>
+    <text x="424" y="252" class="m" font-size="11" fill="#8ea8a2">masked suffix · source · expiresAt</text>
+
+    <rect x="802" y="206" width="338" height="66" rx="10" fill="#141f1e" stroke="#223230"/>
+    <text x="820" y="232" class="t" font-size="12" font-weight="700" fill="#e7f1ee">npm run smoke summary</text>
+    <text x="820" y="252" class="m" font-size="11" fill="#8ea8a2">keys.healthy / expiring / expired</text>
+  </g>
+</svg>

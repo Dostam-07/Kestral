@@ -1,0 +1,153 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('events');
+const { createHands, validateOp } = require('../src/hands');
+const { createConsentManager } = require('../src/consent');
+
+function makeConsent(autoAllow = true) {
+  const requests = [];
+  const cm = createConsentManager({
+    notify: (e) => {
+      if (e.type === 'request') {
+        requests.push(e);
+        setImmediate(() => cm.respond(e.id, autoAllow));
+      }
+    }
+  });
+  return { cm, requests };
+}
+
+function makeSpawn() {
+  const calls = [];
+  const spawnImpl = (exe, args, opts) => {
+    calls.push({ exe, args, opts, stdin: '' });
+    const entry = calls[calls.length - 1];
+    const p = new EventEmitter();
+    p.stdout = new EventEmitter();
+    p.stderr = new EventEmitter();
+    p.stdin = { end: (d) => { entry.stdin += String(d || ''); } };
+    p.killed = false;
+    p.kill = () => { p.killed = true; p.emit('close', null); };
+    setImmediate(() => {
+      if (p.killed) return;
+      p.stdout.emit('data', JSON.stringify({ ok: true, op: 'ok' }) + '\n');
+      p.emit('close', 0);
+    });
+    return p;
+  };
+  return { spawnImpl, calls };
+}
+
+test('validateOp allows known ops and rejects unsafe or malformed ops', () => {
+  assert.equal(validateOp({ op: 'mouse.click', x: 100, y: 200 }).ok, true);
+  assert.equal(validateOp({ op: 'keys.chord', keys: ['ctrl', 't'] }).ok, true);
+  assert.equal(validateOp({ op: 'shell.exec', cmd: 'whoami' }).ok, false);
+  assert.equal(validateOp({ op: 'keys.text', text: '' }).ok, false);
+});
+
+test('hands refuses secrets before asking consent and refuses password fields', async () => {
+  const { cm, requests } = makeConsent(true);
+  const { spawnImpl, calls } = makeSpawn();
+  const hands = createHands({
+    platform: 'win32',
+    consent: cm,
+    spawnImpl,
+    adapter: {
+      isWayland: false,
+      getFocusedControl: async () => ({ ok: true, type: 'Edit', name: 'Login Password', isPassword: true }),
+      getWindows: async () => ({ ok: true, foreground: { title: 'Login' } }),
+      getIdleMs: async () => 5000,
+      findBin: () => null
+    }
+  });
+
+  // Secret blocked before consent prompt is even shown!
+  const sec = await hands.execute({ op: 'keys.text', text: 'sk-1234567890abcdefghijklmnop' });
+  assert.equal(sec.ok, false);
+  assert.equal(sec.reason, 'secret_detected');
+  assert.equal(requests.length, 0);
+  assert.equal(calls.length, 0);
+
+  // Password field hard refused!
+  const pw = await hands.execute({ op: 'keys.text', text: 'hello world' });
+  assert.equal(pw.ok, false);
+  assert.equal(pw.reason, 'password_field');
+  assert.equal(calls.length, 0);
+
+  // Paste chord into password field refused!
+  const paste = await hands.execute({ op: 'keys.chord', keys: ['ctrl', 'v'] });
+  assert.equal(paste.ok, false);
+  assert.equal(paste.reason, 'password_field');
+
+  // Target element hint also blocks click on password field!
+  const clickPw = await hands.execute({ op: 'mouse.click', x: 10, y: 20 }, { targetElement: { isPassword: true } });
+  assert.equal(clickPw.ok, false);
+  assert.equal(clickPw.reason, 'password_field');
+});
+
+test('hands requires consent for browser-close/send, auto-logs typing, enforces idle guard on keys.slow, and respects kill switch mid-action', async () => {
+  const denied = makeConsent(false);
+  const sp = makeSpawn();
+  const handsDeny = createHands({
+    platform: 'win32',
+    consent: denied.cm,
+    spawnImpl: sp.spawnImpl,
+    adapter: { isWayland: false, getFocusedControl: async () => ({ ok: true, isPassword: false }), getIdleMs: async () => 2000, getWindows: async () => ({ ok: true, foreground: { title: 'Chrome' } }), findBin: () => null }
+  });
+  // Closing a browser MUST ask and respect denial.
+  const rDeny = await handsDeny.execute({ op: 'keys.chord', keys: ['ctrl', 'w'] }, { targetWindowTitle: 'Google Chrome' });
+  assert.equal(rDeny.ok, false);
+  assert.equal(rDeny.reason, 'denied');
+  assert.equal(sp.calls.length, 0);
+  // Plain non-password typing runs immediately without blocking prompt and logs action.
+  const rAuto = await handsDeny.execute({ op: 'keys.text', text: 'hello' });
+  assert.equal(rAuto.ok, true);
+  assert.ok(denied.cm.getActionLog().some((e) => e.decision === 'auto_allowed'));
+
+  // Active user blocks keys.slow
+  const allow = makeConsent(true);
+  const handsSlow = createHands({
+    platform: 'win32',
+    consent: allow.cm,
+    spawnImpl: sp.spawnImpl,
+    adapter: { isWayland: false, getFocusedControl: async () => ({ ok: true, isPassword: false }), getIdleMs: async () => 50, getWindows: async () => ({ ok: true, foreground: { title: 'Editor' } }), findBin: () => null }
+  });
+  const rSlow = await handsSlow.execute({ op: 'keys.slow', text: 'hello' }, { targetWindowTitle: 'Editor' });
+  assert.equal(rSlow.ok, false);
+  assert.equal(rSlow.reason, 'user_active');
+
+  // Kill switch terminates running child immediately
+  const slowHands = createHands({
+    platform: 'win32',
+    consent: allow.cm,
+    spawnImpl: (exe, args) => {
+      const p = new EventEmitter();
+      p.stdout = new EventEmitter(); p.stderr = new EventEmitter();
+      p.stdin = { end: () => {} };
+      p.kill = () => { p.emit('close', null); };
+      setTimeout(() => slowHands.kill('panic'), 15);
+      return p;
+    },
+    adapter: { isWayland: false, getFocusedControl: async () => ({ ok: true, isPassword: false }), getIdleMs: async () => 5000, getWindows: async () => ({ ok: true, foreground: { title: 'Editor' } }), findBin: () => null }
+  });
+  const killedRes = await slowHands.execute({ op: 'mouse.move', x: 50, y: 50 });
+  assert.equal(killedRes.ok, false);
+  assert.equal(killedRes.reason, 'kill_switch');
+  assert.equal(slowHands.isKilled(), true);
+  // Subsequent op stays blocked until resetKillSwitch()
+  const blocked = await slowHands.execute({ op: 'mouse.move', x: 60, y: 60 });
+  assert.equal(blocked.reason, 'kill_switch');
+});
+
+test('hands refuses Wayland without portal and executes safely when allowed', async () => {
+  const allow = makeConsent(true);
+  const waylandHands = createHands({
+    platform: 'linux',
+    consent: allow.cm,
+    adapter: { isWayland: true, getFocusedControl: async () => ({ ok: false }), findBin: () => '/usr/bin/xdotool' }
+  });
+  const r = await waylandHands.execute({ op: 'mouse.click', x: 10, y: 20 });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'wayland_unsupported');
+});

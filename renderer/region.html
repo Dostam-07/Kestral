@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<title>Select a screen region</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: rgba(4, 8, 8, 0.38); cursor: crosshair; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  #box { position: fixed; border: 2px solid #2dd4bf; border-radius: 6px; background: rgba(45, 212, 191, 0.12); display: none; pointer-events: none; box-shadow: 0 0 0 1px rgba(8, 32, 29, 0.5); }
+  #hint { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); color: #e7f1ee; background: rgba(12, 18, 17, 0.92); backdrop-filter: blur(12px); padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #223230; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+</style>
+</head>
+<body>
+<div id="hint">Drag to select a region. Press Esc to cancel.</div>
+<div id="box"></div>
+<script src="region.js"></script>
+</body>
+</html>

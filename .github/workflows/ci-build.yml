@@ -1,0 +1,80 @@
+name: CI Test and Build
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-and-package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:ELECTRON_RUN_AS_NODE = ''
+          npm run smoke
+
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          unset ELECTRON_RUN_AS_NODE
+          npm run smoke
+
+      - name: Smoke test (Linux with Xvfb)
+        if: runner.os == 'Linux'
+        run: |
+          unset ELECTRON_RUN_AS_NODE
+          xvfb-run --auto-servernum npm run smoke
+
+      - name: Package Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:ELECTRON_RUN_AS_NODE = ''
+          npx electron-builder --win --x64 --publish never
+
+      - name: Package macOS DMG
+        if: runner.os == 'macOS'
+        run: |
+          unset ELECTRON_RUN_AS_NODE
+          CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --publish never
+
+      - name: Package Linux AppImage and deb
+        if: runner.os == 'Linux'
+        run: |
+          unset ELECTRON_RUN_AS_NODE
+          npx electron-builder --linux --x64 --publish never
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: warn

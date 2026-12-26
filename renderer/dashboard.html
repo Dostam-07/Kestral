@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' blob:" />
+<title>Kestrel</title>
+<link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+<aside class="rail">
+  <div class="brand">
+    <img src="../assets/brand/lockup.svg" alt="Kestrel" class="brand-lockup lockup-light" width="164" height="52" />
+    <img src="../assets/brand/lockup-dark.svg" alt="Kestrel" class="brand-lockup lockup-dark" width="164" height="52" />
+    <h1 class="sr-only">Kestrel</h1>
+  </div>
+  <small class="version">Local-first v<span id="app-version"></span></small>
+  <nav aria-label="Main navigation">
+    <span class="nav-group">Workspace</span>
+    <button type="button" data-view="chat" class="active"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-i18n="nav.chat">Chat</span></button>
+    <button type="button" data-view="tasks"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span data-i18n="nav.tasks">Tasks</span></button>
+    <button type="button" data-view="workflows"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M6 9v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9M12 14v1"/></svg><span data-i18n="nav.workflows">Workflows</span></button>
+    <button type="button" data-view="reminders"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span data-i18n="nav.reminders">Reminders</span></button>
+
+    <span class="nav-group">Knowledge</span>
+    <button type="button" data-view="memory"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 0-4 4v1a3 3 0 0 0-2 5.24A4 4 0 0 0 8 20h1a3 3 0 0 0 6 0h1a4 4 0 0 0 2-7.76A3 3 0 0 0 16 7V6a4 4 0 0 0-4-4z"/></svg><span data-i18n="nav.memory">Memory</span></button>
+    <button type="button" data-view="recall"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span data-i18n="nav.recall">Recall Vault</span></button>
+    <button type="button" data-view="folders"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span data-i18n="nav.folders">Folders</span></button>
+    <button type="button" data-view="saved"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span data-i18n="nav.saved">Saved</span></button>
+    <button type="button" data-view="map"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"/></svg><span data-i18n="nav.map">Map</span></button>
+
+    <span class="nav-group">Daily</span>
+    <button type="button" data-view="daily"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span data-i18n="nav.daily">Plan &amp; Focus</span></button>
+    <button type="button" data-view="study"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span data-i18n="nav.study">Study</span></button>
+    <button type="button" data-view="coach"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg><span data-i18n="nav.coach">Coach</span></button>
+    <button type="button" data-view="overview"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span data-i18n="nav.overview">Overview</span></button>
+
+    <span class="nav-group">System</span>
+    <button type="button" data-view="settings"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-i18n="nav.settings">Settings</span></button>
+    <button type="button" data-view="activity"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span data-i18n="nav.activity">Activity</span></button>
+    <button type="button" data-view="feedback"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span data-i18n="nav.feedback">Feedback</span></button>
+  </nav>
+  <div class="rail-foot">
+    <span id="ai-state" class="badge" data-i18n="rail.checking">Checking...</span>
+    <span id="exam-badge" class="badge warn hidden" data-i18n="rail.exam_on">Study Lock ON</span>
+    <button type="button" id="rail-kill" class="danger-btn" data-i18n="rail.kill">Stop All (Kill Switch)</button>
+  </div>
+</aside>
+
+<main>
+  <div id="key-expiry-banner" class="key-expiry-banner hidden" role="alert" aria-live="polite">
+    <div class="key-expiry-body">
+      <strong id="key-expiry-title">Credential warning</strong>
+      <span id="key-expiry-text"></span>
+    </div>
+    <div class="row-inline">
+      <button id="key-expiry-manage" type="button" class="primary">Manage keys</button>
+      <button id="key-expiry-dismiss" type="button" class="quiet">Dismiss</button>
+    </div>
+  </div>
+  <!-- CHAT -->
+  <section id="view-chat" class="view active">
+    <header>
+      <h2 data-i18n="chat.title">Chat</h2>
+      <div class="row-inline">
+        <span id="specialist-badge" class="badge">General</span>
+        <button id="screen-guide" class="quiet" type="button" data-i18n="chat.inspect_screen">Inspect screen</button>
+        <button id="screen-ocr" class="quiet" type="button">Read text</button>
+        <button id="tts-stop" class="quiet hidden" type="button" data-i18n="chat.stop_speech">Stop speech</button>
+        <button id="new-session" class="quiet" type="button" data-i18n="chat.new_session">New session</button>
+      </div>
+    </header>
+    <div id="live-voice-card" class="card live-voice-card">
+      <div class="row-inline between wrap">
+        <div class="row-inline wrap">
+          <strong>Live Voice</strong>
+          <span id="lv-state" class="badge" role="status">Idle</span>
+          <span id="lv-provider" class="muted">local-whisper · 16 kHz</span>
+        </div>
+        <div class="row-inline wrap">
+          <button id="lv-start" type="button" class="primary">Start Live</button>
+          <button id="lv-stop" type="button" class="quiet" disabled>Stop</button>
+          <button id="lv-mute" type="button" class="quiet" disabled>Mute</button>
+          <button id="lv-interrupt" type="button" class="danger-btn" disabled>Interrupt</button>
+        </div>
+      </div>
+      <p id="lv-reason" class="muted lv-reason" role="status"></p>
+      <div id="lv-transcript" class="lv-transcript hidden" aria-live="polite"></div>
+    </div>
+    <div id="messages" class="messages" aria-live="polite"></div>
+    <form id="composer" class="composer">
+      <input id="input" type="text" placeholder="Ask Kestrel, remind me in 10 min, open https://example.com, screenshot..." data-i18n-placeholder="chat.placeholder" autocomplete="off" />
+      <button id="ptt" type="button" class="quiet" data-i18n="chat.hold_to_talk">Hold to talk</button>
+      <button id="chat-stop" type="button" class="danger-btn hidden" data-i18n="chat.stop">Stop</button>
+      <button id="chat-send" type="submit" class="primary" data-i18n="chat.send">Send</button>
+    </form>
+    <p id="voice-state" class="muted" role="status" data-kind="idle"></p>
+    <p id="chat-status" class="muted" role="status"></p>
+    <p class="muted hint">Shortcuts: <code>open &lt;url|app&gt;</code>, <code>search &lt;query&gt;</code>, <code>point at &lt;button&gt;</code>, <code>click &lt;button&gt;</code>, <code>press ctrl+s</code>, <code>scroll down</code>, <code>read screen text</code>, <code>stop</code>. Actions ask permission first.</p>
+  </section>
+
+  <!-- TASKS -->
+  <section id="view-tasks" class="view">
+    <header><h2>Tasks</h2><button id="refresh-tasks" class="quiet" type="button">Refresh</button></header>
+    <p class="muted">Persistent multi-step task plans with per-step consent and live journaling.</p>
+    <div class="card">
+      <h3>New task</h3>
+      <label class="field"><span>Title</span><input id="task-title" type="text" placeholder="Morning prep" /></label>
+      <label class="field"><span>Steps</span><textarea id="task-steps" rows="4" placeholder="note: Check agenda&#10;ask: Summarize top 3 priorities for today&#10;wait: 500"></textarea></label>
+      <div class="row-inline"><button id="task-create" class="primary" type="button">Create task</button><span id="task-status" class="muted" role="status"></span></div>
+    </div>
+    <ul id="task-list" class="list"></ul>
+    <div id="task-detail" class="card hidden"></div>
+  </section>
+
+  <!-- WORKFLOWS -->
+  <section id="view-workflows" class="view">
+    <header><h2>Workflows</h2></header>
+    <p class="muted">Named parameterised local sequences. Use <code>{{name}}</code> placeholders. Ops: open, wait, screenshot, copy, ask, expect.</p>
+    <div id="workflow-list" class="list"></div>
+    <div class="card">
+      <h3>Create or edit workflow</h3>
+      <input id="wf-id" type="hidden" />
+      <label class="field"><span>Name</span><input id="wf-name" type="text" placeholder="morning-check" /></label>
+      <label class="field"><span>Description</span><input id="wf-desc" type="text" placeholder="optional" /></label>
+      <label class="field"><span>Steps</span><textarea id="wf-steps" rows="6" placeholder="open https://example.com&#10;wait 500&#10;screenshot&#10;expect file"></textarea></label>
+      <div class="row-inline"><button id="wf-save" class="primary" type="button">Save workflow</button><span id="wf-status" class="muted" role="status"></span></div>
+    </div>
+    <div class="card">
+      <h3>Run workflow</h3>
+      <div class="row-inline wrap">
+        <select id="wf-run-select" aria-label="Select workflow"></select>
+        <input id="wf-inputs" type="text" placeholder='inputs JSON e.g. {"topic":"AI"}' />
+        <button id="wf-run" class="primary" type="button">Run</button>
+        <button id="wf-resume" class="quiet" type="button">Resume</button>
+        <button id="wf-cancel" class="quiet" type="button">Cancel</button>
+      </div>
+      <p class="muted">Consequential steps prompt you individually through the consent dialog.</p>
+      <p id="wf-run-status" class="muted" role="status"></p>
+      <ul id="wf-log" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- REMINDERS -->
+  <section id="view-reminders" class="view">
+    <header><h2>Reminders</h2></header>
+    <form id="reminder-form" class="row-inline">
+      <input id="reminder-text" type="text" placeholder="in 15 minutes take a break (or: tomorrow at 9am, every weekday at 9am)" />
+      <button class="primary" type="submit">Add</button>
+    </form>
+    <p id="reminder-status" class="muted" role="status"></p>
+    <ul id="reminder-list" class="list"></ul>
+  </section>
+
+  <!-- MEMORY -->
+  <section id="view-memory" class="view">
+    <header><h2>Memory</h2><button id="memory-clear" class="danger-btn" type="button">Clear all</button></header>
+    <p class="muted">Local facts kept on this computer. Sensitive facts are never sent to AI models.</p>
+    <form id="memory-form" class="row-inline wrap">
+      <input id="memory-key" type="text" placeholder="key (e.g. user.name)" />
+      <input id="memory-value" type="text" placeholder="value" />
+      <label class="check-inline"><input id="memory-sensitive" type="checkbox" /> Sensitive</label>
+      <button class="primary" type="submit">Remember</button>
+    </form>
+    <ul id="memory-list" class="list"></ul>
+  </section>
+
+  <!-- RECALL VAULT -->
+  <section id="view-recall" class="view">
+    <header><h2>Recall Vault</h2><button id="recall-pick" class="primary" type="button">Import file</button></header>
+    <p class="muted">Index local text, markdown, code, DOCX, ZIP, and PDF documents. Hybrid search with citations and untrusted-content fencing.</p>
+    <p id="recall-stats" class="muted"></p>
+    <div class="card">
+      <h3>Search or ask your vault</h3>
+      <form id="recall-ask-form" class="row-inline">
+        <input id="recall-query" type="text" placeholder="Ask a question across imported documents..." />
+        <button id="recall-search-btn" class="quiet" type="button">Search</button>
+        <button class="primary" type="submit">Ask with citations</button>
+      </form>
+      <div id="recall-answer" class="muted pad-top"></div>
+    </div>
+    <ul id="recall-list" class="list"></ul>
+  </section>
+
+  <!-- FOLDERS -->
+  <section id="view-folders" class="view">
+    <header><h2>Folders</h2><button id="refresh-folders" class="quiet" type="button">Refresh</button></header>
+    <form id="folder-form" class="row-inline wrap">
+      <input id="folder-path" type="text" placeholder="Folder path to index locally" autocomplete="off" />
+      <button type="submit" class="primary">Add folder</button>
+      <button id="folder-pick" type="button" class="quiet">Choose...</button>
+    </form>
+    <p id="folder-status" class="muted" role="status"></p>
+    <p id="folder-stats" class="muted"></p>
+    <ul id="folder-list" class="list"></ul>
+    <div class="card">
+      <h3>Search indexed files</h3>
+      <form id="folder-search-form" class="row-inline">
+        <input id="folder-search" type="text" placeholder="Search text across indexed folders..." />
+        <button type="submit" class="primary">Search</button>
+      </form>
+      <p id="folder-search-status" class="muted" role="status"></p>
+      <ul id="folder-results" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- PLAN, ROUTINES, FOCUS & DIARY -->
+  <section id="view-daily" class="view">
+    <header><h2>Plan, Routines, Focus &amp; Diary</h2><button id="refresh-daily" class="quiet" type="button">Refresh</button></header>
+    <div class="card">
+      <h3>Morning Plan</h3>
+      <pre id="morning-plan-text" class="plan-pre"></pre>
+    </div>
+    <div class="card">
+      <h3>Focus Guard</h3>
+      <p id="focus-status" class="muted">Not active.</p>
+      <div class="row-inline wrap">
+        <input id="focus-goal" type="text" placeholder="Deep work goal" />
+        <input id="focus-mins" type="number" min="1" max="240" value="25" class="short-num" />
+        <button id="focus-start" class="primary" type="button">Start focus</button>
+        <button id="focus-stop" class="quiet" type="button">Stop</button>
+      </div>
+      <div class="row-inline pad-top">
+        <input id="focus-rule" type="text" placeholder="Distraction keyword (e.g. youtube, reddit)" />
+        <button id="focus-add-rule" class="quiet" type="button">Add rule</button>
+      </div>
+      <ul id="focus-rules" class="list"></ul>
+    </div>
+    <div class="card">
+      <h3>Scheduled Routines</h3>
+      <div class="row-inline wrap">
+        <input id="routine-name" type="text" placeholder="Routine name" />
+        <select id="routine-wf" aria-label="Workflow"></select>
+        <input id="routine-time" type="text" value="09:00" class="short-num" placeholder="HH:MM" />
+        <select id="routine-type" aria-label="Schedule">
+          <option value="daily">Daily</option>
+          <option value="weekdays">Weekdays</option>
+        </select>
+        <button id="routine-add" class="primary" type="button">Schedule</button>
+      </div>
+      <ul id="routine-list" class="list"></ul>
+    </div>
+    <div class="card">
+      <h3>Daily Diary</h3>
+      <div class="row-inline wrap">
+        <input id="diary-mood" type="text" placeholder="Mood (optional)" />
+        <button id="diary-draft" class="quiet" type="button">Auto-draft from today</button>
+        <button id="diary-save" class="primary" type="button">Save entry</button>
+      </div>
+      <textarea id="diary-text" rows="5" placeholder="Write notes about today..." class="pad-top"></textarea>
+      <p id="diary-status" class="muted" role="status"></p>
+      <ul id="diary-list" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- STUDY PLANNER -->
+  <section id="view-study" class="view">
+    <header>
+      <h2 data-i18n="study.title">Study Planner</h2>
+      <div class="row-inline wrap">
+        <span id="study-streak-badge" class="badge">Streak: 0d</span>
+        <span id="study-xp-badge" class="badge">XP: 0</span>
+        <button id="refresh-study" class="quiet" type="button" data-i18n="study.refresh">Refresh</button>
+      </div>
+    </header>
+    <p class="muted" data-i18n="study.subtitle">Import a syllabus PDF or text, review deadlines before saving, view your calendar, daily brief, and daily quests.</p>
+    <p id="study-status" class="muted" role="status"></p>
+    <p id="study-error" class="study-error hidden" role="alert"></p>
+
+    <div class="card">
+      <h3 data-i18n="study.import_title">Import Syllabus</h3>
+      <div class="row-inline wrap">
+        <button id="study-pick-file" class="primary" type="button" data-i18n="study.import_file">Choose PDF / Text file</button>
+        <button id="study-extract-text" class="quiet" type="button" data-i18n="study.extract_btn">Extract for review</button>
+      </div>
+      <textarea id="study-syllabus-text" rows="4" class="pad-top" placeholder="Paste syllabus text with dates (e.g. Course: CS 101, Assignment 1 due 2026-12-30)..." data-i18n-placeholder="study.import_placeholder"></textarea>
+    </div>
+
+    <div id="study-review-card" class="card hidden">
+      <h3 data-i18n="study.review_title">Review &amp; Edit Before Saving</h3>
+      <label class="field"><span data-i18n="study.course_label">Course</span><input id="study-review-course" type="text" /></label>
+      <div id="study-review-list" class="study-review-list"></div>
+      <div class="row-inline wrap pad-top">
+        <button id="study-review-add" class="quiet" type="button" data-i18n="study.add_row">Add row</button>
+        <button id="study-review-save" class="primary" type="button" data-i18n="study.save_reviewed">Save reviewed deadlines</button>
+        <button id="study-review-discard" class="quiet" type="button" data-i18n="study.discard">Discard</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 data-i18n="study.brief_title">Daily Brief</h3>
+      <pre id="study-brief-text" class="plan-pre"></pre>
+    </div>
+
+    <div class="card">
+      <h3 data-i18n="study.quests_title">Daily Quests</h3>
+      <ul id="study-quests-list" class="list"></ul>
+    </div>
+
+    <div class="card">
+      <div class="row-inline between wrap">
+        <h3 data-i18n="study.calendar_title">Deadline Calendar</h3>
+        <div class="row-inline">
+          <button id="study-cal-prev" class="quiet" type="button" data-i18n="study.prev_month">Prev</button>
+          <span id="study-cal-label" class="muted"></span>
+          <button id="study-cal-next" class="quiet" type="button" data-i18n="study.next_month">Next</button>
+        </div>
+      </div>
+      <div id="study-cal-grid" class="study-cal-grid pad-top" role="grid" aria-label="Deadline Calendar"></div>
+      <ul id="study-cal-day-list" class="list pad-top"></ul>
+    </div>
+
+    <div class="card">
+      <h3 data-i18n="study.deadlines_title">Saved Deadlines</h3>
+      <form id="study-add-form" class="row-inline wrap">
+        <input id="study-dl-title" type="text" placeholder="Title" data-i18n-placeholder="study.deadline_title_ph" />
+        <input id="study-dl-course" type="text" placeholder="Course" data-i18n-placeholder="study.deadline_course_ph" />
+        <input id="study-dl-date" type="date" />
+        <button type="submit" class="primary" data-i18n="study.add_deadline">Add deadline</button>
+      </form>
+      <ul id="study-deadlines-list" class="list pad-top"></ul>
+    </div>
+  </section>
+
+  <!-- COACH -->
+  <section id="view-coach" class="view">
+    <header><h2>Speaking Coach</h2><button id="refresh-coach" class="quiet" type="button">Refresh</button></header>
+    <p id="coach-trend" class="muted"></p>
+    <div class="card">
+      <h3>Practice</h3>
+      <label class="field"><span>Prompt</span><select id="coach-prompt" aria-label="Practice prompt"></select></label>
+      <p id="coach-prompt-desc" class="muted"></p>
+      <textarea id="coach-transcript" rows="4" placeholder="Paste or type your practice answer here..."></textarea>
+      <div class="row-inline wrap pad-top">
+        <label class="check-inline"><input id="coach-use-ai" type="checkbox" /> Request AI coaching tips</label>
+        <button id="coach-submit" class="primary" type="button">Analyze practice</button>
+      </div>
+      <p id="coach-result" class="muted" role="status"></p>
+    </div>
+    <ul id="coach-history" class="list"></ul>
+  </section>
+
+  <!-- SAVED -->
+  <section id="view-saved" class="view">
+    <header><h2>Saved</h2><button id="refresh-saved" class="quiet" type="button">Refresh</button></header>
+    <div class="tabs" role="tablist">
+      <button type="button" data-saved="history" class="quiet active">History</button>
+      <button type="button" data-saved="keeps" class="quiet">Memory</button>
+      <button type="button" data-saved="routines" class="quiet">Workflows</button>
+      <button type="button" data-saved="notes" class="quiet">Notes</button>
+      <button type="button" data-saved="activity" class="quiet">Activity</button>
+    </div>
+    <div id="saved-history" class="saved-pane active">
+      <div class="row-inline"><select id="saved-session" aria-label="Session"></select><button id="saved-open" class="quiet" type="button">Open</button></div>
+      <div id="saved-transcript" class="card transcript pad-top"><p class="muted">Select a conversation to read it.</p></div>
+    </div>
+    <div id="saved-keeps" class="saved-pane"><ul id="saved-keeps-list" class="list"></ul></div>
+    <div id="saved-routines" class="saved-pane"><ul id="saved-routines-list" class="list"></ul></div>
+    <div id="saved-notes" class="saved-pane"><ul id="saved-notes-list" class="list"></ul></div>
+    <div id="saved-activity" class="saved-pane"><ul id="saved-activity-list" class="list"></ul></div>
+  </section>
+
+  <!-- MAP -->
+  <section id="view-map" class="view">
+    <header>
+      <h2>Map</h2>
+      <div class="row-inline">
+        <button type="button" id="map-zoom-out" class="quiet" aria-label="Zoom out">-</button>
+        <span id="map-zoom-label" class="muted">100%</span>
+        <button type="button" id="map-zoom-in" class="quiet" aria-label="Zoom in">+</button>
+        <button type="button" id="map-fit" class="quiet">Fit</button>
+        <button type="button" id="refresh-map" class="quiet">Refresh</button>
+      </div>
+    </header>
+    <div id="map-stage"><div id="map-world"><svg id="map-edges" aria-hidden="true"></svg><div id="map-nodes"></div></div></div>
+    <p id="map-status" class="muted" role="status"></p>
+  </section>
+
+  <!-- OVERVIEW -->
+  <section id="view-overview" class="view">
+    <header><h2>Overview</h2><div class="row-inline"><button id="overview-refresh" class="quiet" type="button">Refresh</button><button id="overview-copy" class="primary" type="button">Copy summary</button></div></header>
+    <p class="muted">Weekly activity calculated locally on this computer.</p>
+    <div id="overview-stats" class="stat-grid"></div>
+    <div class="card pad-top"><h3>This week</h3><div id="overview-week"></div></div>
+    <div class="card"><h3>Stored locally</h3><ul id="overview-kept" class="list"></ul></div>
+    <p id="overview-status" class="muted" role="status"></p>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" class="view">
+    <header><h2 data-i18n="settings.title">Settings</h2><button id="replay-tour" class="quiet" type="button" data-i18n="settings.replay_tour">Replay tour</button></header>
+    <div class="card">
+      <h3 data-i18n="settings.language_card">Language</h3>
+      <label class="field"><span data-i18n="settings.ui_language">Interface language</span>
+        <select id="s-ui-lang">
+          <option value="en">English</option>
+          <option value="hi">हिंदी (Devanagari)</option>
+          <option value="hinglish">Hinglish (Roman)</option>
+        </select>
+      </label>
+      <label class="field"><span data-i18n="settings.reply_language">Assistant reply language</span>
+        <select id="s-reply-lang">
+          <option value="auto" data-i18n="settings.reply_auto">Match my message (auto)</option>
+          <option value="en">English</option>
+          <option value="hi">हिंदी (Devanagari)</option>
+          <option value="hinglish">Hinglish (Roman)</option>
+        </select>
+      </label>
+      <p id="lang-status" class="muted" role="status"></p>
+    </div>
+
+    <div class="card">
+      <h3>Local Voice (Mic, Whisper STT &amp; TTS)</h3>
+      <p class="muted">Audio stays strictly on this computer using local <code>faster-whisper</code> (multilingual models only) and OS text-to-speech.</p>
+      <label class="field"><span>Enable local voice</span><input id="v-enabled" type="checkbox" checked /></label>
+      <label class="field"><span>Optional push-to-talk</span><input id="v-ptt-enabled" type="checkbox" checked /><small class="muted">Hotkey: <code id="v-ptt-key">CommandOrControl+Shift+Space</code></small></label>
+      <label class="field"><span>Keep model warm</span><input id="v-resident" type="checkbox" checked /><span class="muted">Reuse loaded Whisper worker across utterances</span></label>
+      <label class="field"><span>Whisper model</span>
+        <select id="v-model">
+          <option value="tiny">tiny (multilingual, default, 1.5x faster, pinned SHA-256)</option>
+          <option value="base">base (multilingual, optional, similar WER, slower)</option>
+          <option value="small">small (multilingual, higher accuracy)</option>
+          <option value="medium">medium (multilingual, heavy)</option>
+        </select>
+      </label>
+      <label class="field"><span>STT language</span>
+        <select id="v-lang">
+          <option value="auto">Auto detect (English / Hindi / Hinglish)</option>
+          <option value="en">English</option>
+          <option value="hi">Hindi</option>
+        </select>
+      </label>
+      <label class="field"><span>Python path</span><input id="v-python" type="text" placeholder="Auto-detect python with faster-whisper" /></label>
+      <label class="field"><span>Model folder</span><input id="v-model-dir" type="text" placeholder="Auto-detect Hugging Face cache" /></label>
+      <label class="field"><span>Live Voice provider</span>
+        <select id="v-realtime-provider">
+          <option value="auto">Auto (Gemini Live, OpenAI Realtime, local Whisper)</option>
+          <option value="gemini-live">Gemini Live (16 kHz PCM16)</option>
+          <option value="openai-realtime">OpenAI Realtime (24 kHz PCM16)</option>
+          <option value="local-whisper">Local Whisper only (offline)</option>
+        </select>
+      </label>
+      <label class="field"><span>Auto-start Live Voice on wake</span><input id="v-realtime-auto" type="checkbox" /></label>
+      <label class="field"><span>Speak replies (TTS)</span><input id="v-tts-enabled" type="checkbox" /></label>
+      <p id="v-status-line" class="muted" role="status"></p>
+      <div class="row-inline wrap">
+        <button id="v-save" class="primary" type="button">Save voice settings</button>
+        <button id="v-test-tts" class="quiet" type="button">Test speech</button>
+        <button id="v-install-btn" class="quiet" type="button">Install speech model</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Activation &amp; Always-On Conversation</h3>
+      <p class="muted">Three triggers (plus hotkey <code>Ctrl+Shift+D</code>): voice <strong>"Hey Kestrel"</strong> (on-device only; never wakes on "Kestrel" alone), global <strong>mouse wiggle</strong>, or <strong>nudge</strong> (click/drag-wiggle the Kestrel character). Greets you by name if set, otherwise "At your service, master.", once per session. Mute hotkey: <code>Ctrl+Shift+M</code>.</p>
+      <label class="field"><span>Enable voice wake ("Hey Kestrel")</span><input id="ao-enabled" type="checkbox" /></label>
+      <label class="field"><span>Mute microphone</span><input id="ao-mute" type="checkbox" /></label>
+      <label class="field"><span>Wake phrase</span><input id="ao-wake-words" type="text" placeholder="hey kestrel" /></label>
+      <label class="field"><span>Global mouse wiggle</span><input id="mw-enabled" type="checkbox" checked /></label>
+      <label class="field"><span>Wiggle sensitivity</span><input id="mw-sensitivity" type="range" min="1" max="10" step="1" value="5" /><small id="mw-sens-val" class="muted">5 / 10</small></label>
+      <p id="mw-os-note" class="muted"></p>
+      <label class="field"><span>Greeting (supports <code>{name}</code>)</span><input id="ao-greeting" type="text" placeholder="At your service, master." /></label>
+      <label class="field"><span>Silence timeout (s)</span><input id="ao-timeout" type="number" min="5" max="300" value="30" /></label>
+      <label class="field"><span>Voice (default: feminine)</span><select id="tts-voice"></select></label>
+      <label class="field"><span>Speech speed</span><input id="tts-rate" type="range" min="0.5" max="2.0" step="0.1" value="1.0" /><small id="tts-rate-val" class="muted">1.0x</small></label>
+      <label class="field"><span>Auto specialist mode</span><input id="ao-auto-spec" type="checkbox" checked /></label>
+      <label class="field"><span>Search current facts</span><input id="ao-web-search" type="checkbox" checked /></label>
+      <div class="row-inline wrap">
+        <button id="ao-save" class="primary" type="button">Save voice &amp; wake</button>
+        <button id="ao-wake-now" class="quiet" type="button">Wake now</button>
+        <span id="ao-status" class="muted" role="status"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 data-i18n="settings.guide_style">Guide Style</h3>
+      <p class="muted">Choose how Kestrel points to a target button on screen. Only one style is active at a time. Guides stretch from home to the CTA, follow it if it moves, retract on click or Esc, and never block clicks.</p>
+      <div class="style-picker" role="radiogroup" aria-label="Guide style">
+        <button type="button" class="style-option active" data-guide-style="rope" role="radio" aria-checked="true">
+          <span class="style-swatch swatch-rope" aria-hidden="true"></span>
+          <span>
+            <strong data-i18n="settings.guide_rope">Rope</strong>
+            <small class="muted" data-i18n="settings.guide_rope_desc">Coral figure-eight knot that uncoils to the target</small>
+          </span>
+        </button>
+        <button type="button" class="style-option" data-guide-style="stick" role="radio" aria-checked="false">
+          <span class="style-swatch swatch-stick" aria-hidden="true"></span>
+          <span>
+            <strong data-i18n="settings.guide_stick">Stick Figure</strong>
+            <small class="muted" data-i18n="settings.guide_stick_desc">Playful character whose arm stretches to point</small>
+          </span>
+        </button>
+      </div>
+      <div class="row-inline wrap pad-top">
+        <button id="guide-preview-btn" class="primary" type="button" data-i18n="settings.guide_preview">Preview guide</button>
+        <button id="guide-move-btn" class="quiet" type="button" data-i18n="settings.guide_move">Move target CTA</button>
+        <button id="guide-retract-btn" class="quiet" type="button" data-i18n="settings.guide_retract">Retract</button>
+        <span id="guide-style-status" class="muted" role="status"></span>
+      </div>
+      <div id="guide-demo-stage" class="guide-demo-stage">
+        <button id="guide-demo-cta" type="button" class="quiet guide-demo-cta" data-i18n="settings.guide_sample_cta">Sample CTA</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>AI Routing &amp; Safety</h3>
+      <label class="field"><span>Active provider</span><select id="provider"></select></label>
+      <label class="field"><span>Selection mode</span>
+        <select id="model-mode">
+          <option value="auto">Automatic (quality first)</option>
+          <option value="max_quality">Maximum quality</option>
+          <option value="long_session">Long session</option>
+          <option value="balanced">Balanced</option>
+          <option value="local_only">Local only (no cloud)</option>
+          <option value="manual">Manual</option>
+        </select>
+      </label>
+      <label class="field"><span>Smart tier</span><input id="smart" type="checkbox" /></label>
+      <label class="field"><span>Allow fallback</span><input id="m-autofallback" type="checkbox" /></label>
+      <label class="field"><span>Daily limit ($)</span><input id="m-spend" type="number" min="0" step="0.01" /></label>
+      <label class="field"><span>Quota warn (%)</span><input id="m-quota-warn" type="number" min="1" max="90" /></label>
+      <label class="field"><span>Context budget</span><input id="m-budget" type="number" min="500" max="200000" step="500" /></label>
+      <label class="field"><span>Manual provider</span><select id="m-manual-provider"><option value="">(active provider)</option></select></label>
+      <label class="field"><span>Manual model</span><input id="m-manual-model" type="text" placeholder="optional" /></label>
+      <label class="field"><span>Study Lock</span><input id="s-exam" type="checkbox" /><span class="muted">Pause cloud AI, proactive nudges, and screen uploads</span></label>
+      <label class="field"><span>Sensitive guard</span><input id="s-sensitive" type="checkbox" /><span class="muted">Warn before uploading password managers/banking screens</span></label>
+      <label class="field"><span>Speak replies</span><input id="s-tts" type="checkbox" /><span class="muted">Local OS text-to-speech</span></label>
+      <label class="field"><span>Auto-memory</span><input id="s-auto-mem" type="checkbox" /><span class="muted">Extract name/role facts from chat</span></label>
+      <label class="field"><span>Start at login</span><input id="s-autostart" type="checkbox" /></label>
+      <div class="row-inline"><button id="save-mode" class="primary" type="button" data-i18n="settings.save">Save settings</button><span id="mode-status" class="muted" role="status"></span></div>
+    </div>
+
+    <div class="card">
+      <h3>Provider Keys &amp; Endpoints</h3>
+      <p class="muted">Standard providers use their built-in endpoint automatically (key-only). Base URL appears only for FreeLLMAPI and Custom OpenAI-compatible. Leave Preferred model blank to auto-select the best model within time and token budgets.</p>
+      <label class="field"><span>Provider</span><select id="pv-provider"></select></label>
+      <label class="field" id="pv-key-row"><span>API key</span><input id="pv-key" type="password" autocomplete="off" placeholder="Paste key (blank keeps saved key)" /><small id="pv-keyhint" class="muted"></small></label>
+      <label class="field"><span>Extra keys</span><textarea id="pv-extra" rows="2" placeholder="One per line (used only on 401)"></textarea></label>
+      <label class="field hidden" id="pv-base-row"><span id="pv-base-label">Base URL</span><input id="pv-base" type="text" placeholder="http://localhost:3001/v1 or https://host/v1" /></label>
+      <label class="field"><span>Preferred model</span><input id="pv-model" type="text" placeholder="Auto (best available for speed &amp; quality)" /></label>
+      <label class="field"><span>Expiry date (optional)</span><input id="pv-expires" type="date" aria-label="API key expiry date" /></label>
+      <label class="field"><span>Enabled</span><input id="pv-enabled" type="checkbox" checked /></label>
+      <div class="row-inline wrap">
+        <button id="pv-validate" class="primary" type="button">Validate and save</button>
+        <button id="pv-save" class="quiet" type="button">Save</button>
+        <button id="pv-models" class="quiet" type="button">Discover models</button>
+        <button id="pv-active" class="quiet" type="button">Make active</button>
+        <button id="pv-reveal" class="quiet" type="button">Reveal key</button>
+        <button id="pv-remove" class="danger-btn" type="button">Remove</button>
+      </div>
+      <p id="pv-status" class="muted" role="status"></p>
+      <div id="pv-recovery-row" class="row-inline wrap hidden">
+        <button id="pv-retry" class="quiet" type="button">Retry</button>
+        <button id="pv-save-unverified" class="quiet hidden" type="button">Save as Unverified</button>
+        <button id="pv-try-faster" class="primary hidden" type="button"></button>
+      </div>
+      <ul id="pv-models-list" class="list"></ul>
+    </div>
+
+    <div class="card"><h3>Configured providers</h3><ul id="pv-list" class="list"></ul></div>
+
+    <div class="card">
+      <h3>Diagnostics, Voice, DB &amp; Eval</h3>
+      <div class="row-inline wrap">
+        <button id="diag-refresh" class="quiet" type="button">Refresh health</button>
+        <button id="diag-hw" class="quiet" type="button">Detect hardware</button>
+        <button id="diag-eval" class="quiet" type="button">Run local eval</button>
+        <button id="voice-install" class="quiet" type="button">Install speech model</button>
+        <button id="rotate-hook-token" class="quiet" type="button">Rotate hook token</button>
+      </div>
+      <p id="voice-info" class="muted"></p>
+      <p id="db-info" class="muted"></p>
+      <p id="diag-eval-out" class="muted" role="status"></p>
+      <p id="diag-hw-out" class="muted"></p>
+      <h4>Keys &amp; Token Expiration</h4>
+      <ul id="key-expiry-list" class="list"></ul>
+      <ul id="diag-health" class="list"></ul>
+      <ul id="diag-usage" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- ACTIVITY -->
+  <section id="view-activity" class="view">
+    <header><h2>Activity</h2><button id="refresh-activity" class="quiet" type="button">Refresh</button></header>
+    <ul id="activity-list" class="list"></ul>
+  </section>
+
+  <!-- FEEDBACK -->
+  <section id="view-feedback" class="view">
+    <header><h2>Feedback Outbox</h2><button id="refresh-feedback" class="quiet" type="button">Refresh</button></header>
+    <p class="muted">Notes are stored strictly locally and never transmitted.</p>
+    <form id="feedback-form">
+      <textarea id="feedback-text" rows="4" maxlength="4000" placeholder="Record an issue or idea..."></textarea>
+      <div class="row-inline pad-top"><button type="submit" class="primary">Save note</button><span id="feedback-status" class="muted" role="status"></span></div>
+    </form>
+    <ul id="feedback-list" class="list"></ul>
+  </section>
+</main>
+
+<!-- PER-ACTION CONSENT MODAL -->
+<div id="consent-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+  <div class="modal-card">
+    <div class="row-inline between">
+      <h3 id="consent-title" data-i18n="consent.title">Permission required</h3>
+      <span id="consent-risk" class="badge warn">high</span>
+    </div>
+    <p id="consent-summary"></p>
+    <p id="consent-detail" class="muted"></p>
+    <div class="row-inline end">
+      <button id="consent-deny" type="button" class="quiet" data-i18n="consent.deny">Deny</button>
+      <button id="consent-allow" type="button" class="primary" data-i18n="consent.allow">Allow once</button>
+    </div>
+  </div>
+</div>
+
+<!-- ONBOARDING TOUR MODAL -->
+<div id="tour-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+  <div class="modal-card">
+    <h3 id="tour-title">Welcome to Kestrel</h3>
+    <p id="tour-body"></p>
+    <div id="tour-name-wrap" class="hidden">
+      <input id="tour-name" type="text" placeholder="Your name (optional)" />
+    </div>
+    <div class="row-inline between pad-top">
+      <button id="tour-skip" type="button" class="quiet">Skip</button>
+      <div class="row-inline">
+        <span id="tour-step-ind" class="muted"></span>
+        <button id="tour-next" type="button" class="primary">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="live-voice.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>
