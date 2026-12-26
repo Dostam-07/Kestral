@@ -31,7 +31,7 @@
     <rect x="56" y="206" width="470" height="108" rx="6" fill="#0a100f" stroke="#223230"/>
     <rect x="56" y="206" width="470" height="30" rx="6" fill="#141f1e"/>
     <text x="128" y="225" class="m" font-size="12" fill="#8ea8a2">kestrel</text>
-    <text x="76" y="262" class="m" font-size="14" fill="#08b293">$ npm install && npm start</text>
+    <text x="76" y="262" class="m" font-size="14" fill="#08b293">$ npm install &amp;&amp; npm start</text>
     <text x="76" y="286" class="m" font-size="14" fill="#c9dad5">smoke -> schema=4 keys.healthy=1</text>
     <text x="76" y="306" class="m" font-size="12" fill="#8ea8a2">local-first · Electron · SQLite (sql.js)</text>
   </g>
