@@ -34,7 +34,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:ELECTRON_RUN_AS_NODE = ''
+          Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
           npm run smoke
 
       - name: Smoke test (macOS)
@@ -47,13 +47,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           unset ELECTRON_RUN_AS_NODE
-          xvfb-run --auto-servernum npm run smoke
+          xvfb-run --auto-servernum npx electron . --smoke --data-dir=./.smoke-data --no-sandbox
 
       - name: Package Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:ELECTRON_RUN_AS_NODE = ''
+          Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
           npx electron-builder --win --x64 --publish never
 
       - name: Package macOS DMG

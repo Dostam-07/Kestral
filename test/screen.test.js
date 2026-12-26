@@ -90,7 +90,7 @@ test('real Windows windows: foreground window and list are read with bounds', as
 });
 
 test('real control bounds: reads a real WinForms window and finds its button and text box', async (t) => {
-  if (!isSupported()) { t.skip('UI Automation reading is Windows-only'); return; }
+  if (process.platform !== 'win32' || !isSupported()) { t.skip('WinForms fixture and UI Automation reading are Windows-only'); return; }
   const fx = await startFixture();
   try {
     const w = await getWindows();
