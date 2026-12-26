@@ -49,6 +49,25 @@ jobs:
           unset ELECTRON_RUN_AS_NODE
           xvfb-run --auto-servernum npx electron . --smoke --data-dir=./.smoke-data --no-sandbox
 
+      - name: End-to-end checks (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+          npm run e2e
+
+      - name: End-to-end checks (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          unset ELECTRON_RUN_AS_NODE
+          npm run e2e
+
+      - name: End-to-end checks (Linux with Xvfb)
+        if: runner.os == 'Linux'
+        run: |
+          unset ELECTRON_RUN_AS_NODE
+          xvfb-run --auto-servernum npx electron . --e2e --data-dir=./.e2e-data --no-sandbox
+
       - name: Package Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
