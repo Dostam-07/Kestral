@@ -185,6 +185,11 @@ function parseCommand(raw) {
       if (APP_RE.test(appName)) return { action: 'close_app', app: appName };
     }
   }
+  if ((m = /^(?:band\s*karo|band\s*kar\s*do|close\s*karo|बंद\s*करो|बंद\s*कर\s*दो)\s+(.+?)[।!.,?\s]*$/i.exec(text))) {
+    const target = m[1].trim();
+    const appName = MULTILINGUAL_APPS[target] || MULTILINGUAL_APPS[target.toLowerCase()] || target;
+    if (target && APP_RE.test(appName)) return { action: 'close_app', app: appName };
+  }
   if ((m = /^(.+?)\s+(?:band\s*karo|band\s*kar\s*do|बंद\s*करो|बंद\s*कर\s*दो)[।!.,?\s]*$/i.exec(text))) {
     const target = m[1].trim();
     const appName = MULTILINGUAL_APPS[target] || MULTILINGUAL_APPS[target.toLowerCase()] || target;
@@ -223,6 +228,10 @@ function parseCommand(raw) {
     if (!q || q.length > 300) return { action: 'invalid', reason: 'search needs a short query.' };
     return { action: 'search', query: q, url: 'https://www.google.com/search?q=' + encodeURIComponent(q) };
   }
+  if ((m = /^(?:dhundo|khojo|search\s*karo|search\s*kar\s*do|google\s*karo)\s+(.+?)[।!.,?\s]*$/i.exec(text))) {
+    const q = m[1].trim();
+    if (q && q.length <= 300) return { action: 'search', query: q, url: 'https://www.google.com/search?q=' + encodeURIComponent(q) };
+  }
   if ((m = /^(.+?)\s+(?:खोजो|खोजें|ढूंढो|सर्च\s*करो|सर्च\s*कर\s*दो)[।!.,?\s]*$/.exec(text))
     || (m = /^(.+?)\s+(?:dhundo|khojo|search\s*karo|search\s*kar\s*do|google\s*karo)[!.,?\s]*$/i.exec(text))) {
     const q = m[1].trim();
@@ -230,7 +239,7 @@ function parseCommand(raw) {
   }
 
   // 4. Screenshot:
-  if (/^\/?(?:screenshot|take a screenshot)[!.,?\s]*$/i.test(text)
+  if (/^\/?(?:screenshot|take\s+(?:a\s+)?screenshot)[!.,?\s]*$/i.test(text)
     || /^(?:स्क्रीनशॉट(?:\s*(?:लो|ले\s*लो|खींचो|निकालो))?)[।!.,?\s]*$/.test(text)
     || /^(?:screenshot\s*(?:lo|le\s*lo|lelo|nikalo|kheecho))[!.,?\s]*$/i.test(text)) {
     return { action: 'screenshot' };

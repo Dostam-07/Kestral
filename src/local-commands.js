@@ -9,16 +9,102 @@ for (const row of ['zero one two three four five six seven eight nine ten eleven
   'shunya ek do teen chaar paanch chhe saat aath nau das', 'शून्य एक दो तीन चार पांच छह सात आठ नौ दस']) {
   row.split(' ').forEach((w,i) => words.set(w,i));
 }
+const LEAD_FILLER = /^(?:(?:please|pls|plz|can you|could you|would you|will you|hey kestrel|kestrel|ok(?:ay)?|suno|zara|jara|ji|yaar|yar|bhai|bro|na|कृपया|ज़रा|सुनो)[ ,]+)+/i;
+const TAIL_FILLER = /(?:[\s,]+(?:yaar|yar|bhai|bro|please|pls|plz|ji|zara|jara|suno|na|कृपया|यार|ना|भाई))+$/i;
 function clean(text) {
-  return normalizeDigits(text).trim().replace(/^(?:(?:please|can you|could you|would you|hey kestrel|zara|jara|कृपया|ज़रा)[ ,]+)+/i, '')
-    .replace(/[?!.।]+$/, '').trim();
+  let s = normalizeDigits(String(text || '')).replace(/[‘’]/g, "'").trim();
+  s = s.replace(LEAD_FILLER, '');
+  s = s.replace(TAIL_FILLER, '').replace(/[?!.।]+$/, '').trim();
+  return fixAsr(s);
+}
+
+// Speech recognisers make small spelling errors on the words commands depend on.
+// Exact-word corrections first, then edit distance 1 (2 for long words) against
+// the command vocabulary so new mishearings still land.
+const ASR_EXACT = { tajm:'time', tim:'time', whaat:'what', volum:'volume', volyum:'volume', screnshot:'screenshot', screensot:'screenshot', screnshoot:'screenshot', serch:'search', timar:'timer', crome:'chrome', notpad:'notepad', calclator:'calculator', calender:'calendar', bajey:'baje', kolo:'kholo', awaz:'awaaz', aawaj:'awaaz', brighness:'brightness', brigtness:'brightness', meeting:'meeting', remindar:'reminder', ask:'ask' };
+const ASR_VOCAB = ['dikh','dikha','dikh','khojo','dhundo','search','google','khol','kar','karo','de','do','lo','le','bhej','dikha','chala','nikal','badal','chalu','kholna','kholo','band','time','what','date','timer','alarm','volume','brightness','sound','screenshot','search','open','close','copy','reminder','chrome','notepad','calculator','firefox','spotify','calendar','clipboard','weather','tasks','start','stop','cancel','kholo','band','baje','kitne','abhi','samay','tarikh','please','karo','play','pause','mute','message','meeting','folder','downloads','documents','desktop','youtube','google','paint','code','edge','settings','camera','photos','workflow','routine','notes'];
+function editDistance(a, b) {
+  if (a === b) return 0;
+  const dp = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[b.length];
+}
+function fixAsr(s) {
+  if (!s) return s;
+  return String(s).split(/(\s+)/).map((tok) => {
+    const lower = tok.toLowerCase();
+    if (!/[a-z]/.test(lower) || lower.length < 4) return tok;
+    if (ASR_EXACT[lower]) return ASR_EXACT[lower];
+    const core = lower.replace(/['’]s$/, '');
+    if (core !== lower && ASR_EXACT[core]) return ASR_EXACT[core] + "'s";
+    if (ASR_VOCAB.includes(lower)) return tok;
+    let best = null, bestD = lower.length >= 8 ? 2 : 1;
+    for (const w of ASR_VOCAB) {
+      if (Math.abs(w.length - lower.length) > bestD) continue;
+      const d = editDistance(lower, w);
+      if (d <= bestD) { bestD = d; best = w; }
+    }
+    return best || tok;
+  }).join('');
+}
+
+// Every token must be either filler/question noise or about time/date, so
+// "time kya hua hai", "abhi kitne baje hain" and "what's the time" all land.
+const TIME_WORDS = new Set(['time','samay','waqt','वक्त','समय','टाइम','baje','baj','बजे','ghadi','घड़ी','bajey']);
+const DATE_WORDS = new Set(['date','tarikh','tareekh','tareek','तारीख','तारीख़','din','दिन','day','तपस्या']);
+const NOISE_WORDS = new Set(['what',"what's",'whats','is','it','now','right','the','current','tell','me','show','abhi','अभी','kya','क्या','hai','hain','है','हैं','hua','हुआ','hui','हुई','kitne','कितने','kitna','batao','बताओ','bata','do','ki','ka','का','की','ke','my','please','today',"today's",'todays','aaj','आज','aa','bhai','yaar','kaun','konsa','konsi','aaj','kya','huwa','hoya','baje','raha','rha','rahi','rahe','ho','chuka','chuki','कौन','सा','कौनसा','वाला','किस','किसका','कौन-सा','हुई','हुए','tareekh','tarikh']);
+function timeDateKind(s) {
+  const toks = String(s || '').toLowerCase().replace(/[?!.,।]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!toks.length) return null;
+  let time = false, date = false;
+  for (const t of toks) {
+    if (TIME_WORDS.has(t)) { time = true; continue; }
+    if (DATE_WORDS.has(t)) { date = true; continue; }
+    if (!NOISE_WORDS.has(t)) return null;
+  }
+  if (time && !date) return 'time';
+  if (date && !time) return 'date';
+  if (date && time) return /date|tarikh|tareekh|तारीख|din|दिन|day/.test(toks.join(' ')) ? 'date' : 'time';
+  return null;
+}
+
+// "15% of 2400", "2400 ka 15 percent", "what is 15 percent of 2400".
+function percentageOf(s) {
+  const n = numbers(String(s || '').replace(/,/g, ''))
+    .replace(/^(?:what(?:'s| is)|calculate|solve|compute|kitna(?: hai)?|kitne(?: hai)?)\s+/i, '');
+  let m = /(-?\d+(?:\.\d+)?)\s*(?:%|percent|प्रतिशत|फ़ीसदी|फीसदी)\s*(?:of|ka|का|ki|की|from|mein se|में से)?\s*(-?\d+(?:\.\d+)?)/.exec(n);
+  if (m) return format((+m[1]) / 100 * (+m[2]));
+  m = /(-?\d+(?:\.\d+)?)\s*(?:ka|का|of|ki|की)?\s*(-?\d+(?:\.\d+)?)\s*(?:%|(?:percent|प्रतिशत|फ़ीसदी|फीसदी)\b)/.exec(n);
+  if (m) return format((+m[2]) / 100 * (+m[1]));
+  return null;
+}
+
+const BRIGHT_RE = /brightness|ब्राइटनेस|चमक|screen\s+(?:ki\s+)?(?:roshni|light)/i;
+const VOLUME_RE = /volume|(?:^|\s)(?:awaaz|awaz|aawaz|sound|bolne\s+ki\s+awaaz)(?:\s|$)|आवाज़|आवाज|वॉल्यूम|ध्वनि/i;
+const UP_RE = /\b(?:up|increase|raise|badhao|badha|badhaao|tez|teez|zyada|jada|more|full|max|unmute|barhao|bada)\b|बढ़ाओ|बढ़ा|तेज़|ज़्यादा|तेज/i;
+const DOWN_RE = /\b(?:down|decrease|lower|kam|kamm|gata|ghata|ghatado|less|min|mute|halka|halwa|dhima|aste)\b|कम|घटा|धीमा/i;
+function volumeDirection(s) {
+  const bright = BRIGHT_RE.test(s), vol = VOLUME_RE.test(s);
+  if (!bright && !vol) return null;
+  const up = UP_RE.test(s), down = DOWN_RE.test(s);
+  if (up && !down) return { kind: bright ? 'brightness' : 'volume', dir: 'up' };
+  if (down && !up) return { kind: bright ? 'brightness' : 'volume', dir: 'down' };
+  return null;
 }
 function numbers(s) {
   return s.split(/\s+/).map(w => words.get(w) ?? w).join(' ');
 }
 const format = n => String(Number(n.toPrecision(12)));
 function calculate(s) {
-  s = numbers(s.replace(/^(?:what(?:'s| is)|calculate|solve|compute|kitna hai|गणना करो)\s+/,'').replace(/\s+(?:kitna|kitne|kya|कितना|कितने)(?: hai| होगा| है)?$/, ''))
+  s = numbers(s.replace(/^(?:what(?:'s| is)|calculate|solve|compute|kitna hai|kitne hai|kitna|kitne|गणना करो)\s+/, '').replace(/\s+(?:kitna|kitne|kya|कितना|कितने)(?: hai| होगा| है)?$/, ''))
     .replace(/plus|जोड़|प्लस/g,'+').replace(/minus|माइनस|घटा/g,'-').replace(/times|multiplied by|गुणा|×|x/g,'*').replace(/divided by|over|भाग|÷/g,'/');
   if (!/^[\d.\s+\-*/()]+$/.test(s) || !/[+\-*/]/.test(s) || s.length > 180) return null;
   // Recursive descent over a closed grammar. Never evaluate JavaScript.
@@ -84,13 +170,14 @@ async function localCommand(text, ctx = {}) {
   const s = raw.toLowerCase();
   const now = ctx.now || new Date();
   const lang = /[\u0900-\u097f]/.test(s) ? 'hi-IN' : 'en-IN';
-  if (/^(?:what(?:'s| is)? |tell me |show |aaj |abhi |अभी |आज )*(?:the |current |today'?s |ka |ki |का |की )*(?:time|date|day|samay|tarikh|वक्त|समय|तारीख|दिन)(?: it is| is it| today| now| right now| batao| kya| hai| क्या| है| बताओ)*$|^(?:kitne baje|कितने बजे)(?: hain?| हैं| है)?$/.test(s)) {
-    return result(/time|samay|समय|वक्त|baje|बजे/.test(s) ? now.toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit'}) : now.toLocaleDateString(lang,{dateStyle:'full'}));
-  }
+  const td = timeDateKind(s);
+  if (td) return result(td === 'time' ? now.toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit'}) : now.toLocaleDateString(lang,{dateStyle:'full'}));
+  const pct = percentageOf(s);
+  if (pct !== null) return result(pct);
   const value = calculate(s);
   if (value !== null) return result(value, !value.startsWith('Cannot'));
-  const n = numbers(s);
-  let m = /^(?:convert )?(-?\d+(?:\.\d+)?)\s*°?(\S+)\s+(?:in|into|to|mein|में)\s+°?(\S+)$/.exec(n);
+  const n = numbers(s).replace(/किलो\s*ग्राम/g, 'kg').replace(/किलोग्राम/g, 'kg').replace(/ग्राम/g, 'g').replace(/लीटर/g, 'l').replace(/मीटर/g, 'm').replace(/सेकंड/g, 's');
+  let m = /^(?:convert )?(-?\d+(?:\.\d+)?)\s*°?(\S+)\s+(?:in|into|to|mein|में|ko|को)\s+°?(\S+?)(?:\s+(?:mein\s+|में\s*)?(?:badlo|badal\s*do|बदलो|बदल\s*दो|convert\s*karo|करो))?$/.exec(n);
   if (m) {
     const a = unit(m[2]), b = unit(m[3]);
     if (a && b) return a.kind !== b.kind ? result('Those units measure different things.',false) :
@@ -178,10 +265,11 @@ async function localCommand(text, ctx = {}) {
     const hits = await ctx.search(m[1].replace(/s$/,''),m[2]);
     return result(hits.slice(0,8).join('\n') || 'No local matches.');
   }
-  if ((m = /^(?:turn |increase |decrease |raise |lower )?(brightness|volume|आवाज़|ब्राइटनेस)(?: (up|down|kam|badhao|कम|बढ़ाओ))?(?: karo| करो)?$/.exec(s)) && (m[2] || /^(increase|decrease|raise|lower)/.test(s))) {
-    const down = /down|kam|कम|decrease|lower/.test(s);
-    const res = /brightness|ब्राइटनेस/.test(m[1]) ? await ctx.media.brightness(down?-1:1) : await ctx.media.volume(down?'volume_down':'volume_up');
-    return result(res.ok ? m[1]+(down?' down.':' up.') : res.error, res.ok);
+  const vd = volumeDirection(s);
+  if (vd) {
+    const down = vd.dir === 'down';
+    const res = vd.kind === 'brightness' ? await ctx.media.brightness(down ? -1 : 1) : await ctx.media.volume(down ? 'volume_down' : 'volume_up');
+    return result(res.ok ? vd.kind + (down ? ' down.' : ' up.') : res.error, res.ok);
   }
   if ((m = /^(play|pause|next|previous) (?:music|song|track|media)$/.exec(s))) {
     const action = /play|pause/.test(m[1]) ? 'play_pause' : m[1];
@@ -190,4 +278,4 @@ async function localCommand(text, ctx = {}) {
   }
   return null;
 }
-module.exports = { localCommand, calculate, clean };
+module.exports = { localCommand, calculate, clean, fixAsr };

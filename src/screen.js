@@ -416,7 +416,10 @@ function extractMarks(answer, controls = [], { display = null, maxMarks = 5, abs
 }
 
 function findScreenQuestion(text) {
-  const s = String(text || '').trim();
+  const s = require('./local-commands').fixAsr(String(text || '').trim())
+    .replace(/^(?:whaat|wat|wht)\b/i, 'what')
+    .replace(/^(?:(?:please|pls|plz|hey kestrel|kestrel|ok(?:ay)?|zara|jara|suno|yaar|bhai)[\s,]+)+/i, '')
+    .replace(/(?:[\s,]+(?:yaar|bhai|please|pls|plz|na|ji))+$/i, '').replace(/[?!.।]+$/, '').trim();
   if (!s) return null;
   const lead = /^(?:hey[\s,]+|ok(?:ay)?[\s,]+|please[\s,]+|can you[\s,]+|could you[\s,]+|kestrel[\s,]+)*(?:what(?:'s|’s| is) on (?:my |the )?screen|what am i looking at|(?:can|could|do) you see (?:my |the )?screen|look at (?:my |the )?screen|read (?:my |the )?(?:screen|text on (?:my |the )?screen|error on (?:my |the )?screen)|check (?:my |the )?screen|describe (?:my |the )?screen|explain (?:what(?:'s| is) on (?:my |the )?screen|this screen)|guide me(?: on (?:this|the) screen)?|point (?:to|out|at) (?:on )?(?:my |the )?screen|screen help|help me with (?:this|the) screen|show me where (?:to|the)|where (?:do i|should i|can i) click\b|which button\b|(?:meri |mera )?screen (?:dekho|dekh ke batao|par kya hai|pe kya hai|pe kya error hai|padho|batao)|स्क्रीन\s*(?:देखो|पर\s*क्या\s*है|पे\s*क्या\s*है|पढ़ो|बताओ))([\s\S]*)$/i.exec(s);
   if (lead) {
@@ -433,6 +436,16 @@ function findScreenQuestion(text) {
   // Mid-sentence natural vision queries (English / Hindi / Hinglish).
   if (/\b(?:on my screen|on the screen|can you see my screen|look at this error|what is this error on|what's this error on|explain this screenshot|read the screen|screen pe kya|screen par kya|meri screen dekh)\b/i.test(s)
     || /स्क्रीन\s*(?:देख|पर|पे|पढ़)/.test(s)) {
+    return s;
+  }
+  // Short casual questions about what is visibly there ("what's on it", "dekho ye kya hai").
+  const casual = s.replace(/^(?:hey|ok(?:ay)?|please|zara|jara|suno)[\s,]+/i, '').replace(/[\s?!.।]+$/, '');
+  if (/^(?:what(?:'s|’s| is)? on (?:it|this|that|here)|what(?:'s|’s| is)? (?:it|this|that)|(?:ye|yeh|isko|ise) kya (?:hai|hain|dikh raha|dikh rha|hua)|(?:dekho|dekh\s*ke\s*batao|dekh\s*ke|batao)\b.*\b(?:ye|yeh|isko|ise)\b.*\b(?:kya|kaisa|kaisi)\b)/i.test(casual)) {
+    return s;
+  }
+  if (/^read (?:the |this |my )?(?:error|message|text|dialog|screen)\b/i.test(casual)) return s;
+  // "Why is this button greyed out / disabled / not working?"
+  if (/(?:\b(?:why|what|how|where|which)\b.{0,40}\b(?:greyed|grayed|disabled|faded|dimmed|inactive|not\s+clickable|not\s+working|doesn.t\s+work)\b|\b(?:this|that|the|it)\b.{0,24}\b(?:button|field|option|menu|tab|icon|switch|checkbox|link)\b.{0,24}\b(?:greyed|grayed|disabled|faded|inactive|dimmed)\b)/i.test(s)) {
     return s;
   }
   return null;
