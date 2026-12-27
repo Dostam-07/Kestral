@@ -464,13 +464,18 @@ document.querySelectorAll('[data-corner]').forEach((b) => {
 // Hold-to-talk voice capture in Beacon overlay quick-ask (uses the exact same
 // local voice:transcribe faster-whisper path as the Dashboard; never opens dashboard).
 let voiceEntry = null;
+let voiceEpoch = 0, openingMic = false;
 async function startOverlayVoice() {
-  if (voiceEntry) return;
+  if (voiceEntry || openingMic) return;
+  const epoch = ++voiceEpoch;
   beacon.ttsStop();
   if (!navigator.mediaDevices || !window.MediaRecorder) { showBubble('Voice capture unavailable.'); return; }
   let stream;
+  openingMic = true;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { showBubble('Microphone error: ' + e.message); return; }
+  catch (e) { if (epoch === voiceEpoch) showBubble('Microphone error: ' + e.message); return; }
+  finally { if (epoch === voiceEpoch) openingMic = false; }
+  if (epoch !== voiceEpoch) { stream.getTracks().forEach(t=>t.stop()); return; }
   const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
   const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
   const entry = { rec, stream, chunks: [], cancelled: false, mime: rec.mimeType || mime || 'audio/webm' };
@@ -497,6 +502,7 @@ async function startOverlayVoice() {
       let bin = '';
       for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
       const r = await beacon.voiceTranscribe({ audioBase64: btoa(bin), mime: entry.mime, final: true, openMic: false });
+      if (epoch !== voiceEpoch) return;
       if (r && r.ok && r.data && r.data.ok && r.data.text) {
         await send(r.data.text, { source: 'voice', final: true, openMic: false });
       } else {
@@ -511,21 +517,23 @@ async function startOverlayVoice() {
   rec.start();
 }
 function stopOverlayVoice(cancelled) {
+  if (cancelled || openingMic) { voiceEpoch++; openingMic = false; }
   if (!voiceEntry) return;
-  voiceEntry.cancelled = !!cancelled;
+  voiceEntry.cancelled ||= !!cancelled;
   try { if (voiceEntry.rec.state !== 'inactive') voiceEntry.rec.stop(); } catch { /* ignore */ }
 }
 micBtn.addEventListener('pointerdown', (e) => {
   if (e.button === 0) {
     e.preventDefault();
+    micBtn.setPointerCapture(e.pointerId);
     startOverlayVoice();
   }
 });
 ['pointerup', 'pointercancel'].forEach((ev) => micBtn.addEventListener(ev, () => {
-  if (voiceEntry) stopOverlayVoice(false);
+  if (voiceEntry || openingMic) stopOverlayVoice(ev === 'pointercancel');
 }));
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && voiceEntry) stopOverlayVoice(true);
+  if (e.key === 'Escape') stopOverlayVoice(true);
 });
 
 beacon.on('beacon:open-ask', openAsk);
@@ -547,7 +555,7 @@ beacon.on('task:event', (e) => {
     taskPill.classList.add('hidden');
   }
 });
-beacon.on('voice:toggle', () => voiceEntry ? stopOverlayVoice(false) : startOverlayVoice());
+beacon.on('voice:toggle', () => voiceEntry || openingMic ? stopOverlayVoice(false) : startOverlayVoice());
 beacon.on('kill:triggered', () => {
   vadQueue = [];
   vadSpeechChunks = [];

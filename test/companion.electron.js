@@ -28,6 +28,14 @@ async function run() {
   const js = s => orb.webContents.executeJavaScript(s);
   const ask = text => js('window.beacon.chatSend(' + JSON.stringify({ text }) + ')');
   console.log('aiReady', (await js('window.beacon.status()')).data.aiReady, 'Perch bounds', perch.getBounds());
+  if (process.argv.includes('--cancel')) {
+    await js("startOverlayVoice(); stopOverlayVoice(true);true");
+    await sleep(900);
+    const recording = await js("!!voiceEntry || !!voiceRec");
+    console.log('recording after immediate cancel',recording);
+    assert.equal(recording,false);
+    return;
+  }
   const shortcuts = require('electron').globalShortcut;
   const voice = (await dash.webContents.executeJavaScript('window.kestrel.voiceStatus()')).data;
   console.log('emergency shortcut',voice.panicShortcut);
