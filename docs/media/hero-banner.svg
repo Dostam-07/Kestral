@@ -1,82 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Kestrel — local-first desktop AI assistant: run commands, open the live dashboard loop">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Kestrel — local-first desktop voice assistant">
   <defs>
     <style>
-      .t { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-      .m { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+      .tag { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
     </style>
   </defs>
 
-  <!-- Hero background: solid neutral -->
-  <rect width="1200" height="360" fill="#0c1211" rx="0"/>
+  <rect width="1200" height="320" rx="18" fill="#0d1322"/>
+  <rect x="0" y="0" width="1200" height="6" rx="3" fill="#FF4D5E"/>
 
-  <!-- Subtle accent border at top -->
-  <rect x="0" y="0" width="1200" height="6" fill="#08b293"/>
-
-  <!-- accent bar along bottom -->
-  <rect x="0" y="354" width="1200" height="6" fill="#08b293"/>
-
-  <!-- brand mark: simplified Kestrel icon -->
-  <g transform="translate(56 48) scale(0.42)">
-    <path fill="#08b293" d="M10 44C52 40 84 66 98 108C112 146 74 172 70 148C66 122 134 122 130 148C126 172 88 146 102 108C116 66 148 40 190 44M96 156C92 172 80 182 66 188M104 156C108 172 120 182 134 188"/>
-    <circle cx="100" cy="70" r="23" fill="#08b293"/>
+  <g transform="translate(48 22) scale(1.38)">
+    <path fill="none" stroke="#FF4D5E" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" d="M10 44C52 40 84 66 98 108C112 146 74 172 70 148C66 122 134 122 130 148C126 172 88 146 102 108C116 66 148 40 190 44M96 156C92 172 80 182 66 188M104 156C108 172 120 182 134 188"/><path fill="none" stroke="#FFB3BA" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 11" d="M10 44C52 40 84 66 98 108C112 146 74 172 70 148C66 122 134 122 130 148C126 172 88 146 102 108C116 66 148 40 190 44"/><circle cx="100" cy="70" r="23" fill="#FF4D5E"/><circle cx="107" cy="66" r="8" fill="#FFF3D6"/><circle cx="109" cy="66" r="4" fill="#14124A"/><path fill="#FFD23F" d="M119 70Q140 74 130 94Q126 82 114 84Z"/>
   </g>
 
-  <!-- title + hook -->
-  <text x="152" y="106" class="t" font-size="46" font-weight="600" fill="#e7f1ee">Kestrel</text>
-  <text x="154" y="140" class="t" font-size="18" fill="#8ea8a2">Local-first desktop AI assistant</text>
-  <text x="154" y="166" class="t" font-size="18" fill="#8ea8a2">No sign-in. No account. No telemetry.</text>
-
-  <!-- terminal card -->
-  <g>
-    <rect x="56" y="206" width="470" height="108" rx="6" fill="#0a100f" stroke="#223230"/>
-    <rect x="56" y="206" width="470" height="30" rx="6" fill="#141f1e"/>
-    <text x="128" y="225" class="m" font-size="12" fill="#8ea8a2">kestrel</text>
-    <text x="76" y="262" class="m" font-size="14" fill="#08b293">$ npm install &amp;&amp; npm start</text>
-    <text x="76" y="286" class="m" font-size="14" fill="#c9dad5">smoke -> schema=4 keys.healthy=1</text>
-    <text x="76" y="306" class="m" font-size="12" fill="#8ea8a2">local-first · Electron · SQLite (sql.js)</text>
+  <g fill="#F4F6FB" transform="translate(360 212) scale(0.125)">
+    <path transform="translate(0 0) scale(1 -1)" d="M302 197 234 219 521 575H779L272 0H48V770H302ZM357 278 553 403 793 0H511Z"/><path transform="translate(762 0) scale(1 -1)" d="M399 -18Q292 -18 207.5 20.5Q123 59 74.0 128.5Q25 198 25 290Q25 381 72.5 449.0Q120 517 202.0 555.0Q284 593 386 593Q493 593 568.0 547.5Q643 502 683.0 418.5Q723 335 723 221H233V360H575L507 313Q503 348 488.5 372.0Q474 396 451.0 408.5Q428 421 396 421Q359 421 333.5 406.5Q308 392 294.5 367.0Q281 342 281 311Q281 263 302.5 230.5Q324 198 368.0 181.0Q412 164 479 164Q541 164 600.0 178.0Q659 192 709 218V64Q645 24 569.5 3.0Q494 -18 399 -18Z"/><path transform="translate(1492 0) scale(1 -1)" d="M760 196Q760 124 715.0 76.5Q670 29 589.5 5.5Q509 -18 401 -18Q290 -18 205.5 8.5Q121 35 72.5 82.5Q24 130 21 193H279Q286 176 303.0 164.5Q320 153 347.5 147.5Q375 142 415 142Q463 142 488.0 149.0Q513 156 513 169Q513 184 492.0 190.5Q471 197 424 200L330 206Q221 213 156.5 235.5Q92 258 64.0 297.0Q36 336 36 390Q36 459 79.5 504.0Q123 549 201.0 571.0Q279 593 383 593Q485 593 564.0 567.5Q643 542 691.0 497.0Q739 452 747 391H489Q484 407 469.0 418.5Q454 430 430.0 436.5Q406 443 372 443Q326 443 305.0 435.5Q284 428 284 415Q284 400 297.0 394.0Q310 388 348 386L474 378Q582 372 644.5 349.5Q707 327 733.5 289.0Q760 251 760 196Z"/><path transform="translate(2258 0) scale(1 -1)" d="M6 390V499L119 556L230 732H373V575H598V390H373V272Q373 217 394.0 194.5Q415 172 480 172Q520 172 551.5 177.5Q583 183 608 191V7Q574 -3 524.5 -10.5Q475 -18 421 -18Q319 -18 252.0 12.5Q185 43 152.0 101.0Q119 159 119 239V390Z"/><path transform="translate(2873 0) scale(1 -1)" d="M21 575H281L315 372V0H61V375ZM569 587V372Q535 378 508.0 380.5Q481 383 460 383Q422 383 389.0 369.5Q356 356 335.5 321.0Q315 286 315 221L270 277Q280 339 295.5 395.5Q311 452 337.0 496.5Q363 541 403.0 567.0Q443 593 503 593Q518 593 534.0 591.5Q550 590 569 587Z"/><path transform="translate(3438 0) scale(1 -1)" d="M399 -18Q292 -18 207.5 20.5Q123 59 74.0 128.5Q25 198 25 290Q25 381 72.5 449.0Q120 517 202.0 555.0Q284 593 386 593Q493 593 568.0 547.5Q643 502 683.0 418.5Q723 335 723 221H233V360H575L507 313Q503 348 488.5 372.0Q474 396 451.0 408.5Q428 421 396 421Q359 421 333.5 406.5Q308 392 294.5 367.0Q281 342 281 311Q281 263 302.5 230.5Q324 198 368.0 181.0Q412 164 479 164Q541 164 600.0 178.0Q659 192 709 218V64Q645 24 569.5 3.0Q494 -18 399 -18Z"/><path transform="translate(4168 0) scale(1 -1)" d="M48 770H302V0H48Z"/>
   </g>
 
-  <!-- arrow -->
-  <g stroke="#08b293" stroke-width="2.5" fill="none" stroke-linecap="round">
-    <path d="M546 260 H 594"/>
-    <path d="M584 250 L 596 260 L 584 270"/>
-  </g>
-
-  <!-- dashboard card -->
-  <g>
-    <rect x="614" y="150" width="530" height="164" rx="6" fill="#101918" stroke="#223230"/>
-    <rect x="614" y="150" width="530" height="34" rx="6" fill="#141f1e"/>
-    <text x="634" y="172" class="t" font-size="13" font-weight="600" fill="#e7f1ee">Dashboard</text>
-    <circle cx="1108" cy="167" r="5" fill="#08b293"/>
-
-    <!-- left rail -->
-    <rect x="626" y="196" width="96" height="104" rx="6" fill="#0c1211"/>
-    <g class="t" font-size="11">
-      <rect x="634" y="204" width="80" height="16" rx="5" fill="#08b293" opacity="0.1"/>
-      <text x="642" y="215" fill="#08b293">Chat</text>
-      <text x="642" y="233" fill="#8ea8a2">Tasks</text>
-      <text x="642" y="251" fill="#8ea8a2">Workflows</text>
-      <text x="642" y="269" fill="#8ea8a2">Recall</text>
-      <text x="642" y="287" fill="#8ea8a2">Study</text>
-    </g>
-
-    <!-- key expiry banner -->
-    <rect x="734" y="196" width="398" height="34" rx="6" fill="#1a0d0e" stroke="#223230"/>
-    <text x="746" y="214" class="t" font-size="11" font-weight="600" fill="#e75e5e">Critical key alert (1)</text>
-    <text x="746" y="225" class="t" font-size="10" fill="#c9adb7">manage keys · never blocks the chat composer</text>
-
-    <!-- live voice bar -->
-    <rect x="734" y="238" width="398" height="34" rx="6" fill="#141f1e" stroke="#223230"/>
-    <text x="746" y="254" class="t" font-size="11" font-weight="600" fill="#e7f1ee">Live Voice</text>
-    <circle cx="806" cy="253" r="3" fill="#08b293"/>
-    <text x="816" y="256" class="m" font-size="10" fill="#8ea8a2">local-whisper · 16 kHz</text>
-    <rect x="1064" y="244" width="56" height="22" rx="6" fill="#08b293"/>
-    <text x="1073" y="258" class="t" font-size="10" font-weight="700" fill="#08201d">Start</text>
-
-    <!-- composer -->
-    <rect x="734" y="280" width="330" height="20" rx="6" fill="#0a100f" stroke="#223230"/>
-    <text x="746" y="293" class="m" font-size="10" fill="#6f8a84">Ask Kestrel, remind me …</text>
-    <rect x="1070" y="280" width="62" height="20" rx="6" fill="#08b293"/>
-    <text x="1088" y="294" class="t" font-size="10" font-weight="700" fill="#08201d">Send</text>
-  </g>
+  <text x="362" y="266" class="tag" font-size="25" fill="#A9B7CE">Local-first desktop voice assistant</text>
+  <text x="362" y="296" class="tag" font-size="18.5" fill="#7B8BA6">English · हिंदी · Hinglish — everyday commands run without an API key</text>
 </svg>

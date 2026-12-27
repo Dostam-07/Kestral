@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/hero-banner.svg" alt="Kestrel: local-first desktop AI assistant, from terminal to live dashboard" width="880" />
+  <img src="docs/media/hero-banner.svg" alt="Kestrel — local-first desktop voice assistant that runs without an API key" width="880" />
 </p>
 
 <p align="center">
