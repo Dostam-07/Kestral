@@ -51,6 +51,30 @@ async function run() {
   await pj('collapse()');
   await sleep(150);
   assert.equal(await gripHeight(),6);
+  if (process.argv.includes('--prompter')) {
+    const runScript = code => perch.webContents.executeJavaScript(code);
+    await pj('expand("tools")');
+    await sleep(800);
+    await runScript("$('script-body').value='First sentence. '.repeat(100); $('tp-start').click();true");
+    await sleep(500);
+    await runScript("$('tp-pause').click();true");
+    const pos = await runScript('tpPos');
+    assert.ok(pos>0);
+    await sleep(350);
+    assert.equal(await runScript('tpPos'),pos);
+    await runScript("$('tp-reset').click(); $('tp-font').value=42; $('tp-speed').value=90; true");
+    await sleep(200);
+    assert.equal(await runScript('tpPos'),0);
+    assert.equal(await runScript("$('tp-text').style.fontSize"),'42px');
+    await runScript("$('tp-pause').click(); $('tp-voice').click();true");
+    for(let n=0;n<40 && !await runScript('!!tpMeter');n++) await sleep(150);
+    assert.ok(await runScript('!!tpMeter'),'Local microphone meter should open');
+    await pj('collapse()');
+    await sleep(300);
+    assert.ok(await runScript('!tpPlaying && !tpMeter'));
+    console.log('Perch pause, restart, font, offline sound meter and collapse passed');
+    return;
+  }
   const routine = await dash.webContents.executeJavaScript("window.kestrel.workflowsSave({name:'Work day',steps:[{op:'wait',ms:10}]})");
   assert.ok(routine.ok,routine.error);
   await pj('clipboardSetPaused(true)');

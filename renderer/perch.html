@@ -308,12 +308,16 @@
             <label class="inline">Speed <input id="tp-speed" type="range" min="10" max="120" value="40" /></label>
             <label class="inline">Font <input id="tp-font" type="number" min="16" max="64" value="28" /></label>
             <label class="inline"><input id="tp-mirror" type="checkbox" /> Mirror</label>
-            <label class="inline"><input id="tp-voice" type="checkbox" /> Voice-follow</label>
+            <label class="inline"><input id="tp-voice" type="checkbox" /> Pause in silence (local mic)</label>
             <label class="inline"><input id="tp-protect" type="checkbox" checked /> Hide from capture</label>
           </div>
           <p id="tp-note" class="muted small"></p>
-          <div id="tp-stage" class="tp-stage hidden"><div id="tp-text" class="tp-text"></div></div>
-          <div class="row"><button id="tp-stop" class="danger-btn small hidden" type="button" data-i18n="perch.tools.stop_prompt">Stop prompt</button></div>
+          <div id="tp-stage" tabindex="0" aria-label="Script. Space pauses, Home restarts, arrows adjust speed." class="tp-stage hidden"><div id="tp-text" class="tp-text"></div></div>
+          <div class="row wrap hidden" id="tp-controls">
+            <button id="tp-pause" class="ghost small" type="button">Pause</button>
+            <button id="tp-reset" class="ghost small" type="button">Restart</button>
+            <output id="tp-progress"></output>
+            <button id="tp-stop" class="danger-btn small hidden" type="button" data-i18n="perch.tools.stop_prompt">Stop prompt</button></div>
         </div>
         <div class="card">
           <div class="card-head"><h3 data-i18n="perch.tools.data">Stored data</h3></div>
@@ -330,6 +334,7 @@
 </div>
 <script src="../src/rope-notch.js"></script>
 <script src="segments.js"></script>
+<script src="prompter.js"></script>
 <script src="perch.js"></script>
 </body>
 </html>

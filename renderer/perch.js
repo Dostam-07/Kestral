@@ -58,7 +58,7 @@ function setExpanded(expanded) {
   $('perch').classList.toggle('expanded', state.expanded);
   $('perch').classList.toggle('collapsed', !state.expanded);
   $('panel').classList.toggle('hidden', !state.expanded);
-  if (!state.expanded) stopCamera(false);
+  if (!state.expanded) { stopCamera(false); if (tpPlaying) stopPrompt(); }
   else renderTabs();
 }
 
@@ -93,7 +93,7 @@ function switchTab(id) {
   if (id === 'meetings') loadMeetings();
   if (id === 'media') loadMedia();
   if (id === 'tools') loadTools();
-  if (id !== 'tools') stopCamera(false);
+  if (id !== 'tools') { stopCamera(false); if (tpPlaying) stopPrompt(); }
 }
 
 function renderCustomize() {
@@ -781,7 +781,7 @@ let tpRaf = null;
 let tpPos = 0;
 let tpPlaying = false;
 let tpScript = '';
-let tpSpeech = null;
+let tpPaused = false, tpEpoch = 0, tpMeter = null;
 
 async function loadTools() {
   try { $('scratchpad').value = await call(window.perch.scratchGet()); } catch { /* ignore */ }
@@ -807,8 +807,8 @@ async function loadScripts() {
   if (current) sel.value = current;
   window.__scripts = list;
   $('tp-note').textContent = window.perch.platform === 'linux'
-    ? 'Screen-capture exclusion is not reliable on Linux; voice-follow needs the browser Speech API.'
-    : 'Screen-capture exclusion uses the OS content-protection API. Voice-follow uses the browser Speech API; if unavailable, use manual speed.';
+    ? 'Screen-capture exclusion is not reliable on Linux; local sound detection also responds to background noise.'
+    : 'Screen-capture exclusion uses the OS content-protection API. Focus the script for Space, Home and speed arrows. Local sound detection responds to noise too.';
 }
 
 function stopCamera(updateBtn) {
@@ -830,59 +830,70 @@ async function toggleCamera() {
   } catch (e) { $('tool-result').classList.remove('hidden'); $('tool-result').textContent = 'Camera unavailable: ' + String((e && e.message) || e); }
 }
 
+function releaseMeter() {
+  tpEpoch++;
+  tpMeter?.stop();
+  tpMeter = null;
+}
+async function syncMeter() {
+  releaseMeter();
+  if (!tpPlaying || !$('tp-voice').checked) return;
+  const epoch = tpEpoch;
+  try {
+    const meter = await openLevelMeter();
+    if (tpEpoch !== epoch) meter.stop();
+    else tpMeter = meter;
+  } catch {
+    if (tpEpoch !== epoch) return;
+    $('tp-voice').checked = false;
+    setPromptPaused(true);
+    $('tp-note').textContent = 'Microphone unavailable. Resume for manual scrolling.';
+  }
+}
+function setPromptPaused(paused) {
+  tpPaused = paused;
+  $('tp-pause').textContent = paused ? 'Resume' : 'Pause';
+}
 function stopPrompt() {
   tpPlaying = false;
   if (tpRaf) { cancelAnimationFrame(tpRaf); tpRaf = null; }
-  if (tpSpeech) { try { tpSpeech.stop(); } catch { /* ignore */ } tpSpeech = null; }
-  $('tp-stage').classList.add('hidden');
-  $('tp-stop').classList.add('hidden');
+  releaseMeter();
+  for (const id of ['tp-stage','tp-controls','tp-stop']) $(id).classList.add('hidden');
   window.perch.teleprompterProtection(false).catch(() => {});
 }
 
 function startPrompt() {
   tpScript = $('script-body').value.trim();
   if (!tpScript) { $('tp-note').textContent = T('perch.tools.empty_script', 'Write or paste a script first.'); return; }
-  const speed = Number($('tp-speed').value) || 40;
-  $('tp-text').textContent = tpScript;
-  $('tp-text').style.fontSize = (Number($('tp-font').value) || 28) + 'px';
-  $('tp-text').classList.toggle('mirror', $('tp-mirror').checked);
-  $('tp-stage').classList.remove('hidden');
-  $('tp-stop').classList.remove('hidden');
-  document.querySelector('.panel').scrollTop = 0;
+  if (tpPlaying) stopPrompt();
+  const stage = $('tp-stage'), script = $('tp-text');
+  script.textContent = tpScript;
+  for (const id of ['tp-stage','tp-controls','tp-stop']) $(id).classList.remove('hidden');
   tpPos = 0;
-  $('tp-text').style.transform = '';
   tpPlaying = true;
+  setPromptPaused(false);
+  stage.focus();
+  $('tp-controls').scrollIntoView({block:'nearest'});
   let last = performance.now();
-  if ($('tp-protect').checked) window.perch.teleprompterProtection(true).catch(() => {});
-  const step = (now) => {
+  window.perch.teleprompterProtection($('tp-protect').checked).catch(() => {});
+  syncMeter();
+  const step = now => {
     if (!tpPlaying) return;
-    const dt = (now - last) / 1000; last = now;
-    const stage = $('tp-stage');
-    tpPos += (speed * 0.8) * dt;
-    if (tpPos > stage.clientHeight * 0.7 + $('tp-text').scrollHeight) { stopPrompt(); return; }
-    $('tp-text').style.transform = 'translateY(' + (-tpPos) + 'px)' + ($('tp-mirror').checked ? ' scaleX(-1)' : '');
+    const speed = Number($('tp-speed').value);
+    const mic = $('tp-voice').checked;
+    const moving = !tpPaused && (!mic || !!tpMeter?.active(now));
+    tpPos = advancePrompt(tpPos, speed, now-last, moving);
+    last = now;
+    script.style.fontSize = Math.min(64, Math.max(16, Number($('tp-font').value) || 28)) + 'px';
+    const end = script.scrollHeight;
+    if (tpPos >= end) { stopPrompt(); return; }
+    script.style.transform = 'translateY(' + (-tpPos) + 'px)' + ($('tp-mirror').checked ? ' scaleX(-1)' : '');
+    const status = Math.floor(100*tpPos/end) + '% · ' + speed + ' px/s' +
+      (tpPaused ? ' · Paused' : mic ? (moving ? ' · Mic active' : ' · Listening') : '');
+    if ($('tp-progress').textContent !== status) $('tp-progress').textContent = status;
     tpRaf = requestAnimationFrame(step);
   };
   tpRaf = requestAnimationFrame(step);
-  if ($('tp-voice').checked) startVoiceFollow();
-}
-
-function startVoiceFollow() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { $('tp-note').textContent = 'Voice-follow is not available in this runtime; use manual speed.'; return; }
-  try {
-    tpSpeech = new SR();
-    tpSpeech.continuous = true;
-    tpSpeech.interimResults = true;
-    tpSpeech.lang = 'en-US';
-    tpSpeech.onresult = (ev) => {
-      let said = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) said += ev.results[i][0].transcript;
-      const words = said.trim().split(/\s+/).filter(Boolean);
-      if (words.length) tpPos += words.length * 9;
-    };
-    tpSpeech.start();
-  } catch { $('tp-note').textContent = 'Voice-follow could not start.'; }
 }
 
 // ---------- Events & boot ----------
@@ -1156,6 +1167,20 @@ function wire() {
     await window.perch.scriptsRemove(Number($('script-select').value));
     $('script-select').value = ''; $('script-title').value = ''; $('script-body').value = '';
     await loadScripts();
+  });
+  $('tp-voice').addEventListener('change',syncMeter);
+  $('tp-pause').addEventListener('click',()=>setPromptPaused(!tpPaused));
+  $('tp-reset').addEventListener('click',()=>{tpPos=0;});
+  $('tp-protect').addEventListener('change',()=>{
+    if (tpPlaying) window.perch.teleprompterProtection($('tp-protect').checked).catch(()=>{});
+  });
+  $('tp-stage').addEventListener('keydown',e=>{
+    if (e.key === ' ') setPromptPaused(!tpPaused);
+    else if (e.key === 'Home') tpPos=0;
+    else if (e.key === 'ArrowUp') $('tp-speed').stepUp(5);
+    else if (e.key === 'ArrowDown') $('tp-speed').stepDown(5);
+    else return;
+    e.preventDefault();
   });
   $('tp-start').addEventListener('click', startPrompt);
   $('tp-stop').addEventListener('click', stopPrompt);
