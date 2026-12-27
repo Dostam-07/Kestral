@@ -15,8 +15,11 @@ const { spawn } = require('child_process');
 const { findBin } = require('./platform');
 
 const MAX_FILE_BYTES = 80 * 1024 * 1024; // 80 MB hard cap (with clear skip message)
-const MAX_TEXT_CHARS = 18000;
-const MAX_VIDEO_FRAMES = 6;
+const MAX_TEXT_CHARS = 60000;
+const MAX_VIDEO_FRAMES = 18;
+const MAX_SHEET_ROWS = 200;
+const AUDIO_CHUNK_SEC = 180;
+const MAX_AUDIO_CHUNKS = 10; // 30 minutes of transcript per video
 const FIGMA_URL_RE = /https?:\/\/(?:www\.)?figma\.com\/(?:file|design|proto|board)\/([A-Za-z0-9]+)/i;
 
 const EXT_KIND = {
@@ -208,10 +211,12 @@ function extractXlsx(buf) {
     .filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(n))
     .sort((a, b) => Number(/(\d+)\.xml$/.exec(a)[1]) - Number(/(\d+)\.xml$/.exec(b)[1]));
   const sections = [];
-  for (const sName of sheetNames.slice(0, 6)) {
+  const coverage = { sheets: [], rowsRead: 0, rowsTotal: 0 };
+  for (const sName of sheetNames) {
     const sXml = zip.readText(sName);
     const rows = [];
-    for (const rXml of (sXml.match(/<row\b[\s\S]*?<\/row>/g) || []).slice(0, 60)) {
+    const allRows = (sXml.match(/<row\b[\s\S]*?<\/row>/g) || []);
+    for (const rXml of allRows.slice(0, MAX_SHEET_ROWS)) {
       const cells = [];
       let cm;
       const cellRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
@@ -226,10 +231,13 @@ function extractXlsx(buf) {
       }
       if (cells.some((c) => String(c).trim())) rows.push(cells.join(' | '));
     }
-    sections.push(`${path.basename(sName, '.xml')} (${rows.length} rows previewed):\n${rows.join('\n')}`);
+    coverage.sheets.push({ name: path.basename(sName, '.xml'), rows: rows.length, total: allRows.length });
+    coverage.rowsRead += rows.length;
+    coverage.rowsTotal += allRows.length;
+    sections.push(`${path.basename(sName, '.xml')} (${rows.length} of ${allRows.length} rows read):\n${rows.join('\n')}`);
   }
   const full = sections.join('\n\n');
-  return { text: full.slice(0, MAX_TEXT_CHARS), truncated: full.length > MAX_TEXT_CHARS, sheets: sheetNames.length };
+  return { text: full.slice(0, MAX_TEXT_CHARS), truncated: full.length > MAX_TEXT_CHARS, sheets: sheetNames.length, coverage };
 }
 
 function runProcess(exe, args, timeoutMs = 20000) {
@@ -297,15 +305,24 @@ async function sampleVideo(filePath, { transcribeFn = null } = {}) {
     }
     if (!frames.length) skipped.push('No video frames could be decoded.');
     if (typeof transcribeFn === 'function') {
-      const wavPath = path.join(tmpDir, 'audio.wav');
-      const ar = await runProcess(ffmpeg, ['-y', '-i', filePath, '-vn', '-ac', '1', '-ar', '16000', '-t', '180', wavPath], 20000);
-      if (ar.code === 0 && fs.existsSync(wavPath)) {
-        const tr = await transcribeFn(fs.readFileSync(wavPath), 'audio/wav');
-        if (tr && tr.ok && tr.text) transcript = tr.text;
-        else skipped.push('Audio transcript unavailable: ' + ((tr && tr.error) || 'no speech detected'));
-      } else {
-        skipped.push('No audio track extracted from video.');
+      // Transcribe the whole audio in 3-minute chunks, not only the first 180 s.
+      const totalChunks = durationSec > 0 ? Math.ceil(durationSec / AUDIO_CHUNK_SEC) : 1;
+      const chunks = Math.min(totalChunks, MAX_AUDIO_CHUNKS);
+      const parts = [];
+      let lastErr = '';
+      for (let i = 0; i < chunks; i++) {
+        const wavPath = path.join(tmpDir, 'audio-' + i + '.wav');
+        const ar = await runProcess(ffmpeg, ['-y', '-ss', String(i * AUDIO_CHUNK_SEC), '-i', filePath, '-vn', '-ac', '1', '-ar', '16000', '-t', String(AUDIO_CHUNK_SEC), wavPath], 30000);
+        if (ar.code === 0 && fs.existsSync(wavPath)) {
+          const tr = await transcribeFn(fs.readFileSync(wavPath), 'audio/wav');
+          if (tr && tr.ok && tr.text) parts.push(tr.text);
+          else lastErr = (tr && tr.error) || 'no speech detected';
+        } else { skipped.push('Audio segment ' + (i + 1) + ' could not be extracted.'); }
       }
+      transcript = parts.join(' ').trim();
+      if (!transcript) skipped.push('Audio transcript unavailable: ' + (lastErr || 'no speech detected'));
+      const covered = Math.min(durationSec || chunks * AUDIO_CHUNK_SEC, chunks * AUDIO_CHUNK_SEC);
+      if (durationSec > 0 && covered < durationSec) skipped.push(`Transcript covers ${fmtTimestamp(covered)} of ${fmtTimestamp(durationSec)}; the rest was not transcribed.`);
     } else {
       skipped.push('Audio transcription callback not provided.');
     }
@@ -464,9 +481,13 @@ async function analyzeFile(filePath, { question = '', transcribeFn = null, figma
   }
   if (kind === 'xlsx') {
     const out = extractXlsx(fs.readFileSync(resolved));
-    if (out.truncated) skipped.push(`Text truncated at ${MAX_TEXT_CHARS} chars.`);
-    if (out.sheets > 6) skipped.push(`${out.sheets - 6} additional sheet(s) skipped.`);
-    return { ok: true, kind, name: baseName, sheets: out.sheets, text: out.text, skipped };
+    const cov = out.coverage || { sheets: [], rowsRead: 0, rowsTotal: 0 };
+    const partialRows = cov.sheets.filter((s) => s.rows < s.total);
+    const sheetNote = `Read ${cov.sheets.length} of ${out.sheets} sheets; ${cov.rowsRead} of ${cov.rowsTotal} rows` +
+      (partialRows.length ? ` (first ${MAX_SHEET_ROWS} rows of: ${partialRows.map((s) => s.name).join(', ')})` : '') + '.';
+    if (partialRows.length || out.truncated) skipped.push(sheetNote);
+    if (out.truncated) skipped.push(`Workbook text cut at ${MAX_TEXT_CHARS} of ${out.text.length ? 'more' : '0'} characters after the rows above.`);
+    return { ok: true, kind, name: baseName, sheets: out.sheets, text: out.text, skipped, coverage: sheetNote };
   }
   if (kind === 'pdf') {
     const out = await extractPdf(resolved);
@@ -480,7 +501,7 @@ async function analyzeFile(filePath, { question = '', transcribeFn = null, figma
     const tsList = out.frames.map((f) => f.timestamp).join(', ');
     const text = [
       `Video: ${baseName} (${out.durationSec ? fmtTimestamp(out.durationSec) : 'unknown duration'})`,
-      out.frames.length ? `Sampled frames at: ${tsList}` : 'No frames sampled.',
+      out.frames.length ? `Sampled ${out.frames.length} frame(s) across ${out.durationSec ? fmtTimestamp(out.durationSec) : 'unknown duration'} at: ${tsList}` : 'No frames sampled.',
       out.transcript ? `Transcript:\n${out.transcript}` : 'Transcript: (none)'
     ].join('\n\n');
     return { ok: true, kind, name: baseName, durationSec: out.durationSec, frames: out.frames, imageDataUrl: out.frames[0] ? out.frames[0].dataUrl : '', text, skipped: out.skipped };
