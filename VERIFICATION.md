@@ -125,3 +125,7 @@ npm.cmd run dist:win
 ```
 
 [VERIFY] Before wider distribution, test global shortcut contention on a clean Windows desktop, run an actual install and upgrade, check announcement and approval behavior at the display edges with a live microphone, test Hindi dictation and long multi-track meetings, and verify each connector against an authorized test account. See [the bug log](BUGS.md) and [the product map](UNDERSTANDING.md).
+
+## UI sweep (D) — Windows, fresh profile
+
+`node_modules/.bin/electron test/ui-sweep.electron.js [--offline]` automates the reachable, non-destructive sweep: 18/18 Dashboard views open with no renderer console error; 6/6 Perch tabs expand and the strip collapses back to 6 px; the companion answers a keyless time question; "close Chrome" shows the dashboard prompt and a "no" cancels the close; scaling 100/125/150/200 % has no horizontal overflow on any view; 0 visible controls lack an accessible name; offline weather returns a clear internet error while 17 + 5 still answers; 8 s idle soak RSS 163 → 136 MB, CPU 297 ms. Not covered: the existing user profile, two monitors (one 150 % display was attached), sleep/wake, a full one-hour soak, destructive controls, macOS and Linux.
