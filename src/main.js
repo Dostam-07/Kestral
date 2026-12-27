@@ -37,6 +37,8 @@ const { createMemory } = require('./memory');
 const { createReminders, parseWhen, parseWhenDetailed, findReminderCommand } = require('./reminders');
 const { createChat } = require('./chat');
 const { createHealth } = require('./provider-health');
+const { matchLabels, ocrMatches, choiceNumber } = require('./labels');
+let screenChoice = null;
 const { localCommand, clean } = require('./local-commands');
 function modelReady() {
   const s = store.get();
@@ -275,6 +277,7 @@ function beaconOriginForDisplay(display) {
 }
 
 function cleanupGuideWatchers() {
+  screenChoice = null;
   if (!activeGuide) return;
   if (activeGuide.trackTimer) { clearInterval(activeGuide.trackTimer); activeGuide.trackTimer = null; }
   if (activeGuide.clickProc) {
@@ -333,7 +336,7 @@ function startClickWatcher(onClick) {
   return child;
 }
 
-function startGuideSession({ display, target, origin, matchControl = null, ttlMs = 25000, watchClicks = true } = {}) {
+function startGuideSession({ display, target, choices, origin, matchControl = null, ttlMs = 25000, watchClicks = true } = {}) {
   if (!target) return null;
   cleanupGuideWatchers();
   const disp = display || screen.getPrimaryDisplay();
@@ -408,7 +411,7 @@ function startGuideSession({ display, target, origin, matchControl = null, ttlMs
     if (activeGuide.trackTimer.unref) activeGuide.trackTimer.unref();
   }
 
-  const sendShow = () => sendToMarks('marks:show', { style, target: localTarget, origin: resolvedOrigin, ttlMs });
+  const sendShow = () => sendToMarks('marks:show', { style, choices, target: localTarget, origin: resolvedOrigin, ttlMs });
   if (mw.webContents.isLoading()) mw.webContents.once('did-finish-load', sendShow);
   else sendShow();
 
@@ -458,7 +461,10 @@ function createSystemAdapter() {
     nextTab: async () => actionExecutor ? actionExecutor.nextTab() : { ok: false, error: 'Switching tabs is unavailable.' },
     prevTab: async () => actionExecutor ? actionExecutor.prevTab() : { ok: false, error: 'Switching tabs is unavailable.' },
     goBack: async () => actionExecutor ? actionExecutor.goBack() : { ok: false, error: 'Going back is unavailable.' },
-    clickControl: async (target, opts) => actionExecutor ? actionExecutor.clickControl(target, opts || {}) : { ok: false, error: 'Clicking is unavailable.' },
+    clickControl: async (target, opts = {}) => {
+      const r = await runScreenAction({ ...opts, kind:'click', target });
+      return { ...r, ok:r.ok && !r.needsChoice, message:r.text, error:r.ok && !r.needsChoice ? '' : r.text };
+    },
     sendMessage: async (payload) => actionExecutor ? actionExecutor.sendMessage(payload || {}) : { ok: false, error: 'Sending messages is unavailable.' },
     typeText: async (text, opts) => actionExecutor ? actionExecutor.typeText(text, opts || {}) : hands.execute({ op: 'keys.text', text: String(text || '') }),
     screenshot: async (opts = {}) => {
@@ -1156,6 +1162,12 @@ async function runScreenGuidance(payload = {}) {
   const s = store.get();
   if (s.examMode) throw new Error('Screen guidance is paused while Study Lock / Exam Mode is enabled.');
   const question = String(payload.question || '').trim().slice(0, 600) || DEFAULT_QUESTION;
+  if (!modelReady()) {
+    const read = question === DEFAULT_QUESTION ? await runScreenAction({kind:'ocr'}) : null;
+    const answer = read?.text || 'For that question, connect an AI model in Settings. I can read screen text or point at a label without an API key.';
+    beaconBubble(answer);
+    return {answer,ok:!!read?.ok,local:true,marks:[],controls:[],ocrChars:read?.ocr?.chars || 0};
+  }
   const started = Date.now();
   const useAbsUia = process.platform === 'win32';
   // Capture FIRST while temporarily hiding Kestrel's own Beacon so it never reads its own "Inspecting screen..." bubble.
@@ -1295,6 +1307,64 @@ async function runScreenOcrFull(payload = {}) {
   }
 }
 
+async function actOnLabel(act, selection = null) {
+  const epoch = actionStopEpoch;
+  const { foreground } = await getWindows({adapter:platformAdapter});
+  if (!foreground) return {ok:false,text:'I could not identify the foreground window.'};
+  const display = pickDisplay(screen.getAllDisplays(), {foregroundWindow:foreground,cursorPoint:screen.getCursorScreenPoint()});
+  const { controls } = await getControls({adapter:platformAdapter,hwnd:foreground.hwnd,max:400});
+  const win = process.platform === 'win32';
+  const toDip = c => {
+    if (!win) return c;
+    const a = screen.screenToDipPoint({x:c.x,y:c.y});
+    const b = screen.screenToDipPoint({x:c.x+c.width,y:c.y+c.height});
+    return {...a,width:b.x-a.x,height:b.y-a.y};
+  };
+  let source = 'accessibility';
+  let hits = matchLabels(act.target, controls, act.kind === 'point').map(c => ({...toDip(c),label:c.name,control:c}));
+  if (!hits.length) {
+    source = 'OCR';
+    const visible = beacon?.isVisible();
+    let cap;
+    try {
+      if (visible) beacon.hide();
+      cap = await captureScreenForGuidance({displayId:display.id,maxWidth:2400,quality:95});
+    } finally { if (visible) beacon?.showInactive(); }
+    try {
+      const ocr = await platformAdapter.runOcr(cap.file);
+      if (!ocr.ok) return {ok:false,text:'No matching accessible control. '+ocr.error};
+      const sx = display.bounds.width/cap.width, sy = display.bounds.height/cap.height;
+      hits = ocrMatches(act.target,ocr.words || []).map(c => ({
+        x:Math.round(display.bounds.x+c.x*sx), y:Math.round(display.bounds.y+c.y*sy),
+        width:Math.round(c.width*sx), height:Math.round(c.height*sy), label:c.name
+      }));
+    } finally { fs.unlinkSync(cap.file); }
+  }
+  if (epoch !== actionStopEpoch) return {ok:false,text:'Stopped.'};
+  if (!hits.length) return {ok:false,text:'I could not find “'+act.target+'”. Say a visible label. For unfamiliar steps, use an AI model in Settings.'};
+  const signature = JSON.stringify([foreground.hwnd, foreground.title, source, hits.map(h=>[h.x,h.y,h.width,h.height,h.label])]);
+  if (selection && (selection.signature !== signature || !hits[selection.index])) {
+    return {ok:false,text:'The choices changed. Please name the control again.'};
+  }
+  if (hits.length > 1 && !selection) {
+    const choices = hits.map(h=>({x:h.x-display.bounds.x,y:h.y-display.bounds.y,width:h.width,height:h.height}));
+    startGuideSession({display,target:{...hits[0],screenCoords:true},choices,ttlMs:30000,watchClicks:false});
+    screenChoice = {act,signature,until:Date.now()+30000};
+    return {ok:true,needsChoice:true,text:'I found '+hits.length+' matches for “'+act.target+'”. Say a number.'};
+  }
+  const hit = hits[selection?.index || 0];
+  const target = {...hit,screenCoords:true};
+  if (act.kind === 'point') {
+    startGuideSession({display,target,matchControl:hits.length === 1 && hit.control ? {...hit.control,hwnd:foreground.hwnd} : null});
+    return {ok:true,text:'Pointing at “'+hit.label+'” ('+source+').'};
+  }
+  const center = {x:Math.round(hit.x+hit.width/2),y:Math.round(hit.y+hit.height/2)};
+  const point = win ? screen.dipToScreenPoint(center) : center;
+  const r = await hands.execute({op:'mouse.click',...point,button:act.button || 'left',double:!!act.double},
+    {target:hit.label,targetElement:hit.control,targetWindowTitle:foreground.title});
+  return {ok:r.ok,verified:false,text:r.ok ? 'Clicked “'+hit.label+'”.' : r.error};
+}
+
 async function runScreenAction(act = {}) {
   const s = store.get();
   if (s.examMode) throw new Error('Screen actions are paused while Study Lock / Exam Mode is enabled.');
@@ -1321,98 +1391,7 @@ async function runScreenAction(act = {}) {
       : ('Screen text (' + r.lines + ' lines):\n' + r.text.slice(0, 1200) + (r.text.length > 1200 ? '\n...' : ''));
     return { ok: true, text: msg, ocr: r };
   }
-  if (act.kind === 'point') {
-    const g = await runScreenGuidance({ question: 'Point to ' + act.target + ' on my screen and include BOX:[ymin,xmin,ymax,xmax] if it is not listed.' });
-    if (g.grounded && g.grounded.found && g.grounded.target) {
-      return { ok: true, text: 'Pointing at "' + g.grounded.target.label + '" (' + g.grounded.source + '). ' + g.answer, guidance: g };
-    }
-    return { ok: true, text: g.answer || ('Could not pinpoint "' + act.target + '" on screen.'), guidance: g };
-  }
-  if (act.kind === 'click') {
-    const useAbsUia = process.platform === 'win32';
-    const hadBeacon = beacon && !beacon.isDestroyed() && beacon.isVisible();
-    let capture = null;
-    try {
-      if (hadBeacon) { try { beacon.hide(); } catch { /* ignore */ } }
-      try { capture = await captureScreenForGuidance({}); }
-      finally { if (hadBeacon && beacon && !beacon.isDestroyed()) { try { beacon.showInactive(); } catch { /* ignore */ } } }
-
-      const wins = capture.windows;
-      const controls = wins && wins.ok && wins.foreground
-        ? await getControls({ adapter: platformAdapter, hwnd: 0, max: 140 })
-        : { ok: false, controls: [] };
-
-      let targetCtrl = matchCtaControl(act.target, controls.controls || []);
-      let targetRect = null;
-      let targetLabel = act.target;
-      let source = 'none';
-      if (targetCtrl && targetCtrl.control) {
-        const c = targetCtrl.control;
-        targetRect = useAbsUia ? uiaRectToScreenCoords(c, capture.display) : toScreenCoords(c, capture.display);
-        targetLabel = targetCtrl.exactLabel;
-        source = 'a11y_cta';
-      } else {
-        // Fallback: ask vision model for normalized BOX coordinates.
-        const g = await runScreenGuidance({ question: 'Locate "' + act.target + '" on my screen and return BOX:[ymin,xmin,ymax,xmax].', hideBeacon: true });
-        if (g.grounded && g.grounded.found && g.grounded.target && g.grounded.source !== 'pixel_region') {
-          targetRect = g.grounded.target;
-          targetLabel = g.grounded.target.label || act.target;
-          source = g.grounded.source;
-        }
-      }
-
-      if (!targetRect) {
-        return { ok: false, text: 'I could not locate "' + act.target + '" reliably on your screen, so I did not click.' };
-      }
-
-      const scale = (capture.display && capture.display.scaleFactor) || 1;
-      const cxDip = Math.round(targetRect.x + targetRect.width / 2);
-      const cyDip = Math.round(targetRect.y + targetRect.height / 2);
-      // Win32 SetCursorPos in hands_win.ps1 is DPI-aware (physical desktop pixels).
-      const clickX = process.platform === 'win32' ? Math.round(cxDip * scale) : cxDip;
-      const clickY = process.platform === 'win32' ? Math.round(cyDip * scale) : cyDip;
-
-      startGuideSession({ display: capture.display, target: { ...targetRect, label: targetLabel, screenCoords: true }, ttlMs: 8000 });
-      const winTitle = wins && wins.foreground ? wins.foreground.title : '';
-      const clickOnce = () => hands.execute(
-        { op: 'mouse.click', x: clickX, y: clickY, double: !!act.double, button: act.button || 'left' },
-        { targetElement: targetCtrl ? targetCtrl.control : null, target: targetLabel, targetWindowTitle: winTitle }
-      );
-      const res = await clickOnce();
-      if (!res || !res.ok) {
-        return { ok: false, refused: !!(res && res.refused), text: (res && res.error) || 'Click failed or was cancelled.' };
-      }
-      // Verify real screen change honestly.
-      let changed = null;
-      const checkChanged = async () => {
-        try {
-          await new Promise((r) => setTimeout(r, 280));
-          const after = await captureScreenForGuidance({ maxWidth: 640, quality: 50 });
-          const diff = after.hash !== capture.hash;
-          try { fs.unlinkSync(after.file); } catch { /* ignore */ }
-          return diff;
-        } catch { return null; }
-      };
-      changed = await checkChanged();
-      const verb = act.double ? 'Double-clicked' : (act.button === 'right' ? 'Right-clicked' : 'Clicked');
-      if (changed === false) {
-        // Retry once a different way (click the same target again after a short pause and re-capture).
-        await new Promise((r) => setTimeout(r, 250));
-        const retry = await clickOnce();
-        if (retry && retry.ok) {
-          const changed2 = await checkChanged();
-          if (changed2 === true) return { ok: true, verified: true, source, target: targetLabel, text: verb + ' "' + targetLabel + '" (verified screen changed after retry).' };
-          if (changed2 === false) return { ok: false, verified: false, source, target: targetLabel, text: verb + ' "' + targetLabel + '" twice, but the screen did not change. The click may have hit the wrong place or the control may be disabled.' };
-        } else {
-          return { ok: false, refused: !!(retry && retry.refused), text: (retry && retry.error) || 'The retry click failed.' };
-        }
-      }
-      const note = changed === true ? ' (verified screen changed)' : '';
-      return { ok: true, verified: changed === true, source, target: targetLabel, text: verb + ' "' + targetLabel + '"' + note + '.' };
-    } finally {
-      if (capture && capture.file) { try { fs.unlinkSync(capture.file); } catch { /* gone */ } }
-    }
-  }
+  if (act.kind === 'point' || act.kind === 'click') return actOnLabel(act);
   return { ok: false, text: 'Unsupported screen action: ' + act.kind };
 }
 
@@ -2138,6 +2117,15 @@ function registerIpc() {
       }
     }
     const commandText = clean(raw);
+    if (screenChoice) {
+      const choice = screenChoice;
+      const number = choiceNumber(commandText);
+      stopGuideSession('choice', true);
+      if (number && !store.get().examMode && Date.now() <= choice.until) {
+        const res = await actOnLabel(choice.act,{signature:choice.signature,index:number-1});
+        return finishReply(res.text,{ok:res.ok,kind:'screen_action'});
+      }
+    }
     try {
       const local = await localCommand(raw, {
         reminders, tasks, workflows, runRoutine: intentRuntime.runRoutine, media: perchMedia,
@@ -2291,7 +2279,7 @@ function registerIpc() {
       }
       return { kind: 'news', ok: res.ok, text: msg, items: res.items };
     }
-    const screenAct = parseScreenAction(commandText);
+    const screenAct = parseScreenAction(commandText) || (!modelReady() && findScreenQuestion(raw) === DEFAULT_QUESTION ? {kind:'ocr'} : null);
     if (screenAct) {
       try {
         const res = await runScreenAction(screenAct);
@@ -2303,7 +2291,7 @@ function registerIpc() {
         } else if (alwaysOn) {
           alwaysOn.onReplyFinished();
         }
-        return { kind: 'screen_action', action: screenAct.kind, ok: res.ok, text: msg, verified: res.verified, ocr: res.ocr, guidance: res.guidance };
+        return { kind: 'screen_action', action: screenAct.kind, ok: res.ok, text: msg, needsChoice: !!res.needsChoice, verified: res.verified, ocr: res.ocr, guidance: res.guidance };
       } catch (err) {
         const msg = 'Action failed: ' + ((err && err.message) || err);
         broadcast('llm:done', { streamId, text: msg, kind: 'error', ok: false });
@@ -2335,7 +2323,7 @@ function registerIpc() {
       ? routeVoiceIntent(raw, { final: true, openMic: isOpenMic, appResolver: resolveInstalledAppName })
       : routeTypedIntent(raw, { appResolver: resolveInstalledAppName });
     lastIntent = intent;
-    if (intent.fire) {
+    if (intent.fire && intent.intent !== 'look_at_screen') {
       const res = await executeIntent(intent, intentRuntime, { consent });
       broadcast('llm:done', { streamId, text: res.message, command: true, intent: intent.intent, ok: res.ok });
       if (isVoice && res.message && store.get().tts?.enabled !== false) {
@@ -3314,7 +3302,7 @@ async function initCore() {
   generalTools = createGeneralTools({
     platformAdapter,
     hands,
-    actions: actionExecutor,
+    actions: { ...actionExecutor, clickControl: system.clickControl },
     openUrl: (u) => shell.openExternal(u),
     trashFile: (p) => shell.trashItem(p),
     baseDir: os.homedir()

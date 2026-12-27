@@ -3,6 +3,7 @@
 // Centralises app launching, system actions, idle detection, window/control
 // probing, OCR, and permission diagnostics without shell string interpolation.
 const fs = require('fs');
+const { parseTsv } = require('./labels');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
@@ -561,8 +562,13 @@ function createPlatformAdapter({
     // Try tesseract first when available (works identically on all three OSes).
     const tess = findBinImpl('tesseract');
     if (tess) {
-      const r = await runCmd(tess, [imagePath, 'stdout', '--psm', '6'], { spawnImpl, timeoutMs });
-      if (r.code === 0) return { ok: true, engine: 'tesseract', text: String(r.stdout || '').trim() };
+      const r = await runCmd(tess, [imagePath, 'stdout', '--psm', '11', 'tsv'], { spawnImpl, timeoutMs });
+      if (r.code === 0) {
+        const words = parseTsv(r.stdout);
+        const lines = new Map();
+        for (const w of words) lines.set(w.line, ((lines.get(w.line)||'')+' '+w.text).trim());
+        return { ok:true, engine:'tesseract', words, text:[...lines.values()].join('\n') };
+      }
     }
     if (platform === 'win32') {
       const ps = [
@@ -582,7 +588,8 @@ function createPlatformAdapter({
         '  $res = Await ($eng.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])',
         '  $lines = @($res.Lines | ForEach-Object { [string]$_.Text })',
         '  $txt = if ($lines.Count -gt 0) { ($lines -join "`n") } else { [string]$res.Text }',
-        '  @{ ok=$true; engine="windows-ocr"; text=$txt; lines=$lines.Count } | ConvertTo-Json -Compress',
+        '  $i=0; $words=@(foreach ($line in $res.Lines) { $i++; foreach ($w in $line.Words) { $r=$w.BoundingRect; @{line=$i;text=$w.Text;x=$r.X;y=$r.Y;width=$r.Width;height=$r.Height} } })',
+        '  @{ ok=$true; engine="windows-ocr"; text=$txt; lines=$lines.Count; words=$words } | ConvertTo-Json -Compress -Depth 5',
         '} catch { @{ ok=$false; error=[string]$_.Exception.Message } | ConvertTo-Json -Compress }'
       ].join('; ');
       const r = await runCmd(winPowerShellExe(), ['-NoProfile', '-NonInteractive', '-Command', ps], {

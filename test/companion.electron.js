@@ -28,6 +28,8 @@ async function run() {
   const js = s => orb.webContents.executeJavaScript(s);
   const ask = text => js('window.beacon.chatSend(' + JSON.stringify({ text }) + ')');
   console.log('aiReady', (await js('window.beacon.status()')).data.aiReady, 'Perch bounds', perch.getBounds());
+  const pj = s => perch.webContents.executeJavaScript('window.perch.'+s);
+  if (process.argv.includes('--voice')) await dash.webContents.executeJavaScript("window.kestrel.settingsSet({voice:{language:'en',model:'base'}})");
   dash.close();
   await sleep(300);
   assert.ok(dash.isDestroyed());
@@ -47,5 +49,52 @@ async function run() {
   assert.equal((await close).data.ok, false);
   assert.equal(card.inside, true);
   assert.equal(card.ignored, false);
+  for (const q of ['add todo test item','list todos','complete todo 1','5 km in m','कल सुबह 9 बजे याद दिलाना','list reminders','find app calculator','weather in Delhi','10 USD to INR']) {
+    const r = await ask(q);
+    console.log(q,JSON.stringify(r).slice(0,220));
+    if (process.argv.includes('--offline') && /weather|USD/.test(q)) assert.equal(r.data.ok,false);
+  }
+  if (process.argv.includes('--voice')) {
+    const tts = require('../src/tts').createTTS();
+    const file = path.join(dir,'voice.wav');
+    const synth = await tts.synthesizeWav('What time is it right now?',file,{lang:'en'});
+    assert.equal(synth.ok,true,synth.error);
+    const audio = fs.readFileSync(file).toString('base64');
+    const tr = await js("window.beacon.voiceTranscribe("+JSON.stringify({audioBase64:audio,mime:'audio/wav'})+")");
+    console.log('local speech',tr.data?.text,tr.error);
+    assert.match(tr.data.text,/time/i);
+    const reply = await js("window.beacon.chatSend("+JSON.stringify({text:tr.data.text,source:'voice'})+")");
+    console.log('voice answer',reply);
+    assert.equal(reply.data.ok,true);
+    assert.ok((await pj('meetingsStart({title:"Audio regression"})')).ok);
+    const line = await pj('meetingsAddAudio('+JSON.stringify({base64:audio,mime:'audio/wav'})+')');
+    console.log('meeting',line.data?.text,line.error);
+    const note = await pj('meetingsStop({deleteAudio:false})');
+    assert.ok(note.ok,note.error);
+    assert.match(line.data.text,/time/i);
+  }
+  if (process.argv.includes('--labels')) {
+    app.setAccessibilitySupportEnabled(true);
+    const surface = new BrowserWindow({width:660,height:380});
+    await surface.loadURL('data:text/html,'+encodeURIComponent('<title>Label Test</title><style>button{font:32px Arial;margin:32px}</style><button>Save</button><button>Save</button><button>Share</button>'));
+    surface.focus();
+    await sleep(600);
+    const image = await surface.webContents.capturePage();
+    const png = path.join(dir,'labels.png');
+    fs.writeFileSync(png,image.toPNG());
+    const ocr = await require('../src/platform').createPlatformAdapter().runOcr(png);
+    console.log('OCR fixture',ocr.ok,ocr.text,ocr.words?.length,ocr.error);
+    const first = await ask('point at Save');
+    console.log('labels',first);
+    assert.equal(first.data?.needsChoice,true);
+    await sleep(500);
+    const marks = BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/marks.html'));
+    assert.equal(await marks.webContents.executeJavaScript("document.querySelectorAll('.choice').length"),2);
+    const second = await ask('दूसरा');
+    console.log('selection',second);
+    assert.equal(second.data?.ok,true);
+    surface.close();
+  }
+  assert.equal(!!require.cache[require.resolve('../src/llm')],false);
 }
 app.whenReady().then(run).then(() => app.exit(0), e => { console.error(e); app.exit(1); });

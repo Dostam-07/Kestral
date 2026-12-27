@@ -136,7 +136,11 @@ function startLoop() {
   if (rafId === null) rafId = requestAnimationFrame(drawFrame);
 }
 
+function clearChoices() {
+  document.querySelectorAll('.choice').forEach(el=>el.remove());
+}
 function startRetract(reason) {
+  clearChoices();
   if (phase === 'idle' || phase === 'retracting') return;
   if (ttlTimer) { clearTimeout(ttlTimer); ttlTimer = null; }
   retractFrom = Math.max(0.02, progress);
@@ -147,6 +151,7 @@ function startRetract(reason) {
 }
 
 function hardClear() {
+  clearChoices();
   if (ttlTimer) { clearTimeout(ttlTimer); ttlTimer = null; }
   stopLoop();
   phase = 'idle';
@@ -182,6 +187,15 @@ marksApi.on('marks:style', (payload) => {
 
 marksApi.on('marks:show', (payload) => {
   if (!payload) return;
+  clearChoices();
+  (payload.choices || []).forEach((box,i) => {
+    const tag = document.createElement('div');
+    tag.className = 'choice';
+    tag.style.left = Math.max(0,Math.min(innerWidth-32,box.x-12))+'px';
+    tag.style.top = Math.max(0,Math.min(innerHeight-32,box.y-12))+'px';
+    tag.textContent = String(i+1);
+    document.body.appendChild(tag);
+  });
   if (payload.style) activeStyle = normStyle(payload.style);
   const targetObj = payload.target || (Array.isArray(payload.marks) && payload.marks[0]) || null;
   if (!targetObj) return;

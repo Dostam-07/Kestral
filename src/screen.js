@@ -427,6 +427,9 @@ function findScreenQuestion(text) {
     const tail = String(lead[1] || '').replace(/^[\s,.:!?-]+/, '').trim();
     return tail || DEFAULT_QUESTION;
   }
+  // Require both a visual reference and a question or inspection verb.
+  if (/(?:\b(?:screen|screenshot|dialog|popup|toolbar|this window|this page|this error|visible|displayed)\b|स्क्रीन|विंडो|दिख रहा)/i.test(s)
+      && /(?:\b(?:why|what|where|how|which|explain|describe|identify|kya|kaise|kyun|batao|dikha)\b|क्या|क्यों|कहाँ|कैसे|बताओ)/i.test(s)) return s;
   // Mid-sentence natural vision queries (English / Hindi / Hinglish).
   if (/\b(?:on my screen|on the screen|can you see my screen|look at this error|what is this error on|what's this error on|explain this screenshot|read the screen|screen pe kya|screen par kya|meri screen dekh)\b/i.test(s)
     || /स्क्रीन\s*(?:देख|पर|पे|पढ़)/.test(s)) {
@@ -441,6 +444,9 @@ function parseScreenAction(text) {
   const s = String(text || '').trim().replace(/[।!?.]+$/, '').trim();
   if (!s) return null;
   let m;
+  if (/^(?:read (?:out )?(?:my |the |this )?screen|(?:meri )?screen (?:ko )?padho|स्क्रीन(?: को)? पढ़ो)$/i.test(s)) return { kind:'ocr', copy:false };
+  if ((m = /^(?:where(?:'s| is)|locate|find|show me where to click)\s+(?:the )?(.+?)\s+(?:button|field|icon|tab|link|menu)(?: on (?:my |the )?screen)?$/i.exec(s))
+    || (m = /^(.+?)(?: button| बटन| field)? (?:kahan hai|kidhar hai|कहाँ है|कहां है|dikhao|दिखाओ)$/i.exec(s))) return {kind:'point',target:m[1]};
   // Scroll commands
   if (/^(?:please\s+)?scroll\s+(down|up)(?:\s+(?:a bit|more|fast|far))?$/i.test(s)) {
     const dir = /up/i.test(s) ? 1 : -1;
