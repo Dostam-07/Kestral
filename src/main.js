@@ -2127,6 +2127,7 @@ function registerIpc() {
   // Executes one model tool call through the same executor, permission policy and
   // verification as typed commands, and returns a compact result for the model.
   async function runAgentTool(name, args = {}, { signal = null } = {}) {
+    if (signal?.aborted) return {ok:false,cancelled:true,message:'Stopped.'};
     const a = args || {};
     const msg = (r, fallback) => String((r && (r.message || r.error)) || fallback || '');
     const okOf = (r) => !!(r && r.ok !== false);
@@ -2710,6 +2711,7 @@ function registerIpc() {
       if (reqKind === 'task' && /\b(?:click|press|type|scroll|open|close|reopen|switch|focus|search|find|go\s+back|launch|start|move|drag|select|fill|enter)\b/i.test(raw)) {
         // Native tool calling first: each call runs through runAgentTool (same
         // executor, permission policy and verification), then the model answers.
+        let attempted = false;
         try {
           const loop = await runToolLoop({
             text: raw,
@@ -2722,10 +2724,17 @@ function registerIpc() {
             tools: AGENT_TOOLS,
             toolCall: (args) => chat.toolCall(args),
             completeJson: (args) => chat.completeJson(args),
-            execute: (name, args, opts) => runAgentTool(name, args, opts),
+            execute: (name, args, opts) => {
+              attempted = true;
+              return runAgentTool(name, args, opts);
+            },
             signal: ctrl.signal,
             maxSteps: 6,
             onStep: (s) => broadcast('planner:progress', { step: s.name, ok: s.ok, message: s.message })
+          });
+          if (epoch !== actionStopEpoch || ctrl.signal.aborted) return finishReply('Stopped.', {ok:false});
+          if (!loop.ok && attempted) return finishReply(loop.error || 'Action stopped.', {
+            ok:false,kind:'task',extra:{steps:loop.steps,needsChoice:!!loop.needsChoice}
           });
           if (loop.ok && loop.steps.length) {
             const summary = loop.steps.map((s) => (s.ok ? s.message : 'Failed: ' + s.message)).filter(Boolean);
@@ -2740,7 +2749,11 @@ function registerIpc() {
             }
             return { kind: 'task', ok: loop.steps.every((s) => s.ok), text: msg, steps: loop.steps };
           }
-        } catch { /* no native tools / model unavailable: fall through to the planner */ }
+        } catch {
+          if (epoch !== actionStopEpoch || ctrl.signal.aborted) return finishReply('Stopped.', {ok:false});
+          if (attempted) return finishReply('The model stopped responding after a tool request. Check the last step before trying again.',{ok:false,kind:'task'});
+          // Only an untouched request can safely go through a second planner.
+        }
         try {
           const planPrompt = buildPlannerPrompt({ specialist: spec, userText: raw, toolNames: [...new Set([...(spec.tools || []), 'actions'])] });
           const planRaw = await chat.ask(planPrompt, { signal: ctrl.signal, promptMode: 'concise', maxTokens: 700, isolated: true });

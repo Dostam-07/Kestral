@@ -36,8 +36,10 @@ function renderHistoryForJson(messages) {
 async function runToolLoop({ text, system = '', history = [], tools = [], toolCall, completeJson = null, execute, maxSteps = 6, onStep = () => {}, signal = null }) {
   const messages = [...history, { role: 'user', text }];
   const steps = [];
+  const stopped = () => ({ok:false, steps, error:'Stopped.', cancelled:true});
   let native = true;
   for (let step = 0; step < maxSteps; step++) {
+    if (signal?.aborted) return stopped();
     let res = null;
     if (native) {
       try {
@@ -48,6 +50,7 @@ async function runToolLoop({ text, system = '', history = [], tools = [], toolCa
         else throw e;
       }
     }
+    if (signal?.aborted) return stopped();
     if (!native) {
       if (!completeJson) throw new Error('This model does not accept tool definitions and no fallback is available.');
       const raw = await completeJson({ system: system + '\n\n' + jsonFallbackInstructions(tools), prompt: renderHistoryForJson(messages), signal });
@@ -55,16 +58,25 @@ async function runToolLoop({ text, system = '', history = [], tools = [], toolCa
       if (decision && decision.tool) res = { text: '', calls: [{ id: 'json_' + step, name: String(decision.tool), args: decision.arguments || decision.args || {} }] };
       else res = { text: String((decision && (decision.answer || decision.reply)) || raw || ''), calls: [] };
     }
+    if (signal?.aborted) return stopped();
     if (!res) throw new Error('The model did not answer.');
     if (Array.isArray(res.calls) && res.calls.length) {
       messages.push({ role: 'assistant_tool', calls: res.calls, text: res.text || '' });
       for (const call of res.calls) {
+        if (signal?.aborted) return stopped();
+        if (steps.length >= maxSteps || steps.some(s=>!s.ok)) {
+          return {ok:false,steps,error:steps.find(s=>!s.ok)?.message || 'Step limit reached.'};
+        }
         let out;
         try { out = await execute(call.name, call.args || {}, { signal }); }
         catch (e) { out = { ok: false, message: String((e && e.message) || e) }; }
         const record = { name: call.name, args: call.args || {}, ok: !!(out && out.ok), message: String((out && (out.message || out.error)) || '') };
         steps.push(record);
+        if (signal?.aborted) return stopped();
         onStep(record);
+        if (out?.needsChoice || out?.cancelled || out?.refused) {
+          return {ok:false,steps,error:record.message,needsChoice:!!out.needsChoice};
+        }
         messages.push({ role: 'tool', id: call.id, name: call.name, text: JSON.stringify(out || { ok: false }) });
       }
       continue;

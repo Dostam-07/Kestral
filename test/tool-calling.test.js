@@ -159,3 +159,29 @@ test('the agent tool list covers the actions needed for multi-step tasks', () =>
     assert.ok(TOOL_DEFINITIONS[n].description.length > 10);
   }
 });
+
+test('stop invalidates a delayed provider response and the rest of a tool batch',async()=>{
+  for (const late of [true,false]) {
+    const ac = new AbortController(), seen=[];
+    let n=0;
+    const r=await runToolLoop({
+      text:'open Notes then type hello',tools:TOOLS,signal:ac.signal,
+      toolCall:async()=>{
+        if(n++>0) return {text:'done'};
+        if(late) ac.abort();
+        return {calls:[{name:'open_app',args:{app:'Notes'}},{name:'type_text',args:{text:'hello'}}]};
+      },
+      execute:async name=>{seen.push(name);ac.abort();return {ok:true};}
+    });
+    assert.deepEqual(seen,late?[]:['open_app']);
+    assert.equal(r.ok,false);
+  }
+});
+test('no retries or planner fallback after side effects or a choice',async()=>{
+  const seen=[];
+  const r=await runToolLoop({text:'click Save',tools:TOOLS,
+    toolCall:async()=>({calls:[{name:'click_text',args:{label:'Save'}},{name:'click_text',args:{label:'Save'}}]}),
+    execute:async name=>{seen.push(name);return {ok:false,needsChoice:true,message:'Choose a number.'};}});
+  assert.equal(seen.length,1);
+  assert.ok(r.needsChoice);
+});

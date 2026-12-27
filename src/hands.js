@@ -87,16 +87,16 @@ function createHands({
   onLog = () => {}
 } = {}) {
   let killed = false;
-  let activeChild = null;
+  const activeChildren = new Set();
   let killCount = 0;
 
   function kill(reason = 'kill_switch') {
     if (reason !== 'stop_command') killed = true;
     killCount++;
-    if (activeChild) {
-      try { activeChild.kill(); } catch { /* gone */ }
-      activeChild = null;
+    for (const child of activeChildren) {
+      try { child.kill(); } catch { /* gone */ }
     }
+    activeChildren.clear();
     if (consent && typeof consent.cancelAll === 'function') {
       consent.cancelAll(reason);
     }
@@ -118,7 +118,8 @@ function createHands({
       } catch (e) {
         return resolve({ ok: false, error: 'Automation failed to start: ' + e.message });
       }
-      activeChild = child;
+      const startedAtGeneration = killCount;
+      activeChildren.add(child);
       let stdout = '';
       let stderr = '';
       let timedOut = false;
@@ -128,13 +129,13 @@ function createHands({
       if (child.stderr) child.stderr.on('data', (d) => { stderr += d; });
       child.on('error', (e) => {
         clearTimeout(timer);
-        if (activeChild === child) activeChild = null;
+        activeChildren.delete(child);
         resolve({ ok: false, error: e.message });
       });
       child.on('close', (code) => {
         clearTimeout(timer);
-        if (activeChild === child) activeChild = null;
-        if (killed) return resolve({ ok: false, refused: true, reason: 'kill_switch', error: 'Interrupted by kill switch.' });
+        activeChildren.delete(child);
+        if (killed || startedAtGeneration !== killCount) return resolve({ ok: false, refused: true, reason: 'kill_switch', error: 'Interrupted by kill switch.' });
         if (timedOut) return resolve({ ok: false, error: 'Automation timed out.' });
         const line = String(stdout).split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('{')).pop();
         if (line) {
