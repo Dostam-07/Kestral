@@ -80,9 +80,10 @@ $('rail-kill').addEventListener('click', async () => {
 // --- chat ---
 let streamId = 0;
 let activeStreamId = null;
-function addMessage(text, role) {
+function addMessage(text, role, source = 'AI') {
   const el = document.createElement('div');
   el.className = 'msg ' + role;
+  if (role === 'assistant') el.dataset.answerSource = source;
   el.textContent = text;
   $('messages').appendChild(el);
   $('messages').scrollTop = $('messages').scrollHeight;
@@ -114,10 +115,12 @@ async function sendChat(rawText, extra = {}) {
     const r = await kestrel.chatSend({ text, streamId: id, ...extra });
     if (!r.ok) throw new Error(r.error);
     const ans = typeof r.data === 'string' ? r.data : (r.data && r.data.text) || '';
+    replyEl.dataset.answerSource = answerSource(r.data);
     if (!got) replyEl.textContent = ans;
     if (r.data && (r.data.kind === 'command' || r.data.kind === 'intent')) replyEl.className = 'msg command';
     if ($('chat-status').textContent === 'Working...') $('chat-status').textContent = '';
   } catch (err) {
+    delete replyEl.dataset.answerSource;
     replyEl.className = 'msg error';
     replyEl.textContent = err.message;
     $('chat-status').textContent = '';
@@ -177,11 +180,11 @@ if ($('screen-ocr')) {
         addMessage('Read screen text failed: ' + (r.error || 'OCR unavailable.'), 'error');
         say('chat-status', r.error || 'OCR unavailable.');
       } else if (!r.text) {
-        addMessage('No readable text found on your screen.', 'assistant');
+        addMessage('No readable text found on your screen.', 'assistant', 'local');
         say('chat-status', 'OCR found 0 chars.');
       } else {
         addMessage('Read text from ' + (r.window || 'screen'), 'user');
-        addMessage(r.text, 'assistant');
+        addMessage(r.text, 'assistant', 'local');
         say('chat-status', 'OCR (' + (r.engine || 'local') + '): ' + r.lines + ' lines, ' + r.chars + ' chars');
       }
     } catch (err) {

@@ -114,7 +114,7 @@ async function localCommand(text, ctx = {}) {
     }, ctx);
   }
   if (/^(?:(?:set|start|a|an|for|focus|timer|alarm|ka|ki|lagao|baje|at|in|tomorrow|सुबह|बजे|का|की|लगाओ|टाइमर|अलार्म|\d+)\s+)*(?:timer|alarm|टाइमर|अलार्म)(?: |$)/.test(n) ||
-      /^\d+[\s-]*(?:minutes?|seconds?|hours?|mins?|मिनट|घंटे|सेकंड).*(?:timer|टाइमर)/.test(n)) {
+      /^(?:(?:set|start|a|an|focus) )*\d+[\s-]*(?:minutes?|seconds?|hours?|mins?|मिनट|घंटे|सेकंड).*(?:timer|टाइमर)/.test(n)) {
     const alarm = /alarm|अलार्म/.test(s);
     const duration = /(\d+)[ -]*(minutes?|mins?|seconds?|secs?|hours?|hrs?|मिनट|घंटे|सेकंड)/.exec(n);
     const seconds = duration ? Number(duration[1]) * (/^h|घंटे/.test(duration[2]) ? 3600 : /^s|सेकंड/.test(duration[2]) ? 1 : 60) : 0;
@@ -150,7 +150,7 @@ async function localCommand(text, ctx = {}) {
     return result('Completed '+hits[0].title+'.');
   }
   if ((m = /^(?:start|run|begin) (?:my )?(?:routine |workflow )?(.+)$/.exec(s))) {
-    const name = x => x.replace(/^(?:start |run )?(?:my )?/,'').replace(/\s+/g,'');
+    const name = x => x.replace(/[-_]+/g,' ').replace(/^(?:start |run )?(?:my )?/,'').replace(/\s+/g,'');
     const routine = ctx.workflows.list().find(w=>name(w.name.toLowerCase())===name(m[1]));
     if (routine) {
       const r = await ctx.runRoutine(routine.name);

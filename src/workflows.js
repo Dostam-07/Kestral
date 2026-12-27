@@ -109,7 +109,7 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
   }
 
   // Execute bound steps from index; checkpoint after each step.
-  async function execute(runId, workflow, steps, startIndex, { signal, events } = {}) {
+  async function execute(runId, workflow, steps, startIndex, { signal, events, authorize } = {}) {
     const state = loadState();
     const cp = state[runId] || { runId, workflowId: workflow.id, index: startIndex, results: [], status: 'running', startedAt: now() };
     cp.steps = steps;
@@ -124,6 +124,7 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
       emit({ type: 'step', runId, index: i, op: step.op });
       let res;
       try {
+        if (authorize && !(await authorize(step.op)).allowed) throw new Error('Workflow step cancelled.');
         if (step.op === 'open') {
           // Policy lives in consent.js: open never asks; executeCommand/executor logs it.
           const openCmd = parseCommand('open ' + step.target);

@@ -1,0 +1,12 @@
+[data-answer-source]::before {
+  content: attr(data-answer-source);
+  display: inline-block;
+  vertical-align: 0.08em;
+  margin-right: 0.5em;
+  padding: 1px 6px;
+  font: 600 10px/1.4 system-ui, sans-serif;
+  border-radius: 5px;
+  color: #b0f8e5;
+  background: #15483f;
+}
+[data-answer-source="AI"]::before { color: #f1e5ff; background: #543b72; }

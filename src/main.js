@@ -67,7 +67,6 @@ const { classifyRequestKind, parseActionPlan, buildPlannerPrompt, runWebSearch, 
 const { parseNewsQuery, parseReadNewsRequest, fetchTopNews, readNewsArticle, formatHeadlinesReply, formatArticleReply } = require('./news');
 const { createAppController } = require('./app-control');
 const { createComputerUseLoop } = require('./computer-use');
-const { createRealtimeVoice } = require('./realtime-voice');
 const { discoverInstalledApps, matchInstalledApp } = require('./app-discovery');
 const { createActionExecutor } = require('./action-executor');
 const { createPermissionsChecker } = require('./permissions-check');
@@ -171,6 +170,20 @@ let generalTools = null;
 let appController = null;
 let computerUse = null;
 let realtimeVoice = null;
+function liveClient() {
+  return realtimeVoice ??= require('./realtime-voice').createRealtimeVoice({
+    getSettings: () => store.get(),
+    getCatalog: () => catalog,
+    onEvent: (ev) => broadcast('realtime:event', ev),
+    onAudioChunk: (chunk) => broadcast('realtime:audio', chunk),
+    onTranscript: (tr) => {
+      broadcast('realtime:transcript', tr);
+      if (tr && tr.role === 'user' && tr.final && tr.text) {
+        routeRealtimeToolAction(tr.text).catch(() => {});
+      }
+    }
+  });
+}
 let studyPlanner = null;
 let currentSpecialistMode = 'general';
 
@@ -1135,7 +1148,7 @@ async function captureScreenForGuidance(opts = {}) {
 }
 
 function beaconBubble(text, extra) {
-  sendToBeacon('beacon:bubble', { text: String(text || ''), kind: 'guidance', ...(extra || {}) });
+  sendToBeacon('beacon:bubble', { text: String(text || ''), kind: 'command', ...(extra || {}) });
   if (beacon && !beacon.isDestroyed()) { try { beacon.showInactive(); } catch { /* ignore */ } }
 }
 
@@ -1991,22 +2004,22 @@ function registerIpc() {
   handle('computeruse:trace', () => ({ running: computerUse.isRunning(), trace: computerUse.getTrace() }));
 
   // Real-time speech-to-speech voice (Gemini Live -> OpenAI Realtime -> local Whisper fallback)
-  handle('realtime:status', () => realtimeVoice.status());
+  handle('realtime:status', () => realtimeVoice?.status() || {state:'idle',connected:false,sampleRate:16000});
   handle('realtime:connect', (payload) => {
     const cfg = store.get();
     const v = cfg.voice || {};
     const p = payload || {};
     const spec = getSpecialist(currentSpecialistMode);
-    return realtimeVoice.connect({
+    return liveClient().connect({
       preferred: p.preferred || v.realtimeProvider || 'auto',
       voice: p.voice || '',
       systemPrompt: p.systemPrompt || (`You are Kestrel (${spec.label} mode). Keep replies concise and helpful.`)
     });
   });
-  handle('realtime:disconnect', (reason) => realtimeVoice.disconnect(reason || 'user'));
-  handle('realtime:audio', ({ base64, sampleRate } = {}) => realtimeVoice.sendAudioPcm16(base64, sampleRate || realtimeVoice.status().sampleRate || 16000));
-  handle('realtime:text', (text) => realtimeVoice.sendText(text));
-  handle('realtime:interrupt', () => realtimeVoice.interrupt());
+  handle('realtime:disconnect', (reason) => realtimeVoice?.disconnect(reason || 'user'));
+  handle('realtime:audio', ({ base64, sampleRate } = {}) => liveClient().sendAudioPcm16(base64, sampleRate || realtimeVoice.status().sampleRate || 16000));
+  handle('realtime:text', (text) => liveClient().sendText(text));
+  handle('realtime:interrupt', () => realtimeVoice?.interrupt());
 
   // Syllabus PDF import, deadline calendar, daily brief & daily quests
   handle('study:syllabi', () => studyPlanner.listSyllabi());
@@ -2044,7 +2057,7 @@ function registerIpc() {
   routeRealtimeToolAction = async text => {
     const reply = await routeCommand({ text, source: 'voice', openMic: true, realtime: true });
     if (reply?.text) {
-      beaconBubble(reply.text, { streaming: false });
+      beaconBubble(reply.text, { streaming: false, kind: reply.kind });
       broadcast('realtime:transcript', { role: 'system', text: reply.text, final: true });
     }
     return reply;
@@ -2464,7 +2477,7 @@ function registerIpc() {
       const brief = analysis.split(/\r?\n\r?\n/)[0].slice(0, 260);
       lastAnalysisContext = { name: res.name || targetPath, kind: res.kind, text: (res.text || '').slice(0, 8000), analysis: fullReply.slice(0, 4000), skipped: res.skipped || [], at: Date.now() };
       lastChatReplyText = fullReply;
-      return finishReply(fullReply, { kind: 'analysis', ok: true, speakText: brief, extra: { kind: res.kind, name: res.name, skipped: res.skipped } });
+      return finishReply(fullReply, { kind: 'analysis', ok: true, speakText: brief, extra: { fileKind: res.kind, name: res.name, skipped: res.skipped } });
     }
 
     const guideQ = findScreenQuestion(raw);
@@ -2645,6 +2658,7 @@ function registerIpc() {
     activeRun = { controller };
     return {
       signal: controller.signal,
+      authorize: (action) => consent.request({action, summary:'Workflow step · '+action, signal:controller.signal}),
       events: (e) => broadcast('workflow:event', e)
     };
   };
@@ -3353,18 +3367,6 @@ async function initCore() {
     readClipboard: readClip,
     onEvent: (ev) => broadcast('computeruse:event', ev)
   });
-  realtimeVoice = createRealtimeVoice({
-    getSettings: () => store.get(),
-    getCatalog: () => catalog,
-    onEvent: (ev) => broadcast('realtime:event', ev),
-    onAudioChunk: (chunk) => broadcast('realtime:audio', chunk),
-    onTranscript: (tr) => {
-      broadcast('realtime:transcript', tr);
-      if (tr && tr.role === 'user' && tr.final && tr.text) {
-        routeRealtimeToolAction(tr.text).catch(() => {});
-      }
-    }
-  });
   studyPlanner = createStudyPlanner({ file: path.join(userData, 'data', 'study.json') });
 
   // ----- Perch initialization -----
@@ -3433,9 +3435,9 @@ async function initCore() {
       }
       const vCfg = store.get().voice || {};
       if (st.state === 'conversing' && vCfg.realtimeAutoConnect && !store.get().examMode && !st.muted) {
-        realtimeVoice.connect({ preferred: vCfg.realtimeProvider || 'auto' }).catch(() => {});
+        liveClient().connect({ preferred: vCfg.realtimeProvider || 'auto' }).catch(() => {});
       } else if (st.state === 'muted' || st.state === 'off' || st.state === 'idle_wake') {
-        if (realtimeVoice.status().connected) realtimeVoice.disconnect('alwayson_' + st.state);
+        if (realtimeVoice?.status().connected) realtimeVoice.disconnect('alwayson_' + st.state);
       }
     },
     onGreet: (greetingText) => {

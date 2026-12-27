@@ -40,15 +40,20 @@ async function run() {
   await pj('collapse()');
   await sleep(150);
   assert.equal(await gripHeight(),6);
+  const routine = await dash.webContents.executeJavaScript("window.kestrel.workflowsSave({name:'Work day',steps:[{op:'wait',ms:10}]})");
+  assert.ok(routine.ok,routine.error);
   dash.close();
   await sleep(300);
   assert.ok(dash.isDestroyed());
-  for (const q of ['what time is it?', '17 plus 5', '2 minute timer', 'aaj ka plan batao']) {
+  for (const q of ['what time is it?', '17 plus 5', 'set a two minute timer', 'start my work day', 'aaj ka plan batao']) {
     const answer = await ask(q);
     console.log(q, JSON.stringify(answer).slice(0,200));
     assert.ok(answer.data?.ok);
   }
   assert.equal(!!require.cache[require.resolve('../src/llm')], false, 'no LLM client loaded');
+  await js("send('17 plus 5')");
+  assert.equal(await js("miniThread.lastElementChild.dataset.answerSource"),'local');
+  assert.equal(!!require.cache[require.resolve('../src/realtime-voice')],false);
   const close = ask('close Chrome');
   await sleep(500);
   const card = await js("(() => {const r=document.querySelector('#consent-deny').getBoundingClientRect(); updateHitTest(r.x+4,r.y+4);return {inside:r.width>0 && r.y+r.height<=innerHeight,ignored:lastMouseIgnore}})()");

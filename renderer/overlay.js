@@ -265,7 +265,8 @@ function draw() {
 draw();
 
 function setState(s) { state = s; btn.className = s; }
-function showBubble(text) {
+function showBubble(text, source = 'local') {
+  bubble.dataset.answerSource = source;
   const has = !!text;
   bubble.textContent = text || '';
   if (has) {
@@ -292,11 +293,12 @@ function closeAsk() {
   schedulePhysics();
   syncOrbHint();
 }
-function appendMini(role, text) {
+function appendMini(role, text, source = 'local') {
   miniThread.classList.remove('hidden');
   const el = document.createElement('div');
   el.className = 'mini-msg ' + role;
   el.textContent = String(text || '');
+  if (role === 'assistant') el.dataset.answerSource = source;
   miniThread.appendChild(el);
   while (miniThread.children.length > 8) miniThread.removeChild(miniThread.firstChild);
   miniThread.scrollTop = miniThread.scrollHeight;
@@ -424,8 +426,8 @@ async function send(overrideText, extra = {}) {
   const offToken = beacon.on('llm:token', (d) => {
     if (d && d.streamId === id) {
       acc += d.delta;
-      if (liveEl) { liveEl.textContent = acc; miniThread.scrollTop = miniThread.scrollHeight; }
-      else showBubble(acc);
+      if (liveEl) { liveEl.dataset.answerSource = 'AI'; liveEl.textContent = acc; miniThread.scrollTop = miniThread.scrollHeight; }
+      else showBubble(acc, 'AI');
     }
   });
   try {
@@ -433,11 +435,12 @@ async function send(overrideText, extra = {}) {
     if (!r.ok) throw new Error(r.error);
     const out = acc || formatReply(r.data);
     if (liveEl) {
+      liveEl.dataset.answerSource = answerSource(r.data);
       liveEl.textContent = out || '';
       miniThread.scrollTop = miniThread.scrollHeight;
     } else {
-      showBubble(out);
-      if (out) appendMini('assistant', out);
+      showBubble(out, answerSource(r.data));
+      if (out) appendMini('assistant', out, answerSource(r.data));
     }
   } catch (err) {
     if (liveEl) { liveEl.textContent = err.message; miniThread.scrollTop = miniThread.scrollHeight; }
@@ -529,9 +532,9 @@ beacon.on('beacon:open-ask', openAsk);
 beacon.on('beacon:bubble', (d) => {
   if (!d || typeof d.text !== 'string') return;
   lastBubble = d.text;
-  if (d.streaming) { clearTimeout(bubbleTimer); setState('thinking'); showBubble(d.text || '...'); return; }
+  if (d.streaming) { clearTimeout(bubbleTimer); setState('thinking'); showBubble(d.text || '...', answerSource(d)); return; }
   setState('idle');
-  showBubble(d.text);
+  showBubble(d.text, answerSource(d));
   clearTimeout(bubbleTimer);
   bubbleTimer = setTimeout(() => { if (bubble.textContent === lastBubble) showBubble(''); }, d.kind === 'guidance' ? 30000 : 12000);
 });

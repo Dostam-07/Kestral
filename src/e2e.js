@@ -14,6 +14,7 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
   await new Promise((r) => dashboard.webContents.isLoading() ? dashboard.webContents.once('did-finish-load', r) : r());
   const js = (code) => dashboard.webContents.executeJavaScript(code);
 
+  let quota = false, requests = 0;
   const srv = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/v1/models') {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -27,6 +28,11 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
       return res.end(ics);
     }
     if (req.url !== '/v1/chat/completions') { res.writeHead(404, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'not found' } })); }
+    requests++;
+    if (quota) {
+      res.writeHead(429, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'Quota exceeded' } }));
+    }
     let raw = ''; req.on('data', (c) => { raw += c; });
     req.on('end', () => {
       const body = JSON.parse(raw || '{}');
@@ -54,6 +60,8 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
   const c1 = await js(`window.kestrel.chatSend({ text: 'Say hello', streamId: 1 })`);
   check('chat streams and returns assistant reply', c1.ok && /Hello from Kestrel/.test(c1.data || ''), String(c1.data || '').slice(0, 60));
 
+  const badge = text => js('sendChat('+ JSON.stringify(text) +').then(()=>document.querySelector("#messages").lastElementChild.dataset.answerSource)');
+  check('conversation has AI badge', await badge('Tell me about birds') === 'AI');
   // Unsubscribe actually works
   const unsub = await js(`(() => { const fn = window.kestrel.on('llm:token', () => {}); const ok = typeof fn === 'function'; if (ok) fn(); return ok; })()`);
   check('preload on() returns real unsubscribe function', unsub === true, String(unsub));
@@ -80,12 +88,13 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
   // browser or sending a message/email asks; everything else runs immediately and
   // is recorded in the action log (no per-step risk prompts).
   const sentinel = 'DO-NOT-COPY-UNAPPROVED-' + Date.now();
-  await writeClip('clean-before-workflow');
+  const original = await readClip();
   const wfSaved = await js(`window.kestrel.workflowsSave({ name: 'e2e-single-policy', steps: [{ op: 'copy', text: ${JSON.stringify(sentinel)} }, { op: 'copy', text: 'SECOND-STEP-RAN' }] })`);
   check('workflow saved for single-policy test', wfSaved.ok && wfSaved.data && wfSaved.data.id, wfSaved.data && wfSaved.data.id);
 
   const wfRunRes = await js(`window.kestrel.workflowsRun({ id: ${JSON.stringify(wfSaved.data.id)}, inputs: {} })`);
   const clipAfterRun = await readClip();
+  if (clipAfterRun === 'SECOND-STEP-RAN' || clipAfterRun === sentinel) await writeClip(original);
   const wfRunState = wfRunRes.data && wfRunRes.data.runId ? await js(`window.kestrel.workflowsState(${JSON.stringify(wfRunRes.data.runId)})`) : null;
   const pendAfterRun = await js('window.kestrel.consentPending()');
   check(
@@ -311,6 +320,14 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
     })()`);
     check('Perch Meetings UI shows 6 templates, call detect, chat notice, and refuses unsupported Ask', !!(pMeetings && pMeetings.ok && pMeetings.tplCount === 6 && pMeetings.apiTplCount === 6 && pMeetings.detectBtn && pMeetings.noticeBtn && pMeetings.noticeOk && /no evidence/i.test(pMeetings.askText || '')), JSON.stringify(pMeetings));
   }
+
+  quota = true;
+  const before = requests;
+  const rejected = await js("window.kestrel.chatSend({text:'Explain the migration of kestrels'})");
+  check('provider quota exercised', !rejected.ok && requests > before);
+  const after = requests;
+  check('local badge and no requests after quota', await badge('17 plus 5') === 'local' && requests === after);
+  quota = false;
 
   srv.closeAllConnections?.();
   srv.close();

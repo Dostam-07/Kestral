@@ -98,13 +98,13 @@
     </form>
     <p id="voice-state" class="muted" role="status" data-kind="idle"></p>
     <p id="chat-status" class="muted" role="status"></p>
-    <p class="muted hint">Shortcuts: <code>open &lt;url|app&gt;</code>, <code>search &lt;query&gt;</code>, <code>point at &lt;button&gt;</code>, <code>click &lt;button&gt;</code>, <code>press ctrl+s</code>, <code>scroll down</code>, <code>read screen text</code>, <code>stop</code>. Actions ask permission first.</p>
+    <p class="muted hint">Shortcuts: <code>open &lt;url|app&gt;</code>, <code>search &lt;query&gt;</code>, <code>point at &lt;button&gt;</code>, <code>click &lt;button&gt;</code>, <code>press ctrl+s</code>, <code>scroll down</code>, <code>read screen text</code>, <code>stop</code>. These work without an API key. Weather, exchange rates and web search need internet. Only closing a browser or sending a message or email asks first.</p>
   </section>
 
   <!-- TASKS -->
   <section id="view-tasks" class="view">
     <header><h2>Tasks</h2><button id="refresh-tasks" class="quiet" type="button">Refresh</button></header>
-    <p class="muted">Persistent multi-step task plans with per-step consent and live journaling.</p>
+    <p class="muted">Persistent multi-step task plans with live journaling.</p>
     <div class="card">
       <h3>New task</h3>
       <label class="field"><span>Title</span><input id="task-title" type="text" placeholder="Morning prep" /></label>
@@ -137,7 +137,7 @@
         <button id="wf-resume" class="quiet" type="button">Resume</button>
         <button id="wf-cancel" class="quiet" type="button">Cancel</button>
       </div>
-      <p class="muted">Consequential steps prompt you individually through the consent dialog.</p>
+      <p class="muted">Approve browser closure and message or email delivery by voice or on the companion.</p>
       <p id="wf-run-status" class="muted" role="status"></p>
       <ul id="wf-log" class="list"></ul>
     </div>
@@ -658,6 +658,7 @@
   </div>
 </div>
 
+<script src="answer-source.js"></script>
 <script src="live-voice.js"></script>
 <script src="dashboard.js"></script>
 </body>
