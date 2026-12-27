@@ -21,3 +21,19 @@ test('OCR joins adjacent words on the same line only', () => {
   words[1].line = 'next';
   assert.equal(ocrMatches('Save as',words).length,0);
 });
+test('tab shortcuts preserve platform modifiers and distinct keys', () => {
+  for (const [q,key] of [['open a new tab','t'],['टैब बंद करो','w'],['tab wapas kholo','t']]) {
+    const act = parseScreenAction(q);
+    assert.equal(act.tab,true);
+    assert.equal(act.keys.at(-1),key);
+  }
+});
+test('retain marks and embedded app names when resolving installed software', () => {
+  const {parseCommand} = require('../src/commands');
+  const {normalizeQuery,matchInstalledApp} = require('../src/app-discovery');
+  for (const name of ['Notepad++','संगीत','OpenOffice','SnapApp']) {
+    assert.deepEqual(parseCommand('open '+name),{action:'open_app',app:name});
+    assert.equal(normalizeQuery(name),name.toLowerCase());
+    assert.equal(matchInstalledApp(name,[{name}]).name,name);
+  }
+});

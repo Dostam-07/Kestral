@@ -447,6 +447,13 @@ function parseScreenAction(text) {
   if (/^(?:read (?:out )?(?:my |the |this )?screen|(?:meri )?screen (?:ko )?padho|स्क्रीन(?: को)? पढ़ो)$/i.test(s)) return { kind:'ocr', copy:false };
   if ((m = /^(?:where(?:'s| is)|locate|find|show me where to click)\s+(?:the )?(.+?)\s+(?:button|field|icon|tab|link|menu)(?: on (?:my |the )?screen)?$/i.exec(s))
     || (m = /^(.+?)(?: button| बटन| field)? (?:kahan hai|kidhar hai|कहाँ है|कहां है|dikhao|दिखाओ)$/i.exec(s))) return {kind:'point',target:m[1]};
+  const mod = process.platform === 'darwin' ? 'cmd' : 'ctrl';
+  if (/^(?:(?:open|create) (?:a )?new tab|new tab(?: kholo)?|नया टैब(?: खोलो)?)$/i.test(s))
+    return {kind:'chord',tab:true,keys:[mod,'t']};
+  if (/^(?:close (?:the |this |current )?tab|tab band karo|टैब बंद करो)$/i.test(s))
+    return {kind:'chord',tab:true,keys:[mod,'w']};
+  if (/^(?:reopen (?:the |last |closed )*tab|tab wapas kholo|टैब वापस खोलो)$/i.test(s))
+    return {kind:'chord',tab:true,keys:[mod,'shift','t']};
   // Scroll commands
   if (/^(?:please\s+)?scroll\s+(down|up)(?:\s+(?:a bit|more|fast|far))?$/i.test(s)) {
     const dir = /up/i.test(s) ? 1 : -1;

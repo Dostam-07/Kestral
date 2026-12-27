@@ -118,7 +118,7 @@ function discoverInstalledApps({ platform = process.platform, env = process.env,
     for (const d of dirs) scanDirEntries(d, '.lnk', out, 0);
     for (const a of discoverWindowsStoreApps({ spawnImpl, env })) out.push(a);
   } else if (platform === 'darwin') {
-    for (const d of ['/Applications', path.join(homedir, 'Applications'), path.join(homedir, 'Applications', 'Utilities')]) scanDirEntries(d, '.app', out, 0);
+    for (const d of ['/Applications', '/System/Applications', path.join(homedir, 'Applications'), path.join(homedir, 'Applications', 'Utilities')]) scanDirEntries(d, '.app', out, 0);
   } else {
     for (const d of ['/usr/share/applications', '/usr/local/share/applications', path.join(homedir, '.local', 'share', 'applications')]) {
       let items = [];
@@ -144,7 +144,7 @@ function discoverInstalledApps({ platform = process.platform, env = process.env,
 function normalizeText(s) {
   return String(s || '').trim().toLowerCase()
     .replace(/[\u2018\u2019\u201c\u201d]/g, '')
-    .replace(/[^\p{L}\p{N}+# ._-]+/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}+# ._-]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -152,7 +152,7 @@ function normalizeText(s) {
 function normalizeQuery(q) {
   let stripped = String(q || '').trim().toLowerCase()
     .replace(/[।!?.,]+$/g, '')
-    .replace(/\s*(?:खोलो|खोल\s+दो|खोल\s+दीजिए|खोलें|चलाओ|ओपन\s+करो|पर\s+स्विच\s+करो|app|application|please|open|launch|start|switch\s+to|focus|kholo|khol\s+do|khol\s+de|open\s+karo|open\s+kar\s+do|chalu\s+karo|pe\s+switch\s+karo|par\s+switch\s+karo)\s*/gi, ' ')
+    .replace(/(?:^|\s)(?:खोलो|खोल\s+दो|खोल\s+दीजिए|खोलें|चलाओ|ओपन\s+करो|पर\s+स्विच\s+करो|app|application|please|open|launch|start|switch\s+to|focus|kholo|khol\s+do|khol\s+de|open\s+karo|open\s+kar\s+do|chalu\s+karo|pe\s+switch\s+karo|par\s+switch\s+karo)(?=\s|$)/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   if (SYNONYMS[stripped]) return SYNONYMS[stripped];
@@ -230,6 +230,8 @@ function matchInstalledApp(query, apps = []) {
   const norm = normalizeQuery(query);
   if (!norm) return null;
   const list = Array.isArray(apps) ? apps : [];
+  const exact = list.find(a => normalizeText(a.name) === normalizeText(query));
+  if (exact) return exact;
   let best = null;
   let bestScore = 0;
   for (const app of list) {

@@ -8,7 +8,7 @@ const { isToolAvailable } = require('./tools');
 const URL_RE = /^https?:\/\/[^\s]+$/i;
 const { SITES } = require('./intents');
 const { scanSecrets } = require('./secrets');
-const APP_RE = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/;
+const APP_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}+# ._-]{0,63}$/u;
 const HIGH_RISK_APPS = new Set([
   'cmd', 'cmd.exe', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe',
   'bash', 'sh', 'zsh', 'wsl', 'wsl.exe', 'wt', 'terminal', 'regedit', 'regedit.exe', 'diskpart', 'diskpart.exe'

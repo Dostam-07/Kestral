@@ -152,7 +152,7 @@
   "perch.clipboard.pause": "Pause",
   "perch.clipboard.resume": "Resume",
   "perch.clipboard.items": "items",
-  "perch.clipboard.paste": "Paste",
+  "perch.clipboard.paste": "Copy",
   "perch.clipboard.plain": "Plain",
   "perch.clipboard.pin": "Pin",
   "perch.clipboard.unpin": "Unpin",

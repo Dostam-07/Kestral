@@ -340,3 +340,26 @@ test('hostile: clipboard search scans past newest limit and trims cleanly at sca
   assert.equal(store.clipboardCount(), 500);
   db.close();
 });
+
+test('restart recovers encrypted history and fires a missed reminder once', () => {
+  const { createReminders } = require('../src/reminders');
+  const { dir, db, store } = setup();
+  const id = store.addClipboard({kind:'text', content:{text:'restart evidence'}});
+  const old = createReminders({db});
+  old.add('overdue', new Date(Date.now()-3*86400000),'daily');
+  old.add('upcoming', new Date(Date.now()+3600000));
+  db.close();
+  const reopened = createDb({ SQL, dir:path.join(dir,'data') });
+  const crypt = createPerchCrypto({ userData:dir,safeStorage:null });
+  const history = createPerchStore({db:reopened,crypt});
+  assert.equal(history.getClipboardItem(id).content.text,'restart evidence');
+  const alerts = [];
+  const next = createReminders({db:reopened, notify:text=>alerts.push(text)});
+  next.start();
+  next.stop();
+  assert.deepEqual(alerts,['overdue']);
+  assert.equal(next.tick().length,0);
+  const future = next.list().filter(r=>new Date(r.fire_at)>new Date());
+  assert.deepEqual(future.map(r=>r.text).sort(),['overdue','upcoming']);
+  reopened.close();
+});

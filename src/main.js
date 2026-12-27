@@ -2093,6 +2093,7 @@ function registerIpc() {
     return count > 0;
   });
 
+  let pendingKal = null, clipChoice = null;
   async function routeCommand({ text, streamId, source, final, openMic, realtime = false }) {
     const epoch = actionStopEpoch;
     const raw = String(text || '').trim();
@@ -2147,6 +2148,22 @@ function registerIpc() {
       }
     }
     const commandText = clean(raw);
+    const kal = pendingKal, clip = clipChoice;
+    pendingKal = clipChoice = null;
+    if (kal && Date.now() < kal.until && kal.epoch === epoch) {
+      if (/^(?:tomorrow|aane wala kal|आने वाला कल)$/i.test(commandText)) {
+        const r = reminders.add(kal.text, kal.when, kal.recurrence);
+        return finishReply(tr('reminder.set', { time:new Date(r.fireAt).toLocaleString(), recurrence:r.recurrence || '' }));
+      }
+      if (/^(?:yesterday|beeta kal|बीता कल|cancel|no|nahi|नहीं)$/i.test(commandText)) return finishReply('No reminder set.');
+    }
+    if (clip && clip.epoch === epoch && Date.now() < clip.until && choiceNumber(commandText)) {
+      const id = clip.ids[choiceNumber(commandText)-1];
+      const item = id && perchStore.getClipboardItem(id);
+      if (!item) return finishReply('That clipboard item is unavailable.',{ok:false});
+      const result = await restoreClipboard(item, clip.paste, epoch);
+      return finishReply(result.text, {kind:'clipboard',ok:result.ok});
+    }
     if (screenChoice) {
       const choice = screenChoice;
       const number = choiceNumber(commandText);
@@ -2196,6 +2213,7 @@ function registerIpc() {
     const remCmd = findReminderCommand(raw);
     if (remCmd) {
       if (remCmd.ambiguousKal) {
+        pendingKal = {...remCmd,epoch,until:Date.now()+45000};
         return finishReply(tr('reminder.kal_ambiguous', { text: remCmd.text }), { ok: false, extra: { needsConfirmation: true, ambiguousKal: true } });
       }
       if (!remCmd.when) return finishReply("When should I remind you?", {ok:false});
@@ -2205,20 +2223,21 @@ function registerIpc() {
         return finishReply(msg, { ok: true });
       }
     }
-    if (perchClipboard && /paste|lao|lagao|do|दो|लगाओ/i.test(raw) && /link|copied|clipboard|क्लिपबोर्ड|कॉपी/i.test(raw)) {
+    if (perchClipboard && /^(?:paste |(?:.* )(?:lao|lagao|paste karo|paste kar do|दो|लगाओ)$)/i.test(commandText) && /link|copied|clipboard|क्लिपबोर्ड|कॉपी/i.test(raw)) {
       const clipRes = await perchClipboard.queryForVoice(raw);
       if (clipRes) {
         let msg;
         let ok = true;
         if (clipRes.found && clipRes.item) {
-          const txt = String((clipRes.item.content && clipRes.item.content.text) || '');
-          if (secrets.scanSecrets(txt).findings.length) { msg = 'Blocked by secret filter.'; ok = false; }
-          else { await writeClip(txt); msg = 'Pasted: ' + txt.slice(0, 120); }
+          const result = await restoreClipboard(clipRes.item, /paste|lagao|लगाओ/i.test(raw), epoch);
+          ok = result.ok;
+          msg = result.text;
         } else if (clipRes.candidates && clipRes.candidates.length > 1) {
+          clipChoice = {ids:clipRes.candidates.map(c=>c.id),paste:/paste|lagao|लगाओ/i.test(raw),epoch,until:Date.now()+30000};
           msg = 'Several items match. Which one? ' + clipRes.candidates.map((c, i) => (i + 1) + '. ' + String(c.preview || '').slice(0, 50)).join(' | ');
           ok = false;
         } else { msg = 'No matching clipboard item was found.'; ok = false; }
-        return finishReply(msg, { kind: 'clipboard', ok, extra: { needsChoice: !!(clipRes.candidates && clipRes.candidates.length > 1), candidates: clipRes.candidates || [] } });
+        return finishReply(msg, { kind: 'clipboard', ok, extra: { needsChoice: !!(clipRes.candidates && clipRes.candidates.length > 1), candidates: (clipRes.candidates || []).map(({id,preview})=>({id,preview})) } });
       }
     }
     const studyQ = findStudyQuery(raw);
@@ -2238,7 +2257,8 @@ function registerIpc() {
       return finishReply(detail, { kind: 'command', ok: result.ok, extra: { recipient: sendReq.recipient, draft: result.draft || draft } });
     }
 
-    const cmd = parseCommand(raw) || parseCommand(commandText);
+    const literal = parseScreenAction(commandText);
+    const cmd = literal?.kind === 'ocr' || literal?.tab ? null : (parseCommand(raw) || parseCommand(commandText));
     if (cmd) {
       if (cmd.action === 'search') {
         if (store.get().examMode || store.get().alwaysOn.webSearchEnabled === false) return finishReply('Web search is disabled.', {ok:false});
@@ -2309,8 +2329,8 @@ function registerIpc() {
       }
       return { kind: 'news', ok: res.ok, text: msg, items: res.items };
     }
-    const screenAct = parseScreenAction(commandText) || (!modelReady() && findScreenQuestion(raw) === DEFAULT_QUESTION ? {kind:'ocr'} : null);
-    if (screenAct) {
+    const screenAct = literal || (!modelReady() && findScreenQuestion(raw) === DEFAULT_QUESTION ? {kind:'ocr'} : null);
+    if (screenAct && !(['click','point'].includes(screenAct.kind) && /\s(?:then|and then|and|phir|फिर)\s+(?:click|press|type|open|send|close|save|search|go|select|enter|क्लिक)/i.test(commandText))) {
       try {
         const res = await runScreenAction(screenAct);
         const msg = res.text || (res.ok ? 'Done.' : 'Action failed.');
@@ -2417,7 +2437,7 @@ function registerIpc() {
         if (steps.length > 1) {
           activeWalkthrough = { goal, steps, index: 0 };
           const msg = `Step 1/${steps.length}: ${steps[0]}\n(Say "next" when you've done it, or "do it" for me to perform it.)`;
-          return finishReply(msg, { kind: 'walkthrough', ok: true, speakText: `Step 1 of ${steps.length}: ${steps[0]}. Say next when done, or do it for me to run it.` });
+          return finishReply(msg, { kind: 'walkthrough', ok: true, speakText: `Step 1 of ${steps.length}: ${steps[0]}. Say next when done, or tell me the action and visible label.` });
         }
         return finishReply(g.answer, { kind: 'guidance', ok: true });
       } catch (err) {
@@ -2800,7 +2820,11 @@ function registerIpc() {
     broadcast('settings:changed', store.publicSettings());
     return perchClipboard.status();
   });
-  handle('clipboard:set-paused', (paused) => { perchClipboard.setPaused(!!paused); return perchClipboard.status(); });
+  handle('clipboard:set-paused', (paused) => {
+    store.set({perch:{clipboard:{paused:!!paused}}});
+    perchClipboard.setPaused(!!paused);
+    return perchClipboard.status();
+  });
   handle('clipboard:list', (opts) => perchStore.listClipboard(opts || {}));
   handle('clipboard:pin', (id) => perchStore.toggleClipboardPin(id));
   handle('clipboard:remove', (id) => perchStore.removeClipboardItem(id));
@@ -2811,6 +2835,21 @@ function registerIpc() {
     perchStore.clearClipboard();
     return { cleared: true };
   });
+  async function restoreClipboard(item, paste, epoch) {
+    if (item.kind === 'image' && item.content.image) {
+      const data = item.content.image.replace(/^data:image\/png;base64,/, '');
+      const image = nativeImage.createFromBuffer(Buffer.from(data,'base64'));
+      if (image.isEmpty()) return {ok:false,text:'Image unavailable.'};
+      clipboard.writeImage(image);
+    } else {
+      const text = item.content.text || item.content.files?.join('\n');
+      if (!text || secrets.scanSecrets(text).findings.length) return {ok:false,text:'Empty or sensitive clipboard item.'};
+      await writeClip(text);
+    }
+    if (!paste || epoch !== actionStopEpoch || store.get().examMode) return {ok:true,text:'Copied to clipboard.'};
+    const r = await hands.execute({op:'keys.chord',keys:[process.platform === 'darwin' ? 'cmd' : 'ctrl','v']});
+    return {ok:r.ok,text:r.ok ? 'Sent the paste shortcut.' : r.error};
+  }
   handle('clipboard:paste', async ({ id, plain } = {}) => {
     const item = perchStore.getClipboardItem(id);
     if (!item) throw new Error('Clipboard item not found.');
@@ -2831,7 +2870,7 @@ function registerIpc() {
       const txt = String((item.content && item.content.text) || '');
       if (secrets.scanSecrets(txt).findings.length) throw new Error('Blocked by secret filter.');
       await writeClip(txt);
-      return { ok: true, pasted: true };
+      return { ok: true, copied: true };
     }
     const r = perchClipboard.queryForVoice(text);
     if (!r) return { ok: false, reason: 'not_clipboard_query' };
@@ -2839,7 +2878,7 @@ function registerIpc() {
       const txt = String((r.item.content && r.item.content.text) || '');
       if (secrets.scanSecrets(txt).findings.length) throw new Error('Blocked by secret filter.');
       await writeClip(txt);
-      return { ok: true, pasted: true, item: { id: r.item.id, preview: r.item.preview } };
+      return { ok: true, copied: true, item: { id: r.item.id, preview: r.item.preview } };
     }
     if (r.candidates && r.candidates.length > 1) return { ok: false, needsChoice: true, candidates: r.candidates.map((c) => ({ id: c.id, preview: c.preview, createdAt: c.createdAt })) };
     return { ok: false, found: false };
