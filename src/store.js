@@ -24,7 +24,20 @@ const DEFAULT_SHORTCUTS = {
   perch: 'CommandOrControl+Alt+Space'
 };
 
+// Older builds stored both disabled defaults with no preference marker.
+function upgradeVoice(loaded) {
+  if (!loaded || loaded.voiceDefaultsVersion) return false;
+  if (loaded.tts?.enabled === false && loaded.alwaysOn?.enabled === false &&
+      !loaded.alwaysOn.muted && loaded.voice?.enabled !== false) {
+    loaded.tts.enabled = true;
+    loaded.alwaysOn.enabled = true;
+  }
+  loaded.voiceDefaultsVersion = 1;
+  return true;
+}
+
 const DEFAULTS = {
+  voiceDefaultsVersion: 1,
   provider: 'gemini',
   smart: false,
   providers: {},
@@ -157,8 +170,9 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
         if (!loaded || typeof loaded !== 'object' || Array.isArray(loaded)) throw new Error('decrypted settings root must be an object');
       }
       state = 'ok';
+      const upgraded = upgradeVoice(loaded);
       data = deepMerge(DEFAULTS, loaded);
-      let changed = retireDeadModels(data);
+      let changed = retireDeadModels(data) || upgraded;
       if (migrateLegacyProviders(data)) changed = true;
       if (migrateWakeSettings(data)) changed = true;
       if (changed) await saveAsync();
@@ -254,10 +268,11 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
   function ensure() {
     if (data) return data;
     const loaded = read();
+    const upgraded = upgradeVoice(loaded);
     data = deepMerge(DEFAULTS, loaded || {});
     // Only auto-save migrations when the file loaded cleanly (never overwrite a corrupt file on startup).
     if (state !== 'failed') {
-      let changed = retireDeadModels(data);
+      let changed = retireDeadModels(data) || upgraded;
       if (migrateLegacyProviders(data)) changed = true;
       if (migrateWakeSettings(data)) changed = true;
       if (changed && state === 'ok') save();

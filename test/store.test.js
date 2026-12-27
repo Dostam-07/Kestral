@@ -83,3 +83,17 @@ test('legacy wake words migrate cleanly to hey kestrel and default mouseWiggle e
   const persisted = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
   assert.deepEqual(persisted.alwaysOn.wakeWords, ['hey kestrel']);
 });
+
+test('paired legacy defaults upgrade once, respecting mute and subsequent preferences', () => {
+  for (const muted of [true, false]) {
+    const userData = tmp();
+    const load = () => createStore({ userData, safeStorage: null });
+    fs.writeFileSync(load().file, JSON.stringify({tts:{enabled:false},alwaysOn:{enabled:false,muted}}));
+    const store = load();
+    assert.equal(store.get().tts.enabled, !muted);
+    assert.equal(store.get().alwaysOn.enabled, !muted);
+    store.set({tts:{enabled:false},alwaysOn:{enabled:false}});
+    assert.equal(load().get().alwaysOn.enabled, false);
+    assert.equal(load().get().tts.enabled, false);
+  }
+});
