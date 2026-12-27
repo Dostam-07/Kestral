@@ -10,11 +10,37 @@ const DURATION_EN_RE = /\bin\s+(?:(\d+)|(a|an|half\s+an?))\s*(sec|secs|second|se
 const DURATION_HI_RE = /(\d+)\s*(सेकंड|मिनट|मिन्ट|घंटा|घंटे|घण्टे|घण्टा|दिन|हफ़्ते|हफ्ते)\s*(?:में|बाद|के\s*बाद)?/;
 const DURATION_HINGLISH_RE = /\b(\d+)\s*(sec|second|min|mins|minat|minute|minutes|ghanta|ghante|hr|hrs|hour|hours|din|day|days)\s*(?:baad|mein|me|ke\s+baad)\b/i;
 
-const AT_EN_RE = /\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i;
+const AT_EN_RE = /(?:\bat\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\bat\s+(\d{1,2})(?::(\d{2}))?\b/i;
 const AT_HI_RE = /(\d{1,2})(?::(\d{2}))?\s*बजे/;
 const AT_HINGLISH_RE = /\b(\d{1,2})(?::(\d{2}))?\s*baje\b/i;
 
 const WEEKDAYS = { sunday: 0, sun: 0, monday: 1, mon: 1, tuesday: 2, tue: 2, tues: 2, wednesday: 3, wed: 3, thursday: 4, thu: 4, thurs: 4, friday: 5, fri: 5, saturday: 6, sat: 6 };
+const MONTHS = { january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4, may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8, september: 9, sept: 9, sep: 9, october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12 };
+const MONTH_NAMES = Object.keys(MONTHS).join('|');
+const DATE_DMY_RE = new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(' + MONTH_NAMES + ')(?:\\s*,?\\s*(\\d{4}))?\\b', 'i');
+const DATE_MDY_RE = new RegExp('\\b(' + MONTH_NAMES + ')\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?\\b', 'i');
+const DATE_SLASH_RE = /\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/;
+
+// Day/month/year from an explicit date phrase; DD/MM is assumed for slash dates.
+function parseExplicitDate(raw, now) {
+  let day = 0, month = 0, year = 0;
+  let m;
+  if ((m = DATE_DMY_RE.exec(raw))) {
+    day = Number(m[1]); month = MONTHS[m[2].toLowerCase()]; year = m[3] ? Number(m[3]) : 0;
+  } else if ((m = DATE_MDY_RE.exec(raw))) {
+    month = MONTHS[m[1].toLowerCase()]; day = Number(m[2]); year = m[3] ? Number(m[3]) : 0;
+  } else if ((m = DATE_SLASH_RE.exec(raw))) {
+    day = Number(m[1]); month = Number(m[2]);
+    if (m[3]) year = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]);
+  }
+  if (!day || !month || day > 31 || month > 12) return null;
+  const nowYear = now.getFullYear();
+  let y = year || nowYear;
+  const d = new Date(y, month - 1, day, 0, 0, 0, 0);
+  if (d.getMonth() !== month - 1 || d.getDate() !== day) return null; // e.g. 31 Feb
+  if (!year && d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) y += 1;
+  return new Date(y, month - 1, day, 0, 0, 0, 0);
+}
 const WEEKDAY_RE = /\b(?:on|next)\s+(sunday|sun|monday|mon|tuesday|tues?|wednesday|wed|thursday|thurs?|friday|fri|saturday|sat)\b/i;
 const RECUR_RE = /\b(?:every\s+(day|daily|morning|afternoon|evening|weekday|weekdays)|roz\s+(?:subah|shaam|raat)?)\b/i;
 
@@ -28,7 +54,7 @@ const PART_OF_DAY_RULES = [
 
 const KAL_RE = /\bkal\b|कल/i;
 const PAST_CLUE_RE = /\b(?:tha|thi|the|gaya|gayi|hua|hui|kiya|missed|forgot|yesterday|beeta|beete|pichla|pichle)\b|था|थी|थे|गया|गई|हुआ|हुई|किया|बीता|पिछला/i;
-const FUTURE_CLUE_RE = /\b(?:remind|yaad\s*dila|dilana|bhejna|karna\s*hai|hoga|hogi|tomorrow|aane\s*wala|agle|aaj|baad)\b|याद\s*दिला|रिमाइंडर|आने\s*वाला|करना\s*है|होगा/i;
+const FUTURE_CLUE_RE = /\b(?:remind(?:er)?|yaad\s*dila|dilana|bhejna|karna\s*hai|hoga|hogi|tomorrow|aane\s*wala|agle|aaj|baad)\b|याद\s*दिला|रिमाइंडर|आने\s*वाला|करना\s*है|होगा/i;
 
 function parseClockInfo(raw) {
   const s = normalizeDigits(raw);
@@ -41,9 +67,11 @@ function parseClockInfo(raw) {
   const mHgl = AT_HINGLISH_RE.exec(s);
   const m = mEn || mHi || mHgl;
   if (m) {
-    let h = Number(m[1]);
-    const min = Number(m[2] || 0);
-    const ampm = mEn && m[3] ? m[3].toLowerCase() : null;
+    const rawHour = mEn ? (mEn[1] !== undefined ? mEn[1] : mEn[4]) : m[1];
+    const rawMin = mEn ? (mEn[1] !== undefined ? mEn[2] : mEn[5]) : m[2];
+    let h = Number(rawHour);
+    const min = Number(rawMin || 0);
+    const ampm = mEn && mEn[3] ? mEn[3].toLowerCase() : null;
     if (ampm === 'pm' && h < 12) h += 12;
     if (ampm === 'am' && h === 12) h = 0;
     else if (!ampm && pod) {
@@ -105,6 +133,17 @@ function parseWhenDetailed(text, now = new Date()) {
   const recur = parseRecurrence(raw);
   const clk = parseClockInfo(raw);
 
+  // 1b. Explicit calendar date: "3 January at 4pm", "Jan 3 5:30 pm", "3/1 at 4pm".
+  const explicit = parseExplicitDate(raw, now);
+  if (explicit) {
+    const [h, m] = clk || [9, 0];
+    explicit.setHours(h, m, 0, 0);
+    return { date: explicit, ambiguousKal: false, kalMeaning: '', needsConfirmation: false, recurrence: recur };
+  }
+  // A date phrase that is not a real date ("31 February") must not fall through
+  // to a clock-only guess; let the caller ask instead.
+  if (DATE_DMY_RE.test(raw) || DATE_MDY_RE.test(raw) || DATE_SLASH_RE.test(raw)) return null;
+
   // 2. Explicit "tomorrow" (unambiguous English).
   if (/\btomorrow\b/i.test(raw)) {
     const d = new Date(now);
@@ -125,8 +164,10 @@ function parseWhenDetailed(text, now = new Date()) {
       d.setHours(h, m, 0, 0);
       return { date: d, ambiguousKal: false, kalMeaning: 'yesterday', needsConfirmation: false, recurrence: '' };
     }
+    const plainHour = !/(?:^|[^a-z])(?:am|pm)\b/i.test(raw) && !PART_OF_DAY_RULES.some((r) => r.re.test(raw));
     d.setDate(d.getDate() + 1);
-    d.setHours(h, m, 0, 0);
+    // "kal 5 baje" with no am/pm: tomorrow at 5 in the evening is the sensible read.
+    d.setHours(plainHour && h >= 1 && h <= 11 ? h + 12 : h, m, 0, 0);
     // Ambiguous unless a clear future/reminder cue was included.
     const needsConfirmation = !hasFuture;
     return {
@@ -153,6 +194,16 @@ function parseWhenDetailed(text, now = new Date()) {
 
   // 5. Clock times & today/aaj/आज.
   if (clk && (/\b(today|aaj)\b|आज/i.test(raw) || recur || AT_EN_RE.test(raw) || AT_HI_RE.test(raw) || AT_HINGLISH_RE.test(raw) || PART_OF_DAY_RULES.some((r) => r.re.test(raw)))) {
+    const explicitMeridiem = /(?:^|[^a-z])(?:am|pm)\b/i.test(raw) || PART_OF_DAY_RULES.some((r) => r.re.test(raw));
+    // "5 baje" without am/pm: take the next sensible reading (today 17:00 rather
+    // than tomorrow 05:00 when the morning has passed). The reply states the exact time.
+    if (!explicitMeridiem && clk[0] >= 1 && clk[0] <= 11) {
+      const at = (h, dayOffset) => { const c = new Date(now); c.setDate(c.getDate() + dayOffset); c.setHours(h, clk[1], 0, 0); return c; };
+      const am = at(clk[0], 0).getTime() > now.getTime() ? at(clk[0], 0) : at(clk[0], 1);
+      const pm = at(clk[0] + 12, 0).getTime() > now.getTime() ? at(clk[0] + 12, 0) : at(clk[0] + 12, 1);
+      const d = am.getTime() <= pm.getTime() ? am : pm;
+      return { date: d, ambiguousKal: false, kalMeaning: '', needsConfirmation: false, recurrence: recur };
+    }
     const d = new Date(now);
     d.setHours(clk[0], clk[1], 0, 0);
     if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
@@ -170,23 +221,61 @@ function parseWhen(text, now = new Date()) {
   return det ? det.date : null;
 }
 
-function findReminderCommand(text) {
+// Phrases that only say when, not what. Removed from the stored task text so
+// "remind me to call Priya at 5pm" is saved as "call Priya".
+const WHEN_PHRASES = [
+  new RegExp('\\b(?:on\\s+|for\\s+|by\\s+)?(?:\\d{1,2})(?:st|nd|rd|th)?\\s+(?:' + MONTH_NAMES + ')(?:\\s*,?\\s*\\d{4})?\\b', 'gi'),
+  new RegExp('\\b(?:on\\s+|for\\s+|by\\s+)?(?:' + MONTH_NAMES + ')\\s+\\d{1,2}(?:st|nd|rd|th)?(?:\\s*,?\\s*\\d{4})?\\b', 'gi'),
+  /\b(?:on\s+|for\s+|by\s+)?\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?\b/g,
+  /\b(?:on\s+|next\s+|this\s+)?(?:sunday|sun|monday|mon|tuesday|tues?|wednesday|wed|thursday|thurs?|friday|fri|saturday|sat)\b/gi,
+  /\b(?:in\s+)?(?:\d+|a|an|half\s+an?)\s*(?:sec|secs|second|seconds|min|mins|minute|minutes|hour|hours|hr|hrs|day|days|week|weeks)\b(?:\s+(?:baad|mein|me|ke\s+baad))?/gi,
+  /(?:\d+)\s*(?:सेकंड|मिनट|मिन्ट|घंटा|घंटे|घण्टे|घण्टा|दिन|हफ़्ते|हफ्ते)\s*(?:में|बाद|के\s*बाद)?/g,
+  /\b(?:at|for|by|from|around|se)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm|baje|बजे)?\b/gi,
+  /\b\d{1,2}(?::\d{2})?\s*(?:am|pm|baje)\b/gi,
+  /\d{1,2}(?::\d{2})?\s*बजे/g,
+  /\b(?:today|tonight|tomorrow|tmrw|morning|afternoon|evening|night|subah|shaam|sham|raat|dopahar|aaj|kal|agle|next\s+week|weekend|roz|daily|everyday)\b/gi,
+  /(?:हर\s*रोज़|रोज़|रोज|हर\s*दिन|आज|कल|सुबह|शाम|रात|दोपहर|आने\s*वाला|अगले)/g,
+  /\b(?:karne\s+ka|karne\s+ke\s+liye|ke\s+liye|karne|karna|karni|yaad|dilana|dila\s*do|dilado|kaam)\b/gi,
+  /(?:करने\s*का|करने\s*के\s*लिए|के\s*लिए|करना|करनी|याद|दिलाना|दिला\s*दो)/g
+];
+function cleanReminderText(body) {
+  let t = String(body || '').trim();
+  for (const re of WHEN_PHRASES) t = t.replace(re, ' ');
+  t = t.replace(/\s+/g, ' ').replace(/^[\s,:;\-–]+|[\s,:;\-–]+$/g, '');
+  // "to call Priya" → "call Priya"
+  t = t.replace(/^(?:to|that|about|ki|ke\s+liye|for|please)\s+/i, '').trim();
+  return t;
+}
+
+function findReminderCommand(text, now = new Date()) {
   const raw = String(text || '').trim();
   let body = null;
   let m;
   if ((m = /^(?:please\s+)?remind\s+me\s+(.+)$/i.exec(raw))) body = m[1].trim();
+  else if ((m = /^(?:please\s+)?(?:set|create|add|make|put)\s+(?:up\s+)?(?:a|an|the|my)?\s*reminder\s*(?:for|at|on|about|to)?\s*(.*)$/i.exec(raw))) body = (m[1] || '').trim();
+  else if ((m = /^(?:please\s+)?(?:set|create|add|make|put)\s+(?:up\s+)?(?:a|an|the|my)?\s*(?:timer|alarm|reminder)?\s*$/i.exec(raw))) body = '';
   else if ((m = /^(.+?)\s*(?:याद\s*दिला(?:ना|ओ|दो|दें|देना)|रिमाइंडर\s*(?:लगाओ|सेट\s*करो))[।!.,?\s]*$/.exec(raw))) body = m[1].trim();
-  else if ((m = /^(?:मुझे\s+)?(.+?)\s*(?:yaad\s*dila(?:na|o|do|dena)?|reminder\s*(?:lagao|set\s*karo))[!.,?\s]*$/i.exec(raw))) body = m[1].trim();
-  if (!body) return null;
-  const det = parseWhenDetailed(body);
+  else if ((m = /^(?:मुझे\s+)?(.+?)\s*(?:yaad\s*dila(?:na|o|do|dena)?|reminder\s*(?:lagao|लगाओ|set\s*karo|सेट\s*करो)|रिमाइंडर\s*(?:लगाओ|सेट\s*करो))[।!.,?\s]*$/i.exec(raw))) body = m[1].trim();
+  if (body === null) return null;
+  const det = parseWhenDetailed(body, now);
+  const task = cleanReminderText(body);
   return {
-    text: body,
+    text: task,
+    raw: body,
     when: det ? det.date : null,
     recurrence: det ? det.recurrence : parseRecurrence(body),
     ambiguousKal: !!(det && det.ambiguousKal),
-    needsConfirmation: !!(det && det.needsConfirmation),
+    needsConfirmation: !!(det && det.needsConfirmation) || !!(body && !task),
     kalMeaning: det ? det.kalMeaning : ''
   };
+}
+
+
+// Spoken confirmation: weekday, date and time, so a guessed time is never silent.
+function formatReminderWhen(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    + ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
 function createReminders({ db, notify, intervalMs = 1000 }) {
@@ -229,4 +318,4 @@ function createReminders({ db, notify, intervalMs = 1000 }) {
   return { tick, start, stop, add, snooze, complete, list: () => db.reminders(), remove: (id) => db.removeReminder(id) };
 }
 
-module.exports = { parseWhen, parseWhenDetailed, parseRecurrence, findReminderCommand, createReminders };
+module.exports = { parseWhen, parseWhenDetailed, parseRecurrence, findReminderCommand, cleanReminderText, formatReminderWhen, createReminders };

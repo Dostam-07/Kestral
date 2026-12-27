@@ -34,7 +34,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) { app.quit(); return; }
 const { createStore } = require('./store');
 const { createDb } = require('./db');
 const { createMemory } = require('./memory');
-const { createReminders, parseWhen, parseWhenDetailed, findReminderCommand } = require('./reminders');
+const { createReminders, parseWhen, parseWhenDetailed, findReminderCommand, formatReminderWhen } = require('./reminders');
 const { createChat } = require('./chat');
 const { createHealth } = require('./provider-health');
 const { matchLabels, ocrMatches, choiceNumber } = require('./labels');
@@ -2110,6 +2110,7 @@ function registerIpc() {
   });
 
   let pendingKal = null, clipChoice = null;
+  const reminderWhenText = (iso) => formatReminderWhen(iso);
   async function routeCommand({ text, streamId, source, final, openMic, realtime = false }) {
     const epoch = actionStopEpoch;
     const raw = String(text || '').trim();
@@ -2168,8 +2169,9 @@ function registerIpc() {
     pendingKal = clipChoice = null;
     if (kal && Date.now() < kal.until && kal.epoch === epoch) {
       if (/^(?:tomorrow|aane wala kal|आने वाला कल)$/i.test(commandText)) {
+        if (!kal.text) return finishReply('What should I remind you about?');
         const r = reminders.add(kal.text, kal.when, kal.recurrence);
-        return finishReply(tr('reminder.set', { time:new Date(r.fireAt).toLocaleString(), recurrence:r.recurrence || '' }));
+        return finishReply(tr('reminder.set', { time: reminderWhenText(r.fireAt), recurrence: r.recurrence || '' }));
       }
       if (/^(?:yesterday|beeta kal|बीता कल|cancel|no|nahi|नहीं)$/i.test(commandText)) return finishReply('No reminder set.');
     }
@@ -2232,10 +2234,12 @@ function registerIpc() {
         pendingKal = {...remCmd,epoch,until:Date.now()+45000};
         return finishReply(tr('reminder.kal_ambiguous', { text: remCmd.text }), { ok: false, extra: { needsConfirmation: true, ambiguousKal: true } });
       }
+      if (!remCmd.text) return finishReply('What should I remind you about?');
       if (!remCmd.when) return finishReply("When should I remind you?", {ok:false});
       if (remCmd.when) {
         const r = reminders.add(remCmd.text, remCmd.when, remCmd.recurrence);
-        const msg = tr('reminder.set', { time: new Date(r.fireAt).toLocaleString(), recurrence: r.recurrence ? ' (' + r.recurrence + ')' : '' });
+        // Always state the weekday, date and time so a guessed time is never saved silently.
+        const msg = tr('reminder.set', { time: reminderWhenText(r.fireAt), recurrence: r.recurrence ? ' (' + r.recurrence + ')' : '' });
         return finishReply(msg, { ok: true });
       }
     }
