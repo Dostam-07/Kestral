@@ -67,6 +67,13 @@ async function runToolLoop({ text, system = '', history = [], tools = [], toolCa
         if (steps.length >= maxSteps || steps.some(s=>!s.ok)) {
           return {ok:false,steps,error:steps.find(s=>!s.ok)?.message || 'Step limit reached.'};
         }
+        // Only an independent user turn can authorize work after observing external text.
+        if (steps.some(s => ['look_at_screen','get_clipboard'].includes(s.name))) {
+          return {ok:false,blocked:true,steps,error:'I read the text. Please name the next action yourself.'};
+        }
+        if (call.name === 'get_clipboard' && !/\bclip\s*board\b|क्लिपबोर्ड/i.test(text)) {
+          return {ok:false,blocked:true,steps,error:'Please ask explicitly to read the clipboard.'};
+        }
         let out;
         try { out = await execute(call.name, call.args || {}, { signal }); }
         catch (e) { out = { ok: false, message: String((e && e.message) || e) }; }

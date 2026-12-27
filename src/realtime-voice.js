@@ -129,6 +129,7 @@ function createRealtimeVoice({
   timeoutMs = 10000
 } = {}) {
   let ws = null;
+  let partialInput = '';
   let state = 'idle'; // idle | connecting | connected | fallback
   let activeProvider = 'local-whisper';
   let activeKey = '';
@@ -140,6 +141,7 @@ function createRealtimeVoice({
   }
 
   function disconnect(reason = 'disconnect') {
+    partialInput = '';
     const old = ws;
     ws = null;
     activeKey = '';
@@ -195,8 +197,14 @@ function createRealtimeVoice({
 
     if (activeProvider === 'gemini-live') {
       if (msg.setupComplete) { emit('ready'); return; }
-      if (msg.serverContent && msg.serverContent.inputTranscription && msg.serverContent.inputTranscription.text) {
-        onTranscript({ role: 'user', text: msg.serverContent.inputTranscription.text, final: true });
+      const content = msg.serverContent || {};
+      if (content.interrupted) partialInput = '';
+      const input = content.inputTranscription;
+      if (input?.text) partialInput += input.text;
+      if (partialInput && (input?.finished || content.turnComplete)) {
+        const text = partialInput.trim();
+        partialInput = '';
+        if (text) onTranscript({ role:'user', text, final:true });
       }
       const parts = (((msg.serverContent || {}).modelTurn || {}).parts) || [];
       let emittedAudio = false;
@@ -301,7 +309,7 @@ function createRealtimeVoice({
         emit('connected');
         done({ ok: true, provider: activeProvider, sampleRate: providerSampleRate(activeProvider), fallback: pick.fallback, state: 'connected', reason: pick.reason });
       };
-      const onMessage = (ev) => handleIncoming(ev && ev.data !== undefined ? ev.data : ev);
+      const onMessage = (ev) => ws === socket && handleIncoming(ev && ev.data !== undefined ? ev.data : ev);
       const onError = (ev) => {
         lastError = scrubKey((ev && ev.message) || 'Realtime WebSocket error', activeKey);
         if (!settled) failToLocal('Cloud realtime unavailable (' + lastError + '); using local Whisper.');
@@ -351,6 +359,7 @@ function createRealtimeVoice({
   }
 
   function interrupt() {
+    partialInput = '';
     if (!ws || state !== 'connected') return { ok: false };
     try {
       if (activeProvider === 'openai-realtime') ws.send(JSON.stringify({ type: 'response.cancel' }));
