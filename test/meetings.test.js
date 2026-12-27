@@ -310,3 +310,17 @@ test('perch-meetings integration: speaker rename, inline edit, search, off-the-r
 
   db.close();
 });
+
+test('a completed meeting is readable by another process before the debounce or graceful exit',async()=>{
+  const {d,db,crypt,perchStore}=await setup();
+  const id=perchStore.createMeeting({title:'Immediate restart'});
+  db.persist();
+  perchStore.updateMeeting(id,{status:'done',transcript:[{text:'Spoken words'}],summary:'Review'});
+  const other=createDb({SQL:await initSqlJs(),dir:d});
+  try {
+    const saved=createPerchStore({db:other,crypt}).getMeeting(id);
+    assert.equal(saved.status,'done');
+    assert.equal(saved.transcript[0].text,'Spoken words');
+    assert.equal(saved.summary,'Review');
+  } finally { other.close(); db.close(); }
+});

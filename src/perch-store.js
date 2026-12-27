@@ -230,7 +230,10 @@ function createPerchStore({ db, crypt }) {
     if (!fields.length) return hydrateMeeting(row);
     values.push(Number(id));
     db.run('UPDATE meeting_notes SET ' + fields.join(', ') + ' WHERE id = ?', values);
-    db.schedulePersist();
+    if (patch.status === 'done') {
+      const result = db.persist();
+      if (!result.ok) throw new Error('Meeting could not be saved to disk. ' + result.error);
+    } else db.schedulePersist();
     return getMeeting(id);
   }
 

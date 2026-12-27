@@ -338,24 +338,25 @@ function createMeetingNotes({
       } catch { /* keep local extractive minutes */ }
     }
 
-    const finRec = recorder ? recorder.finishSession({ deleteAudio: shouldDeleteAudio }) : null;
-    if (clipBuffer) clipBuffer.discard();
+    // Commit the transcript before the recorder may discard its only audio.
     if (perchStore.setMeetingMeta) {
-      perchStore.setMeetingMeta(snap.id, {
-        minutes: structured,
-        audioRetained: !shouldDeleteAudio,
-        diskBytes: finRec ? finRec.diskBytes : 0
-      });
+      perchStore.setMeetingMeta(snap.id, {minutes:structured,audioRetained:!!recorder});
     }
-    const saved = perchStore.updateMeeting(snap.id, {
+    let saved = perchStore.updateMeeting(snap.id, {
       status: 'done',
       endedAt: new Date().toISOString(),
       transcript: snap.transcript,
       summary,
       decisions: structured.decisions,
       actions: structured.actions,
-      audioDeleted: shouldDeleteAudio
+      audioDeleted: recorder ? false : shouldDeleteAudio
     });
+    const finRec = recorder ? recorder.finishSession({ deleteAudio: shouldDeleteAudio }) : null;
+    if (clipBuffer) clipBuffer.discard();
+    if (recorder) {
+      perchStore.setMeetingMeta?.(snap.id,{audioRetained:!shouldDeleteAudio,diskBytes:finRec?.diskBytes || 0});
+      saved = perchStore.updateMeeting(snap.id,{status:'done',audioDeleted:shouldDeleteAudio});
+    }
     current = null;
     if (onState) onState(state());
     return saved;

@@ -6,7 +6,10 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { setTimeout: sleep } = require('node:timers/promises');
 fs.mkdirSync(".e2e-data", { recursive: true });
-const dir = fs.mkdtempSync(path.resolve('.e2e-data/companion-'));
+const reopen = process.argv.find(arg=>arg.startsWith('--reopen='))?.slice(9);
+if (reopen && !/^companion-[a-zA-Z0-9]{6}$/.test(reopen)) throw Error('Use the folder name of a --voice test profile.');
+const dir = reopen ? path.resolve('.e2e-data',reopen) : fs.mkdtempSync(path.resolve('.e2e-data/companion-'));
+if (reopen) assert.ok(fs.existsSync(path.join(dir,'wake.wav')),'Use an existing --voice fixture.');
 process.argv.push('--data-dir=' + dir);
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 if (process.argv.includes('--offline')) {
@@ -28,6 +31,20 @@ async function run() {
   const js = s => orb.webContents.executeJavaScript(s);
   const ask = text => js('window.beacon.chatSend(' + JSON.stringify({ text }) + ')');
   console.log('aiReady', (await js('window.beacon.status()')).data.aiReady, 'Perch bounds', perch.getBounds());
+  if (reopen) {
+    dash.close();
+    await sleep(500);
+    const pending = await ask('list reminders');
+    assert.match(pending.data.text,/पानी पीना/);
+    const history = await perch.webContents.executeJavaScript('window.perch.meetingsList()');
+    const meeting = history.data.find(m=>m.title==='Audio regression');
+    assert.ok(meeting);
+    const record = await perch.webContents.executeJavaScript('window.perch.meetingsGet('+JSON.stringify(meeting.id)+')');
+    assert.equal(record.data.status,'done');
+    assert.match(JSON.stringify(record.data.transcript),/what time is it/i);
+    console.log('Restart recovered Hindi reminder, meeting and local transcript.');
+    return;
+  }
   if (process.argv.includes('--cancel')) {
     await js("startOverlayVoice(); stopOverlayVoice(true);true");
     await sleep(900);
