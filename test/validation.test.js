@@ -398,3 +398,18 @@ test('offline network failure marks canSaveUnverified; invalid key strictly forb
   assert.equal(bad.kind, 'invalid_key');
   assert.ok(!bad.canSaveUnverified);
 });
+
+test('Gemini cannot verify embeddings, empty responses or a different pinned model', async () => {
+  assert.deepEqual(rankModels([{ id:'embedding-001' }], { kind:'gemini' }), []);
+  const opts = { provider:'gemini', apiKey:'fixture', model:'models/gemini-2.5-pro' };
+  const probe = answer => validateProvider(opts, { fetchImpl: async url => Response.json(
+    url.includes('generateContent') ? answer : { models:[{ name: opts.model, supportedGenerationMethods:['generateContent'] }] }
+  ) });
+  assert.equal((await probe({})).inferenceVerified, false);
+  const r = await probe({ candidates:[{ content:{ parts:[{text:'pong'}] } }] });
+  assert.equal(r.inferenceVerified, true);
+  assert.equal(r.model, 'gemini-2.5-pro');
+  const settings = { models:{ gemini:{ smart:r.model } } };
+  require('../src/store').retireDeadModels(settings);
+  assert.equal(settings.models.gemini.smart, r.model);
+});

@@ -30,7 +30,7 @@ function isChatCapable(m, kind) {
 // `budgetCapped: true` / `selectionReason: 'budget-capped'`.
 function rankModels(models, { kind = 'openai', local = false, preferred = '', deadlineMs = 0, maxInputTokens = 0, maxOutputTokens = 0 } = {}) {
   const chat = (models || []).filter((m) => isChatCapable(m, kind));
-  const basePool = chat.length ? chat : (models || []).slice();
+  const basePool = chat;
   const reqInput = Math.max(0, Number(maxInputTokens) || 0);
   const reqOutput = Math.max(0, Number(maxOutputTokens) || 0);
   const reqTotal = reqInput + reqOutput;
@@ -266,6 +266,7 @@ async function validateProvider(opts, { fetchImpl = fetch, timeoutMs = 15000, pr
   }
   if (listFailure) return listFailure;
 
+  if (cfg.kind === 'gemini' && opts.model) opts = { ...opts, model: String(opts.model).trim().replace(/^models\//, '') };
   const userSpecifiedModel = Boolean(opts.model && String(opts.model).trim());
   const rankedModels = rankModels(models, {
     kind: cfg.kind,
@@ -300,13 +301,13 @@ async function validateProvider(opts, { fetchImpl = fetch, timeoutMs = 15000, pr
   let candidates = [];
   if (userSpecifiedModel) {
     const requested = String(opts.model).trim();
-    if (models.length && !models.some((m) => m.id === requested)) {
+    if (models.length && !models.some((m) => m.id === requested && isChatCapable(m, cfg.kind))) {
       return { ...base, ok: false, kind: 'model_unavailable', stage: 'probe', model: requested, message: cfg.label + ' does not offer model "' + requested + '". Available: ' + rankedModels.slice(0, 8).map((m) => m.id).join(', ') };
     }
     candidates = [requested];
   } else {
     candidates = rankedModels.slice(0, 3).map((m) => m.id);
-    if (!candidates.length && cfg.model) candidates = [cfg.model];
+    if (!models.length && cfg.kind !== "gemini" && !candidates.length && cfg.model) candidates = [cfg.model];
   }
   if (!candidates.length) {
     return { ...base, ok: false, kind: 'model_unavailable', stage: 'probe', message: cfg.label + ' connected, but it lists no chat models. Load a model or enter one in Settings.' };
@@ -369,6 +370,11 @@ async function validateProvider(opts, { fetchImpl = fetch, timeoutMs = 15000, pr
         }
         let answer = '';
         try { const j = JSON.parse(body); answer = extractAny(cfg.kind, j); } catch { /* non-JSON success body is unusual but not a failure */ }
+        if (!String(answer).trim()) {
+          lastFailure = { ...base, ok: false, kind: 'model_unavailable', stage: 'probe', model, message: 'The probe returned no usable text. Try another chat model.' };
+          if (!userSpecifiedModel && idx + 1 < candidates.length) break;
+          return lastFailure;
+        }
         const totalMs = Date.now() - started;
         const selectionReason = userSpecifiedModel
           ? 'user-preferred'

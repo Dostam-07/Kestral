@@ -9,7 +9,7 @@ const { DEFAULT_WAKE_WORDS, DEFAULT_MOUSE_WIGGLE, migrateLegacyWakeWords } = req
 const DEFAULT_MODELS = {
   openai: { fast: 'gpt-4o-mini', smart: 'gpt-4o' },
   anthropic: { fast: 'claude-haiku-4-5', smart: 'claude-sonnet-4-5' },
-  gemini: { fast: 'gemini-2.5-flash', smart: 'gemini-3.8-flash' },
+  gemini: { fast: 'gemini-2.5-flash', smart: 'gemini-2.5-pro' },
   nvidia: { fast: 'meta/llama-3.3-70b-instruct', smart: 'meta/llama-3.3-70b-instruct' }
 };
 
@@ -100,7 +100,6 @@ const DEFAULTS = {
 
 const RETIRED_MODELS = {
   anthropic: { 'claude-3-5-haiku-latest': 'claude-haiku-4-5', 'claude-3-5-sonnet-latest': 'claude-sonnet-4-5', 'claude-sonnet-5': 'claude-sonnet-4-5' },
-  gemini: { 'gemini-3.6-flash': 'gemini-2.5-flash', 'gemini-3.6-pro': 'gemini-3.8-flash', 'gemini-2.5-pro': 'gemini-3.8-flash' },
   nvidia: {
     'meta/llama-3.2-11b-vision-instruct': 'meta/llama-3.3-70b-instruct',
     'meta/llama-3.2-90b-vision-instruct': 'meta/llama-3.3-70b-instruct'

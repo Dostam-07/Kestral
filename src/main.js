@@ -1573,7 +1573,7 @@ function registerIpc() {
     const model = payload.model !== undefined ? String(payload.model || '') : (saved.model || '');
     const probe = payload.probe !== false;
     let result = await validateProvider({
-      provider, apiKey, apiKeys: [apiKey, ...extraKeys].filter(Boolean),
+      provider, apiKey, apiKeys: [apiKey].filter(Boolean),
       baseUrl, model, probe,
       deadlineMs: Number(payload.deadlineMs) || 0,
       maxInputTokens: Number(payload.maxInputTokens) || 0,
@@ -1593,6 +1593,7 @@ function registerIpc() {
     if (result.models && result.models.length) {
       catalog.set(provider, result.models, { inferenceVerified: !!result.inferenceVerified });
     }
+    if (result.ok && !result.inferenceVerified) return result;
     if (result.ok) {
       const savedModel = result.model || model;
       validated.set(fingerprint({ provider, apiKey, extraKeys, baseUrl, model }), { at: Date.now(), result, unverified: false });
@@ -1643,11 +1644,11 @@ function registerIpc() {
       || next.baseUrl !== (prev.baseUrl || '') || next.model !== (prev.model || '');
     if (credentialChanged && (next.apiKey || spec.requiresKey || next.baseUrl)) {
       const proof = validated.get(fingerprint({ provider, apiKey: next.apiKey, extraKeys: next.extraKeys, baseUrl: next.baseUrl, model: next.model, fallbackModels: next.fallbackModels, enabled: next.enabled }));
-      if (!proof && !payload.allowUnverified) {
+      if (!proof || (proof.unverified && !payload.allowUnverified)) {
         throw new Error('Validate this configuration before saving it. Previous working settings remain active.');
       }
       const isUnverified = !proof || !!proof.unverified;
-      if (proof && !next.model && proof.result && proof.result.model) next.model = proof.result.model;
+      if (proof && proof.result && proof.result.model) next.model = proof.result.model;
       store.setProviderStatus(provider, isUnverified
         ? { ok: true, kind: (proof && proof.result && proof.result.kind) || 'unverified', at: Date.now(), stage: 'unverified', model: next.model, modelCount: (proof && proof.result && proof.result.models ? proof.result.models.length : 0), latencyMs: proof && proof.result ? proof.result.latencyMs : null, inferenceVerified: false, verificationState: 'unverified', keyCount: 1 + next.extraKeys.length }
         : { ok: true, kind: 'ok', at: proof.at, stage: 'probe', model: proof.result.model || next.model, modelCount: (proof.result.models || []).length, latencyMs: proof.result.latencyMs, inferenceVerified: !!proof.result.inferenceVerified, verificationState: 'verified', limits: proof.result.limits || null, format: proof.result.format || null, keyCount: 1 + next.extraKeys.length });
