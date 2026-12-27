@@ -216,6 +216,21 @@ let lastNewsIndex = 0;
 let lastClosedApps = [];
 let actionExecutor = null;
 let lastAnalysisContext = null;
+let lastDroppedFile = { path: '', at: 0 };
+// The file selected in a foreground Windows File Explorer window (empty elsewhere).
+async function selectedFileInExplorer() {
+  if (process.platform !== 'win32') return '';
+  try {
+    const { execFile } = require('child_process');
+    const out = await new Promise((resolve) => {
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        '$sh = New-Object -ComObject Shell.Application; $e = $sh.ActiveExplorer(); if ($e) { $s = $e.Document.SelectedItems(); if ($s.Count -gt 0) { $s.Item(0).Path } }'],
+        { encoding: 'utf8', timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? '' : String(stdout || '').trim()));
+    });
+    const p = out.split(/\r?\n/).map((x) => x.trim()).find(Boolean) || '';
+    return p && fs.existsSync(p) ? p : '';
+  } catch { return ''; }
+}
 let lastChatReplyText = '';
 let lastChatUserText = '';
 let activeWalkthrough = null;
@@ -1792,6 +1807,7 @@ function registerIpc() {
     return checker.run();
   });
   handle('analyze:file', async ({ filePath, question } = {}) => {
+    if (filePath && fs.existsSync(String(filePath))) lastDroppedFile = { path: String(filePath), at: Date.now() };
     const res = await analyzeFile(filePath, {
       question,
       figmaToken: (store.get().connectors && store.get().connectors.figmaToken) || process.env.FIGMA_TOKEN || '',
@@ -2584,6 +2600,12 @@ function registerIpc() {
         }
       }
       let targetPath = analyzeReq.target === 'figma_url' ? analyzeReq.url : (analyzeReq.filePath || '');
+      if (analyzeReq.target === 'selected_file') {
+        // The file just dropped on Beacon/Perch, else the file selected in File Explorer.
+        const dropped = lastDroppedFile.path && (Date.now() - lastDroppedFile.at < 30 * 60 * 1000) && fs.existsSync(lastDroppedFile.path) ? lastDroppedFile.path : '';
+        targetPath = (await selectedFileInExplorer()) || dropped;
+        if (!targetPath) return finishReply('Drop a file on Kestrel or select one in File Explorer, then say "analyze this file".', { kind: 'analysis', ok: false });
+      }
       if (analyzeReq.target === 'kind') {
         let fgTitle = '';
         try {

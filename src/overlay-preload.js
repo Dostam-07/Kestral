@@ -1,5 +1,5 @@
 'use strict';
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const CHANNELS = [
   'llm:token', 'llm:done', 'llm:route', 'beacon:open-ask', 'beacon:layout', 'beacon:docked',
@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('beacon', {
   getLayout: () => ipcRenderer.invoke('beacon:get-layout'),
   setClickThrough: (enabled) => ipcRenderer.invoke('beacon:click-through', enabled),
   setMouseIgnore: (ignore) => ipcRenderer.invoke('beacon:set-mouse-ignore', !!ignore),
+  analyzeFile: (payload) => ipcRenderer.invoke('analyze:file', payload),
+  filePathFor: (file) => { try { return (webUtils && webUtils.getPathForFile) ? webUtils.getPathForFile(file) : ''; } catch { return ''; } },
   on: (channel, cb) => {
     if (!CHANNELS.includes(channel) || typeof cb !== 'function') return () => {};
     const handler = (_e, data) => cb(data);

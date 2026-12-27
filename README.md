@@ -51,6 +51,7 @@ Three kinds of work happen in Kestrel, and only the last one needs an AI key:
 
 | Feature | Needs an AI key? | Works offline? | Notes |
 | --- | --- | --- | --- |
+| Drop a file on the companion / Perch, “analyze this file” | Text extraction: no. Summary: **yes** | Yes | Follow-ups by voice work on the last analysed file |
 | Time and date — “what time is it”, “today's date” | No | Yes | Instant, exact |
 | Maths and unit conversion — “17 plus 5”, “5 km in m” | No | Yes | |
 | Timers and alarms — “set a 5 minute timer”, “५ मिनट का टाइमर लगाओ” | No | Yes | Saved in the local database, survive a restart |
@@ -92,6 +93,13 @@ When no key is configured and a request really needs a model, Kestrel says so pl
 - **Meetings keep recording** while earlier segments are still being transcribed, and notes can be exported.
 - **Keyless first start.** A fresh install with no keys shows no false “service outage” warning, and Gemini keys are validated before they are saved.
 - **Reminders and clipboard choices continue after a restart**, and the per-app “visible” choice for Perch is remembered.
+- **The AI can now act, not just talk.** With a model configured, Kestrel hands it a set of tools (`open_app`, `open_url`, `search_web`, `look_at_screen`, `click_text`, `type_text`, `get_time`, `create_reminder`, `get_clipboard`, `take_screenshot`). A request like “open Chrome, search for flights and open the first result” runs step by step: each tool call goes through the same permission policy and verification as a typed command, and the model sees the result before deciding the next step. Works with OpenAI-compatible, Anthropic and Gemini models (with a JSON fallback for models that don't support native tools) and in live voice sessions.
+- **Drop a file anywhere on the companion or Perch** to analyse it, or say “analyze this file” (or “is file ko analyze karo”) to analyse the file you have selected in File Explorer or just dropped. Follow-up questions work by voice.
+- **Smarter reminders.** “Set a reminder for 3 January at 4pm” works, the saved task keeps only the task (“call Priya”, not the time words), a bare “5 baje” picks the next sensible hour (17:00 rather than 05:00), and every confirmation states the weekday, date and time aloud.
+- **Everyday grammar.** Fillers (“yaar”, “na”, “please”), Hinglish word order (“time kya hua hai”, “awaaz kam karo”), percentages (“15% of 2400”), small speech-recognition slips and casual screen questions (“what's on it”, “dekho ye kya hai”, “why is this button greyed out”) are all understood locally.
+- **Voice defaults.** Live speech-to-speech is on by default and falls back to local Whisper automatically. The local speech model is chosen for your hardware (tiny, base or small) so Hindi and Hinglish recognition is better out of the box.
+- **Analysis says what it read.** Every sheet of a workbook is read, long recordings are transcribed in chunks, and the reply lists the coverage when a file is too big to read completely.
+- **Browser detection covers any installed browser.** Closing a browser you installed later (Comet, Arc, a Chromium build) still asks for permission, because Kestrel reads the browsers registered with your operating system.
 
 ## What's inside
 
@@ -228,6 +236,7 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 ## Features
 
 - **Local-first command router:** fixed local rules run first; the AI is only asked when nothing local fits. No local feature waits on a key, and a failing key or an exhausted quota never breaks them.
+- **AI tool calling with a real execution loop:** the model can act on the desktop step by step, through the same executor, permission policy and verification as typed commands.
 - **“Local” and “AI” badges** on every chat and companion answer, so you always know whether your machine or a model replied.
 - **Multi-provider AI routing:** Gemini, Anthropic, OpenAI, NVIDIA NIM, OpenRouter, FreeLLMAPI, Ollama, LM Studio, llama.cpp, vLLM, and custom OpenAI-compatible endpoints — with live key validation, model discovery, health checks, spending limits, quota warnings, and tier-safe failover.
 - **Proactive key and token expiration tracking:** see [Key expiration & rotation](#key-expiration--rotation).
@@ -278,7 +287,7 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 
 ## Verification status
 
-- **317 Node tests** and **47 Electron UI + IPC checks** pass on Windows.
+- **345 Node tests** and **47 Electron UI + IPC checks** pass on Windows.
 - **CI** runs the tests, smoke tests, Electron checks and packaging on Windows, macOS and Linux.
 - See [VERIFICATION.md](VERIFICATION.md) for what was actually run on a real desktop, prerequisites, and what is still untested (macOS/Linux runtime, live microphones, real email/chat delivery, live cloud accounts).
 

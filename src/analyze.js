@@ -343,7 +343,7 @@ function parseAnalyzeCommand(text) {
   // English lead verb + Hindi/Hinglish variants ("is ppt ko analyze karo", "ye file analyze karo").
   let m = /^(?:please\s+)?(?:analy[sz]e|review|critique|inspect|summari[sz]e|check)\s+(?:this\s+|the\s+|my\s+|is\s+|ye\s+|yah\s+)?(.+)$/i.exec(s);
   if (!m) {
-    m = /^(?:please\s+)?(?:is|ye|yah|this|the|my)?\s*(.+?)\s+(?:ko\s+)?(?:analy[sz]e|review|critique)\s*(?:karo|kar\s*do|karein)?$/i.exec(s);
+    m = /^(?:please\s+)?(?:is|ye|yah|this|the|my)?\s*(.+?)\s+(?:ko\s+)?(?:analy[sz]e|review|critique)\s*(?:karo|kar\s*do|karein|करो|करें|कर\s*दो)?$/i.exec(s);
     if (m && /^(?:what|who|how|why|when|where|can|could|do|does)\b/i.test(m[1].trim())) m = null;
   }
   if (!m) {
@@ -355,6 +355,10 @@ function parseAnalyzeCommand(text) {
     return { target: /design|ui|layout|figma/i.test(rest) ? 'design_screen' : 'screen', question: s };
   }
   const unquoted = rest.replace(/^["']|["']$/g, '').trim();
+  // "analyze this file", "analyse the selected file", "is file ko analyze karo"
+  if (/^(?:(?:this|the\s+selected|selected|current|is|ye|yah|यह|ये|वह|इस)\s+)?(?:file|फ़ाइल|फाइल|it)$/i.test(unquoted)) {
+    return { target: 'selected_file', question: s };
+  }
   if (unquoted && (/[\\/]/.test(unquoted) || /\.[a-z0-9]{2,5}$/i.test(unquoted))) {
     return { target: 'file', filePath: unquoted, question: s };
   }

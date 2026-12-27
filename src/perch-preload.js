@@ -122,6 +122,7 @@ contextBridge.exposeInMainWorld('perch', {
   dataExport: (what) => invoke('perch:data-export', what),
   dataDelete: (what) => invoke('perch:data-delete', what),
 
+  analyzeFile: (payload) => invoke('analyze:file', payload),
   filePathFor: (file) => {
     try {
       if (webUtils && typeof webUtils.getPathForFile === 'function') return webUtils.getPathForFile(file);

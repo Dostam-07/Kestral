@@ -841,3 +841,27 @@ document.addEventListener('keydown', (e) => {
   if (k === 'y') { e.preventDefault(); answerConsent(true); }
   else if (k === 'n' || k === 'escape') { e.preventDefault(); answerConsent(false); }
 }, true);
+
+// B4: drop a file on the companion to analyze it; follow-ups can be asked by voice.
+document.addEventListener('dragover', (e) => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch { /* ignore */ } }
+});
+document.addEventListener('drop', async (e) => {
+  const files = e.dataTransfer && e.dataTransfer.files;
+  if (!files || !files.length) return;
+  e.preventDefault();
+  const file = files[0];
+  const path = window.beacon.filePathFor ? window.beacon.filePathFor(file) : '';
+  if (!path) { appendMini('assistant', 'Could not read the dropped file path. Use the Dashboard to choose it instead.', 'local'); showBubble('Could not read the dropped file.', 'local'); return; }
+  appendMini('user', 'Analyze ' + (file.name || 'this file'), 'local');
+  const thinking = appendMini('assistant', 'Analyzing ' + (file.name || 'file') + '…', 'AI');
+  showBubble('Analyzing ' + (file.name || 'file') + '…', 'AI');
+  try {
+    const r = await window.beacon.analyzeFile({ filePath: path });
+    const answer = (r && (r.analysis || r.spoken)) || 'Done.';
+    thinking.textContent = answer;
+    showBubble((r && r.spoken) || String(answer).split('\n')[0], 'AI');
+  } catch (err) {
+    thinking.textContent = 'Could not analyze: ' + ((err && err.message) || err);
+  }
+});

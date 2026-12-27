@@ -1413,3 +1413,28 @@ if (window.perch && typeof window.perch.on === 'function') {
 }
 
 document.addEventListener('DOMContentLoaded', boot);
+
+// B4: drop a file anywhere on Perch (outside the shelf zone) to analyze it.
+document.addEventListener('dragover', (ev) => {
+  if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files')) ev.preventDefault();
+});
+document.addEventListener('drop', async (ev) => {
+  const files = ev.dataTransfer && ev.dataTransfer.files;
+  if (!files || !files.length) return;
+  if (ev.target && ev.target.closest && ev.target.closest('#shelf-drop')) return; // the shelf zone handles its own drops
+  ev.preventDefault();
+  const file = files[0];
+  const path = window.perch.filePathFor ? window.perch.filePathFor(file) : '';
+  setExpanded(true);
+  const bar = $('alert-bar');
+  if (bar) bar.classList.remove('hidden');
+  if (!path) { if (bar) bar.textContent = 'Could not read the dropped file path.'; return; }
+  if (bar) bar.textContent = 'Analyzing ' + (file.name || 'file') + '…';
+  try {
+    const r = await window.perch.analyzeFile({ filePath: path });
+    const text = (r && (r.spoken || r.analysis)) || 'Done.';
+    if (bar) bar.textContent = String(text).split('\n')[0].slice(0, 180);
+    const out = $('tool-result');
+    if (out) { out.classList.remove('hidden'); out.textContent = (r && r.analysis) || String(text); }
+  } catch (e) { if (bar) bar.textContent = 'Could not analyze: ' + ((e && e.message) || e); }
+});
