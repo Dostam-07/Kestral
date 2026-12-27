@@ -100,7 +100,7 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
   check(
     'workflow runs copy steps without prompting (auto-allowed by single policy)',
     wfRunRes.ok && wfRunRes.data.ok === true && wfRunRes.data.results.length === 2 && clipAfterRun === 'SECOND-STEP-RAN' && (!pendAfterRun.data || pendAfterRun.data.length === 0) && wfRunState && wfRunState.data && (wfRunState.data.status === 'done' || wfRunState.data.status === 'completed'),
-    JSON.stringify({ ok: wfRunRes.data && wfRunRes.data.ok, results: wfRunRes.data && wfRunRes.data.results.length, clip: clipAfterRun, status: wfRunState && wfRunState.data && wfRunState.data.status })
+    JSON.stringify({ ok: wfRunRes.data && wfRunRes.data.ok, results: wfRunRes.data && wfRunRes.data.results.length, clip: clipAfterRun, status: wfRunState && wfRunState.data && wfRunState.data.status, error: wfRunRes.data && wfRunRes.data.error, step: wfRunRes.data && wfRunRes.data.results && wfRunRes.data.results[0] })
   );
 
   const actionLog = await js('window.kestrel.consentActionLog()');
