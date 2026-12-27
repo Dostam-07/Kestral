@@ -43,6 +43,22 @@
 27. **Adjacent experiences.** Missing. Camera questions, hand gestures, multiple character skins, ambient sounds, native widgets, operating-system cleanup and a broad language rollout are separate opt-ins. Specific platform integrations merit separate testing.
 28. **Deliberate exclusions.** Do not copy hosted accounts, pricing, subscription requirements, branding, source assets, or approval modes that contradict Kestrel's rule. Reference latency, download size, supported languages and reliability claims are not Kestrel benchmarks.
 
+## Build progress after the list
+
+The ordered list above was committed at `5f595d9` before these changes. The descriptions preserve the baseline. Each row below identifies what changed in the first build and what still needs work. See [actual test scope](VERIFICATION.md) and [defect reproductions](BUGS.md).
+
+| Priority and item | Delivered | Remaining work or uncertainty |
+| --- | --- | --- |
+| P0 1–2 | `894ea3a` binds Windows clicks to the foreground and checks the hit window and label. `2c88c78` covers embedded Enter and approved keyboard targets. | [VERIFY] Same-window recipient changes, occlusion in other toolkits, actual mail and browser sends. No message was sent in tests. |
+| P0 3 | `1466659` stops batches, cancels concurrent helpers and prevents planner replay. `917edf9` cancels pending mic opens and stale transcripts. | [VERIFY] Physical takeover in other apps, suspended workflows and every long-running callback. |
+| P0 4 | `c31cfed` removes independent live tool dispatch, limits clipboard access, scans observations and ends action calls after reading screen or clipboard text. | [VERIFY] Alternate automation paths and cloud transcript timing. A nearby speaker can still be heard. |
+| P1 5–7 | `126c1f1` preserves pointing verbs. `2bf974d` adds number, hide, point, click, source and layout checks. The Windows run found Calculator and refused changed choices. | Cold-start discovery remains intermittent. [VERIFY] Non-Latin Store entries, forced OCR clicks, multiple displays and repeated long runs. |
+| P1 8–10 | `1f8afb3` adds fallback shortcuts, `9b8a757` adds a separate dictation toggle and literal multilingual text. Tested a real field and a changed window. | [VERIFY] Human speech, same-window field changes, device loss, acoustic echo, edge placement and badges outside chat. |
+| P1 11 | `864ce87` saves completed notes before discarding audio. Another Electron process recovered the transcript with the network blocked. | [VERIFY] Multi-hour capture, traceable gaps, a crash during recording, loopback tracks and speaker identification. |
+| P1 12 | Real authenticated local inference, revoked credential, keyless online and app-offline passes. `293c192` fixes plural commands and timed reminder clarification. | [VERIFY] Live Gemini, other hosted services, quota exhaustion against real accounts and upgrades. |
+| P2 15 | `3a711b5` adds offline sound-level scrolling, live settings, pause, restart and keyboard controls. | Sound levels respond to room noise. Word tracking, further layout options and tested capture protection remain open. |
+| P2 13–14, 16–20 and P3–P4 | Existing coverage is described below. The Windows build was packaged and checked separately. | Planning views, library upgrades, integrations, speaker verification and device expansion are backlog items. Item 28 is deliberately excluded. |
+
 ## Coverage at the start of this comparison
 
 Baseline reviewed at `8fce637`. The checkout includes an open-mic addressee guard, hardware-selected speech model, native and JSON tool loops, browser registration checks, file drop and a UI sweep. These count as existing work. The verification file also records older CI evidence for macOS and Linux, which is distinct from a hands-on run of the current build.

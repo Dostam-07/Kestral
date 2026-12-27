@@ -1,6 +1,8 @@
 # Kestrel verification report
 
-**Windows x64** · Electron 45.8.2 · app 1.0.0 · schema 4. Baseline 296 tests passed. Final run **317/317 Node tests** and **47/47 Electron UI and IPC checks** passed. CI (tests, smoke, e2e, packaging) passed on Windows, macOS and Linux at 8a54da9. The separate app runs below are outside those counts. The packaged executable started with zero providers, no missing-key alert and exit code 0. The default shortcuts were unavailable in the second instance. An alternate push-to-talk shortcut registered successfully. A successful suite does not establish full desktop compatibility.
+**Windows x64** · Electron 45.8.2 · app 1.0.0 · schema 4. Baseline 296 tests passed. Final run **358/358 Node tests** and **47/47 Electron UI and IPC checks** passed. CI (tests, smoke, e2e, packaging) passed on Windows, macOS and Linux at 8a54da9. The separate app runs below are outside those counts. The packaged executable started with zero providers, no missing-key alert and exit code 0. The initial run found shortcut collisions. The revised build registered an alternate emergency shortcut. A successful suite does not establish full desktop compatibility.
+
+The [reference audit and priority list](PRIORITIES.md) precedes the implementation. The Windows artifact contains the changes through `864ce87`. Local path `dist/Kestrel Setup 1.0.0.exe`, 133,813,525 bytes. SHA-256 `42AB91430946D73E59D7378DAF872D11F47BA2C0692D930EA6B8C63CF07EC492`. The fresh packaged profile reported zero inference providers and AI unavailable. The separate key audit includes the local Agent Watch hook token.
 
 ## Runs and evidence
 
@@ -10,9 +12,9 @@
 | A, no keys offline | Another clean profile, Chromium default session offline, host resolution disabled in Chromium, Node socket connects blocked in the app. Cached base Whisper. | Local commands ran. Weather and currency produced connection errors. The local speech and meeting paths decoded “What time is it right now?”. Idle wake succeeded with both “Hey, Kestrel” and the observed “Hey, Guest Trill” mishearing. A nudge and follow-up audio produced a time answer. OCR returned Save, Save and Share. A Hindi transcript selected the second accessible result. The LLM and realtime clients stayed unloaded. |
 | B, authenticated real model | A temporary loopback endpoint enforced an ephemeral bearer credential in a separate profile and forwarded to cached Ollama Qwen 2.5 1.5B. No remote credentials or model download. | Discovery, inference probe and save succeeded. Dashboard closed. A writing request streamed a real AI response. Arithmetic produced 22 with no inference request both before and after revocation. An intervening conversation request failed authentication. Public search and news helpers returned three results each over the network without a provider key. |
 | B, fault fixtures | Electron test server on loopback | Streaming, invalid endpoint, model selection, quota response and local routing with no subsequent inference call. Live Gemini, paid quotas and cloud realtime remain UNTESTED. |
-| Restart and build | Real sql.js database closed and reopened. Windows build via npm run dist:win. | History decrypted and a missed repeat fired once. Future entries survived. Unsigned NSIS installer, 133,794,405 bytes. Smoke ran the unpacked executable, not an installed copy. |
+| Restart and build | Real sql.js database closed and reopened. Windows build via npm run dist:win. | History decrypted and a missed repeat fired once. A second Electron process opened the offline voice profile and verified the Hindi reminder, completed meeting and decrypted transcript. The first build lost the last update on abrupt exit. See issue 47 for the fix. The NSIS installer is unsigned. Smoke coverage applies to the unpacked executable only. |
 
-**Scope.** The offline block applied to the app, not the host or every subprocess. No actual browser was quit and no message or email was sent. Speech used Windows synthesis, WAV input and prerecorded test media. A silent test input device kept the real microphone out of the harness. Hearing the response, human EN/HI/Hinglish accuracy, physical wake gestures and acoustic echo suppression remain UNTESTED. Tests used isolated profiles. No personal profile migration was performed. A live online click changed the fixture title. Offline runs confirmed pointing, OCR and selection. A later repeat lost fixture focus before the click and a subsequent run failed to locate Save despite successful OCR. See BUGS.md for repeatability. No macOS or Linux runtime was available.
+**Scope.** The offline block applied to the app, not the host or every subprocess. No actual browser was quit and no message or email was sent. Speech used Windows synthesis, WAV input and prerecorded test media. A silent test input device kept the real microphone out of the harness. Hearing the response, human EN/HI/Hinglish accuracy, physical wake gestures and acoustic echo suppression remain UNTESTED. Tests used isolated profiles. No personal profile migration was performed. A live online click changed the fixture title. Early repeat tests lost fixture focus and sometimes missed Save. The revised offline fixture verified one direct Share click, rejected a moved selection with no extra click, then verified one fresh numbered Share click. See BUGS.md for repeatability. No macOS or Linux runtime was available.
 
 ## Feature matrix
 
@@ -25,7 +27,7 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Tray, Dashboard, close-to-background, Beacon quick ask | T0 | Yes | Yes | App · Dashboard destroyed, companion stayed live | UNTESTED | UNTESTED |
 | Perch tabs, display choice, position, collapse | T0 | Yes | Yes | App · grip height, move IPC, expand, collapse. Physical drag UNTESTED | UNTESTED | UNTESTED |
 | Beacon docking, corner and click-through | T0 | Yes | Yes | Unit · geometry. App · consent hit test | UNTESTED | UNTESTED |
-| Global shortcuts, including PTT and panic | T0 | Yes | Yes | Partial · defaults unavailable with existing Beacon open. Test PTT Ctrl+Alt+Shift+F11 registered. Physical keys UNTESTED | UNTESTED | UNTESTED |
+| Global shortcuts, including PTT and panic | T0 | Yes | Yes | App · alternate PTT registered. Panic fallback Ctrl+Alt+Shift+F12 and dictation Ctrl+Alt+Shift+D registered. Physical keys UNTESTED | UNTESTED | UNTESTED |
 | Mouse wiggle, nudge, follow-up session | T0 | Yes | Yes | App · nudge IPC and settings. Unit · wiggle. Physical trigger UNTESTED | UNTESTED | UNTESTED |
 | Wake phrase and local VAD | T1 | Yes | Yes | App · synthetic “Hey Kestrel” from idle. Live VAD UNTESTED | UNTESTED | UNTESTED |
 | Push-to-talk and resident Whisper | T1 | Yes | Yes | App · synthesized English WAV decoded locally. Live microphone UNTESTED | UNTESTED | UNTESTED |
@@ -44,7 +46,7 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Time and date | T0 | Yes | Yes | App · time. Unit · date | UNTESTED | UNTESTED |
 | Calculator and unit conversions | T0 | Yes | Yes | App · 17 plus 5 and km to m. Unit · expressions, temperature, mass | UNTESTED | UNTESTED |
 | Timers and alarms | T0 | Yes | Yes | App · timer. Unit · alarm and scheduling. Sleeping PC wake UNTESTED | UNTESTED | UNTESTED |
-| Reminders, recurrence, snooze, completion, restart | T0 | Yes | Yes | App · create, list, Hindi clarification. Unit · DB reopened, one overdue alert | UNTESTED | UNTESTED |
+| Reminders, recurrence, snooze, completion, restart | T0 | Yes | Yes | App · create, list, Hindi date and subject clarification and restart. Unit · DB reopened, one overdue alert | UNTESTED | UNTESTED |
 | To-dos and task lifecycle | T0 | Yes | Yes | App · add, list, complete, create and run steps | UNTESTED | UNTESTED |
 | Named saved workflows, cancel, resume and checkpoints | T0 | Yes | Yes | App · work-day wait and copy workflow. Unit · control flow. Ask steps need T2 | UNTESTED | UNTESTED |
 | Scheduled routines and morning plan | T0 | Yes | Yes | Unit · scheduling. Long-running execution UNTESTED | UNTESTED | UNTESTED |
@@ -55,7 +57,7 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Open website, address or named site | T0 | Yes | Launch only | Unit · parsing. Browser navigation UNTESTED | UNTESTED | UNTESTED |
 | Window switching, snapping, minimizing and maximizing | T0 | Yes | Yes | Unit · mapping. Live OS operations UNTESTED | UNTESTED | UNTESTED |
 | Tab open, next, previous, close, restore and back | T0 | Yes | Yes | Unit · shortcuts. Live browser UNTESTED | UNTESTED | UNTESTED |
-| Scroll, press keys, shortcuts and type literal text | T0 | Yes | Yes | Unit · parsing and guards. Live typing UNTESTED | UNTESTED | UNTESTED |
+| Scroll, press keys, shortcuts and type literal text | T0 | Yes | Yes | Unit · parsing and guards. App · exact Unicode, punctuation and spacing typed into a focused field | UNTESTED | UNTESTED |
 | Volume, mute and brightness | T0 | Yes | Yes | Unit · dispatch. Hardware effect UNTESTED | UNTESTED | UNTESTED |
 | Media playback, track controls and now playing | T0 | Yes | Yes | UNTESTED · depends on OS and player | UNTESTED | UNTESTED |
 | Battery, CPU, memory, keep awake and lock | T0 | Yes | Yes | UNTESTED · OS dependent | UNTESTED | UNTESTED |
@@ -64,18 +66,22 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Screenshot, displays, region picker and color sampling | T0 | Yes | Yes | App · fixture capture. Unit · DPI transforms. Picker UNTESTED | UNTESTED | UNTESTED |
 | Screen and region OCR, read and copy visible text | T1 | Yes | Yes | App · Windows OCR returned three labels. Full desktop copy UNTESTED | UNTESTED | UNTESTED |
 | Windows, UI Automation, label search, point and click | T0 | Yes | Yes | Partial · actual Share click verified by title. Accessible Save selection passed several times, one later detection miss | UNTESTED | UNTESTED |
+| Show numbers, hide, point or click by number | T0 | Yes | Yes | App · 3 visible marks, hide, stale layout refusal and fresh click. Up to 40 controls | UNTESTED | UNTESTED |
+| Number words via OCR | T1 | Yes | Yes | Unit · word filtering. App · OCR acquired words. Forced OCR-only map UNTESTED | UNTESTED | UNTESTED |
+| Literal dictation shortcut and target binding | T1 | Yes | Yes | App · transcript entered a real text field. Changed title blocked the next attempt. Physical mic hotkey UNTESTED | UNTESTED | UNTESTED |
+| Cancel while microphone opens | T0 | Yes | Yes | App · immediate cancel left no recorder active | UNTESTED | UNTESTED |
 | Ambiguous labels, numbered marks and follow-up | T0 | Yes | Yes | App · two marks, second chosen via “दूसरा” transcript | UNTESTED | UNTESTED |
 | OCR fallback label targeting | T1 | Yes | Yes | App · local OCR boxes. Unit · matching. Forced OCR click UNTESTED | UNTESTED | UNTESTED |
 | Rope and stick guides, target tracking and retraction | T0 | Yes | Yes | App · moving fixture, style change, retraction | UNTESTED | UNTESTED |
 | Clipboard capture, exclusions, encrypted history, pin, search and pause | T0 | Yes | Yes | App · persisted pause flag. Unit · reopened encrypted records and filters. Continuous capture UNTESTED | UNTESTED | UNTESTED |
 | Clipboard voice lookup, copy and paste shortcut | T0 | Yes | Yes | Unit · lookup. Target paste UNTESTED | UNTESTED | UNTESTED |
 | File shelf, file references, compression and reveal | T0 | Yes | Yes | Unit · references and missing items. Compression UI UNTESTED | UNTESTED | UNTESTED |
-| Teleprompter, scripts and content protection | T0 | Yes | Yes | Unit · script persistence. Capture protection UNTESTED | UNTESTED | UNTESTED |
+| Teleprompter, scripts and content protection | T0 | Yes | Yes | App · pause, reset, live font, local meter and release on collapse. Unit · script persistence, silence threshold. Real room and capture protection UNTESTED | UNTESTED | UNTESTED |
 | Scratchpad, color tool, data export and delete | T0 | Yes | Yes | UNTESTED · destructive controls untouched | UNTESTED | UNTESTED |
 | Calendar ICS, events, alerts and timeline | T0 | Yes | Cache only | Unit · parsing and alerts. Loopback calendar. Live feeds UNTESTED | UNTESTED | UNTESTED |
 | Join meeting URL | T0 | Yes | No | Unit · link extraction. Live joining UNTESTED | UNTESTED | UNTESTED |
 | Meeting recording, pause, off record and local audio | T0 | Yes | Yes | App · start, add WAV, stop. Unit · segment queue. Loopback audio and long calls UNTESTED | UNTESTED | UNTESTED |
-| Meeting transcription, local | T1 | Yes | Yes | App · Whisper produced matching English transcript with network blocked | UNTESTED | UNTESTED |
+| Meeting transcription, local | T1 | Yes | Yes | App · Whisper decoded English offline. Second process recovered final transcript | UNTESTED | UNTESTED |
 | Meeting templates, notes, evidence search, speakers and actions | T0 | Yes | Yes | App · templates and no-evidence response. Unit · rule-based extraction, review and reminder creation | UNTESTED | UNTESTED |
 | Meeting bookmarks, visual history, call detection and notices | T0 | Yes | Yes | App · controls present. Live call and automatic visual capture UNTESTED | UNTESTED | UNTESTED |
 | Meeting export and audio retention | T0 | Yes | Yes | Unit · Markdown and lifecycle. End-to-end PDF and DOCX UNTESTED | UNTESTED | UNTESTED |
@@ -118,6 +124,12 @@ npm.cmd test
 .\node_modules\.bin\electron.cmd test/companion.electron.js --labels
 .\node_modules\.bin\electron.cmd test/companion.electron.js --offline --voice
 .\node_modules\.bin\electron.cmd test/companion.electron.js --offline --screen-only
+# For --reopen use the companion-XXXXXX folder name printed by --voice.
+.\node_modules\.bin\electron.cmd test/companion.electron.js --offline --reopen=companion-XXXXXX
+.\node_modules\.bin\electron.cmd test/companion.electron.js --offline --dictate
+.\node_modules\.bin\electron.cmd test/companion.electron.js --offline --cancel
+.\node_modules\.bin\electron.cmd test/companion.electron.js --offline --prompter
+.\node_modules\.bin\electron.cmd test/ui-sweep.electron.js --offline
 .\node_modules\.bin\electron.cmd test/keyed.electron.js
 .\node_modules\.bin\electron.cmd . --e2e --use-fake-device-for-media-stream --data-dir=./.e2e-data/new-profile
 npm.cmd run dist:win
@@ -128,4 +140,4 @@ npm.cmd run dist:win
 
 ## UI sweep (D) — Windows, fresh profile
 
-`node_modules/.bin/electron test/ui-sweep.electron.js [--offline]` automates the reachable, non-destructive sweep: 18/18 Dashboard views open with no renderer console error; 6/6 Perch tabs expand and the strip collapses back to 6 px; the companion answers a keyless time question; "close Chrome" shows the dashboard prompt and a "no" cancels the close; scaling 100/125/150/200 % has no horizontal overflow on any view; 0 visible controls lack an accessible name; offline weather returns a clear internet error while 17 + 5 still answers; 8 s idle soak RSS 163 → 136 MB, CPU 297 ms. Not covered: the existing user profile, two monitors (one 150 % display was attached), sleep/wake, a full one-hour soak, destructive controls, macOS and Linux.
+The final offline run of `test/ui-sweep.electron.js` opened 18 of 18 Dashboard views and 6 of 6 Perch tabs. It checked scaling from 100% to 200% on one 150% display, a 6 px collapsed strip, a keyless time answer, denial of a browser-close request, and a weather connection error followed by working arithmetic. The automated label check found no visible control missing all of text, aria-label, title and id. This does not establish screen-reader accessibility. An eight-second idle sample reported RSS 140 → 129 MB and CPU 250 ms. Multiple displays, an hour-long soak, sleep and wake, upgrades, destructive controls and human microphone quality remain UNTESTED.

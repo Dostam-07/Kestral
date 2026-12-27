@@ -20,7 +20,7 @@ Every answer carries a small **local** or **AI** badge, so you can see at a glan
 
 No sign-in, no telemetry. Data stays on your computer unless you connect a cloud model or an online lookup.
 
-See the [product and data flow](UNDERSTANDING.md), the [full feature and test matrix](VERIFICATION.md) and the [bug log](BUGS.md). Drag the thin top strip sideways or click it to open Perch.
+See the [P0–P4 reference comparison](PRIORITIES.md), the [product and data flow](UNDERSTANDING.md), the [full feature and test matrix](VERIFICATION.md) and the [bug log](BUGS.md). Drag the thin top strip sideways or click it to open Perch.
 
 ## Quick start
 
@@ -85,7 +85,11 @@ When no key is configured and a request really needs a model, Kestrel says so pl
 
 ## What's new
 
-- **Local-first routing.** Every request is matched by fixed local rules first: known commands, utilities (time, maths, timers, reminders, to-dos), apps, files, clipboard and screen actions. The AI is only called when nothing local can handle the request, and only then.
+- **Number the foreground window** with “show numbers”, “नंबर दिखाओ” or “numbers dikhao”. Say “click 3” to act, just “three” to point, or “hide numbers”. Choices expire after 30 seconds. If the layout changes, show the numbers again.
+- **Dictate literally** with “type karo”, “टाइप करो”, “dictate” or “type” followed by the words. To dictate without a prefix, focus a field, press Ctrl+Alt+Shift+D on Windows, speak, then press the shortcut again. Check Voice settings for the active shortcuts. Check the target field before starting.
+- **Prompt locally** from Perch → Tools. Focus the script and use Space to pause, Home to restart or the up and down arrows to adjust speed. “Pause in silence” measures sound levels on this device. It can pick up background noise.
+
+- **Local-first routing.** Every request is matched by fixed local rules first: known commands, utilities (time, maths, timers, reminders, to-dos), apps, files, clipboard and screen actions. Unmatched requests can use a model. A separately connected cloud realtime session streams audio while active.
 - **Local or AI on every answer.** Chat and the floating companion show which one answered.
 - **Speak or type in English, Hindi or Hinglish**, including “haan” / “nahi” (or “yes” / “no”) to approve or refuse a pending action, and “bas”, “stop” or “ruk jao” to interrupt.
 - **One permission rule.** Kestrel asks only before closing a browser or sending a message or email. A request change or draft change cancels the send. Everything else runs at once and is written to the action log.
