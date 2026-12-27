@@ -29,6 +29,10 @@ async function run() {
   const ask = text => js('window.beacon.chatSend(' + JSON.stringify({ text }) + ')');
   console.log('aiReady', (await js('window.beacon.status()')).data.aiReady, 'Perch bounds', perch.getBounds());
   const shortcuts = require('electron').globalShortcut;
+  const voice = (await dash.webContents.executeJavaScript('window.kestrel.voiceStatus()')).data;
+  console.log('emergency shortcut',voice.panicShortcut);
+  assert.ok(voice.panicShortcut && shortcuts.isRegistered(voice.panicShortcut),'Emergency shortcut must be usable on the test desktop');
+  assert.equal(voice.registered,shortcuts.isRegistered(voice.shortcut));
   const probeKey = 'Control+Alt+Shift+F11';
   if (!shortcuts.isRegistered('CommandOrControl+Shift+Space')) {
     const change = await dash.webContents.executeJavaScript('window.kestrel.settingsSet('+JSON.stringify({shortcuts:{ptt:probeKey}})+')');

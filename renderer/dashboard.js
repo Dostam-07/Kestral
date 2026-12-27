@@ -964,7 +964,6 @@ async function loadProviderView() {
     if ($('ptt')) $('ptt').classList.toggle('hidden', s.voice.enabled === false || s.voice.pttEnabled === false);
   }
   if ($('v-tts-enabled')) $('v-tts-enabled').checked = !!(s.tts && s.tts.enabled);
-  if ($('v-ptt-key') && s.shortcuts && s.shortcuts.ptt) $('v-ptt-key').textContent = s.shortcuts.ptt;
   if ($('tts-rate')) {
     const rate = (s.tts && s.tts.rate) || 1.0;
     $('tts-rate').value = String(rate);
@@ -988,8 +987,12 @@ async function loadDiagnostics(force) {
   const voiceJob = (async () => {
     try {
       const [v, ttsSt] = await Promise.all([unwrap(kestrel.voiceStatus()), unwrap(kestrel.ttsStatus())]);
+      const keyInfo = !v.enabled || !v.pttEnabled ? 'Off' : !v.registered ? 'Unavailable (shortcut in use)'
+        : v.shortcut === v.preferredShortcut ? v.shortcut : v.shortcut + ' (preferred shortcut unavailable)';
+      if ($('v-ptt-key')) $('v-ptt-key').textContent = keyInfo;
+      if ($('v-stop-key')) $('v-stop-key').textContent = v.panicShortcut || 'Unavailable. Use Stop in Kestrel.';
       const vMsg = v.available
-        ? ('STT ready: ' + v.engine + ' ' + v.model + (v.model === 'tiny' ? ' [default, pinned]' : ' [custom]') + ' (' + v.language + (v.workerRunning ? ', warm' : '') + (v.pttEnabled ? ', PTT ' + v.shortcut : ', PTT off') + ') - benchmark: tiny avg 1583ms/16.4% WER vs base 2371ms/16.8% WER')
+        ? ('STT ready: ' + v.engine + ' ' + v.model + (v.model === 'tiny' ? ' [default, pinned]' : ' [custom]') + ' (' + v.language + (v.workerRunning ? ', warm' : '') + (', PTT ' + keyInfo) + ') - benchmark: tiny avg 1583ms/16.4% WER vs base 2371ms/16.8% WER')
         : ('STT: ' + v.note);
       const tMsg = ttsSt.available ? ('TTS ready: ' + ttsSt.engine) : ('TTS fallback: ' + (ttsSt.fallback || 'none'));
       say('voice-info', vMsg + ' | ' + tMsg);

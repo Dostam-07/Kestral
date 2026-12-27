@@ -415,7 +415,8 @@
       <h3>Local Voice (Mic, Whisper STT &amp; TTS)</h3>
       <p class="muted">Audio stays strictly on this computer using local <code>faster-whisper</code> (multilingual models only) and OS text-to-speech.</p>
       <label class="field"><span>Enable local voice</span><input id="v-enabled" type="checkbox" checked /></label>
-      <label class="field"><span>Optional push-to-talk</span><input id="v-ptt-enabled" type="checkbox" checked /><small class="muted">Hotkey: <code id="v-ptt-key">CommandOrControl+Shift+Space</code></small></label>
+      <label class="field"><span>Optional push-to-talk</span><input id="v-ptt-enabled" type="checkbox" checked /><small class="muted">Hotkey: <code id="v-ptt-key">Checking…</code></small></label>
+      <p class="muted" aria-live="polite">Emergency stop <code id="v-stop-key">Checking…</code></p>
       <label class="field"><span>Keep model warm</span><input id="v-resident" type="checkbox" checked /><span class="muted">Reuse loaded Whisper worker across utterances</span></label>
       <label class="field"><span>Whisper model</span>
         <select id="v-model">

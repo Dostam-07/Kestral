@@ -1070,16 +1070,22 @@ function validAccelerator(v, fallback) {
   return fallback;
 }
 
+let activePanic = '', activePtt = '';
 function registerShortcuts() {
   globalShortcut.unregisterAll();
   const s = (store.get().shortcuts) || {};
   const v = (store.get().voice) || {};
   const pttOn = v.enabled !== false && v.pttEnabled !== false;
   const reg = (accel, fn) => { try { return accel ? globalShortcut.register(accel, fn) : false; } catch (e) { console.warn("Shortcut registration failed",accel,e.message); return false; } };
+  const bind = (preferred, alternate, handler) =>
+    [preferred, alternate].find(key=>reg(key,handler)) || '';
+  activePanic = bind(validAccelerator(s.panic,'CommandOrControl+Shift+Escape'),
+    'CommandOrControl+Alt+Shift+F12', () => triggerKillSwitch('hotkey'));
+  activePtt = '';
   const results = {
     assist: reg(validAccelerator(s.assist, 'CommandOrControl+Return'), () => { openDashboard(); sendToBeacon('beacon:open-ask'); }),
     perch: reg(validAccelerator(s.perch, 'CommandOrControl+Alt+Space'), () => { if (perchExpanded) collapsePerch(); else expandPerch('today'); }),
-    ptt: pttOn ? reg(validAccelerator(s.ptt, 'CommandOrControl+Shift+Space'), () => toggleVoiceFromHotkey()) : false,
+    ptt: pttOn && !!(activePtt = bind(validAccelerator(s.ptt, 'CommandOrControl+Shift+Space'), 'CommandOrControl+Alt+Shift+F11', () => toggleVoiceFromHotkey())),
     wake: reg(validAccelerator(s.wake, 'CommandOrControl+Shift+D'), () => {
       if (alwaysOn) {
         openBeacon();
@@ -1095,7 +1101,7 @@ function registerShortcuts() {
     }),
     capture: reg(validAccelerator(s.capture, 'CommandOrControl+Shift+T'), () => { runScreenGuidance({}).catch(() => {}); }),
     toggle: reg(validAccelerator(s.toggle, 'CommandOrControl+Shift+K'), () => toggleBeacon()),
-    panic: reg(validAccelerator(s.panic, 'CommandOrControl+Shift+Escape'), () => triggerKillSwitch('hotkey'))
+    panic: !!activePanic
   };
   console.log('[shortcuts] ' + JSON.stringify(results));
   return results;
@@ -1122,8 +1128,8 @@ async function voiceStatus() {
   const info = await detectVoice({ model: v.model || 'tiny', python: v.python || '', modelDir: v.modelDir || '', home: app.getPath('userData') });
   const accel = validAccelerator(store.get().shortcuts && store.get().shortcuts.ptt, 'CommandOrControl+Shift+Space');
   let registered = false;
-  try { registered = globalShortcut.isRegistered(accel); } catch { registered = false; }
-  return { ...info, language: v.language || 'auto', enabled: v.enabled !== false, pttEnabled: v.pttEnabled !== false, resident: v.resident !== false, workerRunning: !!(voiceWorker && voiceWorker.isRunning()), shortcut: accel, registered };
+  try { registered = !!activePtt && globalShortcut.isRegistered(activePtt); } catch { registered = false; }
+  return { ...info, language: v.language || 'auto', enabled: v.enabled !== false, pttEnabled: v.pttEnabled !== false, resident: v.resident !== false, workerRunning: !!(voiceWorker && voiceWorker.isRunning()), shortcut: activePtt || accel, preferredShortcut:accel, panicShortcut:activePanic, registered };
 }
 
 async function voiceAutoInstall() {
