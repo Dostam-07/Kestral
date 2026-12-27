@@ -1,6 +1,6 @@
 # Kestrel verification report
 
-**Windows x64** · Electron 45.8.2 · app 1.0.0 · schema 4. Baseline 296 tests passed. Final run **313/313 Node tests** and **47/47 Electron UI and IPC checks** passed. The separate app runs below are outside those counts. The packaged executable started with zero providers, no missing-key alert and exit code 0. The default shortcuts were unavailable in the second instance. An alternate push-to-talk shortcut registered successfully. A successful suite does not establish full desktop compatibility.
+**Windows x64** · Electron 45.8.2 · app 1.0.0 · schema 4. Baseline 296 tests passed. Final run **317/317 Node tests** and **47/47 Electron UI and IPC checks** passed. CI (tests, smoke, e2e, packaging) passed on Windows, macOS and Linux at 8a54da9. The separate app runs below are outside those counts. The packaged executable started with zero providers, no missing-key alert and exit code 0. The default shortcuts were unavailable in the second instance. An alternate push-to-talk shortcut registered successfully. A successful suite does not establish full desktop compatibility.
 
 ## Runs and evidence
 
