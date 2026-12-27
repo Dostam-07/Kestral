@@ -473,9 +473,9 @@ function createActionExecutor({
     } catch { return null; }
   }
 
-  async function runHandsOp(op, { target = '', targetWindowTitle = '', signal = null, preApproved = false } = {}) {
+  async function runHandsOp(op, { targetHwnd = 0, target = '', targetWindowTitle = '', signal = null, preApproved = false } = {}) {
     if (!hands || typeof hands.execute !== 'function') return { ok: false, error: 'Keyboard/mouse automation is unavailable.' };
-    return hands.execute({ ...op, target, targetWindowTitle }, { signal, preApproved });
+    return hands.execute({ ...op, target, targetWindowTitle }, { signal, preApproved, targetHwnd });
   }
 
   async function clickControl(target, { double = false, button = 'left', signal = null, clickFn = null } = {}) {
@@ -676,6 +676,9 @@ function createActionExecutor({
     const appContext = fg ? [fg.process, fg.title].filter(Boolean).join(' ') : '';
     const inChatApp = !!(fg && MESSAGING_TITLE_RE.test(appContext));
     const isMailApp = inChatApp && MAIL_TITLE_RE.test(appContext);
+    if (inChatApp && !isMailApp && /[\r\n\t]/.test(body)) {
+      return {ok:false,verified:false,draft:body,error:'I kept the draft. Typing line breaks or tabs here could send extra messages or move focus.'};
+    }
     const summary = 'Send “' + body.slice(0, 120) + '” in the current chat or draft for ' + to + '? Check the recipient in ' + (fg?.title || 'the target window') + ' first.';
     const perm = await requestPermission('send_message', summary, {
       detail: 'Draft to ' + to + ': ' + body.slice(0, 400),
@@ -701,7 +704,7 @@ function createActionExecutor({
     if (!(await ensureFront(fg, epoch))) {
       return { ok: false, verified: false, recipient: to, draft: body, error: 'I could not bring ' + windowTitle + ' back to the front, so nothing was typed or sent.' };
     }
-    const typed = await runHandsOp({ op: 'keys.text', text: body }, { target: windowTitle, targetWindowTitle: windowTitle, signal, preApproved: true });
+    const typed = await runHandsOp({ op: 'keys.text', text: body }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
     if (!typed || !typed.ok) return { ok: false, verified: false, recipient: to, draft: body, error: (typed && (typed.error || 'Could not type the message.')) || 'Could not type the message.' };
     await sleep(250);
     // Mail: Ctrl+Enter (Cmd+Enter on macOS) sends. A mail is only called sent when
@@ -713,7 +716,7 @@ function createActionExecutor({
       if (!(await ensureFront(fg, epoch))) {
         return { ok: false, verified: false, recipient: to, draft: body, error: 'I typed the mail, but ' + windowTitle + ' went to the background before I could send it. Nothing was sent.' };
       }
-      const sent = await runHandsOp({ op: 'keys.chord', keys }, { target: windowTitle, targetWindowTitle: windowTitle, signal, preApproved: true });
+      const sent = await runHandsOp({ op: 'keys.chord', keys }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
       if (!sent || !sent.ok) return { ok: false, verified: false, recipient: to, draft: body, error: (sent && (sent.error || ('Could not press ' + chordLabel + ' to send.'))) || ('Could not press ' + chordLabel + ' to send.') };
       if (await waitForComposeWindowGone(fg, epoch)) {
         return { ok: true, verified: true, recipient: to, draft: body, app: windowTitle, message: 'Sent the message to ' + to + ' via ' + windowTitle + ' (compose window closed).' };
@@ -727,7 +730,7 @@ function createActionExecutor({
     if (!(await ensureFront(fg, epoch))) {
       return {ok:false,verified:false,recipient:to,draft:body,error:'The conversation changed. I did not press Send.'};
     }
-    const sent = await runHandsOp({ op: 'keys.press', key: 'enter' }, { target: windowTitle, targetWindowTitle: windowTitle, signal, preApproved: true });
+    const sent = await runHandsOp({ op: 'keys.press', key: 'enter' }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
     if (!sent || !sent.ok) return { ok: false, verified: false, recipient: to, draft: body, error: (sent && (sent.error || 'Could not press Enter to send.')) || 'Could not press Enter to send.' };
     await sleep(400);
     const changed = await screenChanged(beforeHash);

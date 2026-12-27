@@ -9,6 +9,7 @@
 const path = require('path');
 const { spawn } = require('child_process');
 const { createPlatformAdapter } = require('./platform');
+const { needsApproval } = require('./consent');
 const { scanSecrets } = require('./secrets');
 const { isPasswordElement } = require('./sensitive');
 
@@ -279,10 +280,19 @@ function createHands({
     if (!preApproved) {
       // A planner-supplied label or a caller's missing title is not proof of focus.
       const keys = [op.key, ...(op.keys || [])].map(k => String(k).toLowerCase());
-      const sensitiveKey = keys.some(k => ['enter', 'return', 'f4', 'q', 'w'].includes(k));
+      const embeddedEnter = ['keys.text','keys.slow'].includes(op.op) && /[\r\n]/.test(op.text);
+      const sensitiveKey = embeddedEnter || keys.some(k => ['enter', 'return', 'f4', 'q', 'w'].includes(k));
       const click = op.op === 'mouse.click';
       const foreground = async () => (await adapter.getWindows({ timeoutMs: 15000 }))?.foreground;
       const front = (click || sensitiveKey) && adapter.getWindows ? await foreground() : null;
+      if (embeddedEnter && !front) {
+        return {ok:false,refused:true,error:'I need a focused window before typing a line break.'};
+      }
+      if (embeddedEnter && /[\r\n\t]/.test(op.text.replace(/\r?\n$/, '')) &&
+          needsApproval(op.op,{payload:op,focusedApp:front.process,targetWindowTitle:front.title})) {
+        return {ok:false,refused:true,error:'Please dictate one line at a time here. Line breaks may send separate messages.'};
+      }
+      if (platform === 'win32' && sensitiveKey && front?.hwnd) op.expectedHwnd = Number(front.hwnd);
       if (click && ((targetHwnd && Number(front?.hwnd) !== Number(targetHwnd))
           || (targetWindowTitle && front?.title !== targetWindowTitle))) {
         return { ok: false, refused: true, reason: 'focus_lost', error: 'The target window changed. Please try again.' };
@@ -304,7 +314,7 @@ function createHands({
       const targetName = String(op.target || op.targetName || op.accessibleName || target || (targetElement && (targetElement.name || targetElement.label)) || '');
       const approval = await consent.request({
         action: op.op,
-        summary: summarizeOp(click ? { ...op, target: targetElement?.name || targetName } : op),
+        summary: (embeddedEnter ? 'Type with Enter (may send a message). ' : '') + summarizeOp(click ? { ...op, target: targetElement?.name || targetName } : op),
         detail: detailParts.join(' '),
         target: targetName,
         targetName,
@@ -324,6 +334,7 @@ function createHands({
         return { ok: false, refused: true, reason: approval.reason || 'denied', error: 'Action not approved (' + (approval.reason || 'denied') + ').' };
       }
     } else {
+      if (platform === 'win32' && targetHwnd) op.expectedHwnd = Number(targetHwnd);
       onLog({ event: 'executed', op: op.op, preApproved: true });
     }
 

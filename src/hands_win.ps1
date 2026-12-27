@@ -140,6 +140,9 @@ function IsExtendedVk([byte]$vk) {
 }
 
 try {
+  if ($op.expectedHwnd -and [WinHands]::GetForegroundWindow().ToInt64() -ne [long]$op.expectedHwnd) {
+    throw "The target window changed before input."
+  }
   switch ([string]$op.op) {
     'mouse.move' {
       if (-not [WinHands]::SetCursorPos([int]$op.x, [int]$op.y)) { throw "SetCursorPos failed (target may be elevated or off-screen)" }

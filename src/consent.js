@@ -123,7 +123,8 @@ function classifyApproval(actionOrReq, context = {}) {
     }
   }
 
-  const isEnterKey = c.singleKey === 'enter' || c.singleKey === 'return'
+  const embeddedEnter = ['keys.text','keys.slow'].includes(a) && /[\r\n]/.test(c.payload.text || req.text || '');
+  const isEnterKey = embeddedEnter || c.singleKey === 'enter' || c.singleKey === 'return'
     || (c.keys.length === 1 && (c.keys[0] === 'enter' || c.keys[0] === 'return'));
   if (isEnterKey && isMessagingContext(c.appText)) return { ask: true, reason: 'send_message' };
 

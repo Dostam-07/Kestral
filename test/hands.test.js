@@ -186,3 +186,18 @@ test('named clicks are bound to a real foreground handle, even with duplicate ti
     } else assert.equal(spawn.calls.length,0);
   }
 });
+
+test('embedded Enter cannot send a message without consent, ordinary typing stays immediate',async()=>{
+  for (const op of ['keys.text','keys.slow']) {
+    for (const [title,text,blocked] of [['Slack','Hi\n',true],['Notepad','Hi\n',false],['Slack','Hi',false]]) {
+      const consent=makeConsent(false), spawn=makeSpawn();
+      const hands=createHands({platform:'win32',adapter:{
+        getWindows:async()=>({foreground:{title,hwnd:73}}),getFocusedControl:async()=>({ok:true})
+      },consent:consent.cm,spawnImpl:spawn.spawnImpl});
+      const r=await hands.execute({op,text},{checkIdle:false});
+      assert.equal(consent.requests.length,Number(blocked));
+      assert.equal(spawn.calls.length,Number(!blocked));
+      assert.equal(r.ok,!blocked);
+    }
+  }
+});
