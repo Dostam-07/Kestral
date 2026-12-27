@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { DEFAULT_WAKE_WORDS, DEFAULT_MOUSE_WIGGLE, migrateLegacyWakeWords } = require('./wake-engine');
+const { recommendedModel } = require('./voice');
 
 const DEFAULT_MODELS = {
   openai: { fast: 'gpt-4o-mini', smart: 'gpt-4o' },
@@ -25,23 +26,34 @@ const DEFAULT_SHORTCUTS = {
 };
 
 // Older builds stored both disabled defaults with no preference marker.
+// Version 2 switches live speech-to-speech on by default; it falls back to local
+// Whisper automatically when no key supports it.
 function upgradeVoice(loaded) {
-  if (!loaded || loaded.voiceDefaultsVersion) return false;
-  if (loaded.tts?.enabled === false && loaded.alwaysOn?.enabled === false &&
-      !loaded.alwaysOn.muted && loaded.voice?.enabled !== false) {
-    loaded.tts.enabled = true;
-    loaded.alwaysOn.enabled = true;
+  if (!loaded) return false;
+  let changed = false;
+  if (!loaded.voiceDefaultsVersion) {
+    if (loaded.tts?.enabled === false && loaded.alwaysOn?.enabled === false &&
+        !loaded.alwaysOn.muted && loaded.voice?.enabled !== false) {
+      loaded.tts.enabled = true;
+      loaded.alwaysOn.enabled = true;
+    }
+    loaded.voiceDefaultsVersion = 1;
+    changed = true;
   }
-  loaded.voiceDefaultsVersion = 1;
-  return true;
+  if (loaded.voiceDefaultsVersion < 2) {
+    loaded.voice = { ...(loaded.voice || {}), realtimeAutoConnect: true };
+    loaded.voiceDefaultsVersion = 2;
+    changed = true;
+  }
+  return changed;
 }
 
 const DEFAULTS = {
-  voiceDefaultsVersion: 1,
+  voiceDefaultsVersion: 2,
   provider: 'gemini',
   smart: false,
   providers: {},
-  voice: { enabled: true, pttEnabled: true, model: 'tiny', language: 'auto', python: '', modelDir: '', resident: true, realtimeProvider: 'auto', realtimeAutoConnect: false },
+  voice: { enabled: true, pttEnabled: true, model: recommendedModel(), language: 'auto', python: '', modelDir: '', resident: true, realtimeProvider: 'auto', realtimeAutoConnect: true },
   tts: { enabled: true, voice: '', rate: 1.0, preferGender: 'female', transliterateHinglish: true },
   alwaysOn: {
     enabled: true,

@@ -66,7 +66,34 @@ const MODEL_PINS = {
       'model.bin': { sha256: 'dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1', bytes: 75538270 },
     },
   },
+  // base understands Hindi and Hinglish noticeably better than tiny; small is
+  // better again on a strong machine. Hashes come from the upstream repo files.
+  base: {
+    repo: 'https://huggingface.co/Systran/faster-whisper-base',
+    files: {
+      'config.json': { sha256: '56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a', bytes: 2309 },
+      'tokenizer.json': { sha256: 'fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab', bytes: 2203239 },
+      'vocabulary.txt': { sha256: '34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913', bytes: 459861 },
+      'model.bin': { sha256: 'd01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9', bytes: 145217532 },
+    },
+  },
+  small: {
+    repo: 'https://huggingface.co/Systran/faster-whisper-small',
+    files: {
+      'config.json': { sha256: 'b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828', bytes: 2370 },
+      'tokenizer.json': { sha256: 'fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab', bytes: 2203239 },
+      'vocabulary.txt': { sha256: '34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913', bytes: 459861 },
+      'model.bin': { sha256: '3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671', bytes: 483546902 },
+    },
+  },
 };
+
+// Hardware-based local speech model: small on a strong machine, base on a
+// typical one, tiny on a small one. Every choice is pinned for auto-download.
+function recommendedModel({ cpus = (os.cpus() || []).length, ramMb = os.totalmem() / 1048576 } = {}) {
+  const want = (ramMb >= 16000 && cpus >= 8) ? 'small' : (ramMb >= 7000 && cpus >= 4) ? 'base' : 'tiny';
+  return MODEL_PINS[want] ? want : 'tiny';
+}
 const HASH_NOTE_NAME = 'auto-install-hash-failed.json';
 const inflightInstalls = new Map();
 
@@ -541,4 +568,4 @@ function createVoiceWorker({ idleShutdownMs = 5 * 60 * 1000, spawnImpl = spawn, 
   return { transcribe, stop, isRunning: () => !!child };
 }
 
-module.exports = { detectVoice, transcribeBuffer, createVoiceWorker, readWavInfo, findModelDir, findOnPath, isEnglishOnlyModel, isValidModelName, clearHashNote, EXT_BY_MIME, MODEL_PINS, MODEL_REPO, sha256File, installedModelDir, pinFingerprint, hashNoteFile, hashFailedBefore, allFilesPinned, installModel, autoInstallModel };
+module.exports = { recommendedModel, detectVoice, transcribeBuffer, createVoiceWorker, readWavInfo, findModelDir, findOnPath, isEnglishOnlyModel, isValidModelName, clearHashNote, EXT_BY_MIME, MODEL_PINS, MODEL_REPO, sha256File, installedModelDir, pinFingerprint, hashNoteFile, hashFailedBefore, allFilesPinned, installModel, autoInstallModel };

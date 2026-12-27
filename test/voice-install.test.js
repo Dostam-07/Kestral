@@ -176,12 +176,12 @@ test('a model without a pin is not downloaded; detectVoice explains the state', 
   const home = tmp('nopin');
   await assert.rejects(() => V.installModel({ home, model: 'large-v3', pins: { tiny: V.MODEL_PINS.tiny } }), /No pinned download/);
   // An unpinned model that is not cached: detectVoice explains that it is not downloaded.
-  const info = await V.detectVoice({ model: 'small', home });
+  const info = await V.detectVoice({ model: 'large-v3', home });
   assert.equal(info.available, false);
   assert.equal(info.pinned, false);
   assert.equal(info.autoInstallPossible, false);
   assert.match(info.note, /no pinned download/);
-  assert.equal(info.installDir, V.installedModelDir(home, 'small'));
+  assert.equal(info.installDir, V.installedModelDir(home, 'large-v3'));
   assert.equal(info.hashNote, path.join(home, 'speech', 'auto-install-hash-failed.json'));
   // The pinned tiny model: install path and hash note path are reported.
   const t = await V.detectVoice({ model: 'tiny', home });
