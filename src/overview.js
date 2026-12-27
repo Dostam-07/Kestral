@@ -19,7 +19,6 @@ function createOverview({ db, memory = null, workflows = null, folders = null, t
     const userMsgs = one("SELECT COUNT(*) AS n FROM companion_messages WHERE channel = 'user' AND ts >= ?", [sinceIso]);
     const replies = one("SELECT COUNT(*) AS n FROM companion_messages WHERE channel = 'assistant' AND mode IS NULL AND text NOT LIKE '[error]%' AND ts >= ?", [sinceIso]);
     const errors = one("SELECT COUNT(*) AS n FROM companion_messages WHERE mode = 'error' AND ts >= ?", [sinceIso]);
-    const activeDays = one('SELECT COUNT(DISTINCT substr(ts, 1, 10)) AS n FROM companion_messages WHERE ts >= ?', [sinceIso]);
 
     let usageWeek = { requests: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, costUnknown: 0 };
     try {
@@ -27,9 +26,20 @@ function createOverview({ db, memory = null, workflows = null, folders = null, t
       usageWeek = { requests: Number(u.n) || 0, inputTokens: Number(u.i) || 0, outputTokens: Number(u.o) || 0, costUsd: Math.round((Number(u.c) || 0) * 1e6) / 1e6, costUnknown: Number(u.k) || 0 };
     } catch { /* usage table missing */ }
 
-    const dayRows = db.all("SELECT substr(ts, 1, 10) AS d, SUM(CASE WHEN channel = 'user' THEN 1 ELSE 0 END) AS asks, COUNT(*) AS total FROM companion_messages WHERE ts >= ? GROUP BY d", [sinceIso]);
+    // Group messages by LOCAL calendar day (stored timestamps are UTC ISO strings).
+    const msgRows = db.all('SELECT ts, channel FROM companion_messages WHERE ts >= ?', [sinceIso]);
     const dayMap = {};
-    for (const r of dayRows) dayMap[r.d] = r;
+    const activeDaySet = new Set();
+    for (const r of msgRows) {
+      const t = new Date(r.ts);
+      if (Number.isNaN(t.getTime())) continue;
+      const d = localDate(t);
+      activeDaySet.add(d);
+      if (!dayMap[d]) dayMap[d] = { asks: 0, total: 0 };
+      dayMap[d].total += 1;
+      if (r.channel === 'user') dayMap[d].asks += 1;
+    }
+    const activeDays = activeDaySet.size;
     const week = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);

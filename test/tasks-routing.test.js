@@ -22,7 +22,7 @@ test('splitClauses separates chained commands while preserving dictation and not
   assert.deepEqual(splitClauses('add a note milk and eggs and turn off lights'), ['add a note milk and eggs and turn off lights']);
 });
 
-test('automation intents route through hands when present and lock requires consent', async () => {
+test('automation intents route through hands when present and lock runs with no prompt', async () => {
   const ran = [];
   const res = await executeIntent(routeTypedIntent('new tab'), {
     hands: { execute: async (op) => { ran.push(op); return { ok: true }; } }
@@ -31,12 +31,12 @@ test('automation intents route through hands when present and lock requires cons
   assert.equal(res.executed, true);
   assert.deepEqual(ran[0], { op: 'keys.chord', keys: ['ctrl', 't'] });
 
-  const deniedLock = await executeIntent(routeTypedIntent('lock the computer'), {
+  const locked = await executeIntent(routeTypedIntent('lock the computer'), {
     systemAction: async () => { ran.push('LOCKED'); }
   }, { confirm: async () => false });
-  assert.equal(deniedLock.ok, false);
-  assert.equal(deniedLock.cancelled, true);
-  assert.ok(!ran.includes('LOCKED'));
+  assert.equal(locked.ok, true);
+  assert.equal(locked.executed, true);
+  assert.ok(ran.includes('LOCKED'));
 
   // Secret filter blocks copy command
   const secCopy = await executeCommand(parseCommand('copy sk-1234567890abcdefghijklmnop'), { copy: async () => {} });

@@ -7,7 +7,7 @@
   <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45.8.2-47848f?style=flat-square" />
   <img alt="SQLite schema v4" src="https://img.shields.io/badge/SQLite%20schema-v4-2dd4bf?style=flat-square" />
   <img alt="Platforms Windows macOS Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-8ea8a2?style=flat-square" />
-  <img alt="Unit tests 284 passing" src="https://img.shields.io/badge/tests-284%20passing-34d399?style=flat-square" />
+  <img alt="Unit tests 291 passing" src="https://img.shields.io/badge/tests-291%20passing-34d399?style=flat-square" />
   <img alt="Telemetry none" src="https://img.shields.io/badge/telemetry-none-8ea8a2?style=flat-square" />
 </p>
 
@@ -21,7 +21,7 @@ Settings, encrypted API keys, chat history, tasks, memory, reminders, vault docu
 
 ```bash
 npm install     # install dependencies (Node.js 20+)
-npm test        # 284 unit tests
+npm test        # 291 unit tests
 npm start       # launch the desktop app
 ```
 
@@ -121,12 +121,13 @@ flowchart TD
 
 ## Key expiration & rotation
 
-Kestrel proactively audits provider API keys (`expiresAt`, JWT `exp` claim, and provider `key_expired`/`invalid_key` responses), backup keys, `userData/perch.key`, and `userData/perch/hook-token.txt`. Checks run on startup, on a configurable schedule (default every 60 minutes), and immediately after a rotation.
+Kestrel proactively audits provider API keys (`expiresAt`, JWT `exp` claim, and provider `key_expired`/`invalid_key` responses), backup keys, `userData/perch.key`, and `userData/perch/hook-token.txt`. Checks run on startup, on a schedule (default every 60 minutes, set by `keyExpiry.checkIntervalMin`), after a provider key is saved or removed, after a hook token rotation, and after the `keyExpiry` settings change.
 
 ![Key expiration thresholds and alert surfaces](docs/media/key-expiry-rotation.svg)
 
-- **Default thresholds:** `14`, `7`, and `1` days remaining (configurable in Settings).
-- **Where alerts appear:** the non-blocking **dashboard banner** (chat stays usable), the **Settings → Keys & Token Expiration** list (masked suffix, source, `expiresAt`, rotate hint), and the `npm run smoke` summary (`keys.healthy/expiring/expired/missing/malformed`).
+- **Default thresholds:** `14`, `7`, and `1` days remaining (set by `keyExpiry.warningDays`; there is no Settings screen field for it yet).
+- **Status names stay fixed when thresholds change:** the largest threshold gives `expiring_14d`, the middle gives `expiring_7d`, and the smallest gives `expiring_24h`.
+- **Where alerts appear:** the non-blocking **dashboard banner** (chat stays usable), the **Settings → Keys & Token Expiration** list (masked suffix, source, `expiresAt`, rotate hint), and the `npm run smoke` summary (`keys.total`, `keys.healthy`, `keys.expiring`, `keys.expired`, `keys.missing`, `keys.malformed`). The dashboard reads the `keys:expiry-status` IPC call and listens for the `keys:expiry-report` event.
 - **Raw secret values are never logged or returned** — only a masked suffix and metadata.
 
 <details>
@@ -151,10 +152,11 @@ Kestrel proactively audits provider API keys (`expiresAt`, JWT `exp` claim, and 
 | Status | Meaning |
 |---|---|
 | `healthy` | Valid key, or a local credential with plenty of time left. |
-| `expiring_14d` / `expiring_7d` / `expiring_1d` | Within a configured warning threshold. |
-| `expired` | Past the expiry date or rejected by the provider. |
+| `expiring_14d` / `expiring_7d` / `expiring_24h` | Within a warning threshold. The smallest threshold (default 1 day) gives `expiring_24h`. |
+| `expired` | Past the expiry date, or the provider rejected the key as expired or revoked (`key_expired`). |
 | `missing` | A required provider has no key configured. |
-| `malformed` | An unparseable expiry date (use `YYYY-MM-DD` or ISO-8601). |
+| `not_set` | An optional credential has no value configured. |
+| `malformed` | An unparseable expiry date (use `YYYY-MM-DD` or ISO-8601), or the provider rejected the key as invalid (`invalid_key`). |
 
 </details>
 
@@ -184,7 +186,7 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 - **Renderer isolation:** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, strict CSP meta tags, and allowlisted IPC channels with real unsubscribe callbacks.
 - **Encrypted local storage:** settings and API keys are encrypted at rest through Electron `safeStorage`; Perch data uses `safeStorage` or a `0600` AES-256-GCM fallback key (`perch.key`).
 - **Untrusted content fencing:** screen text, OCR output, clipboard items, calendar events, meeting transcripts, and vault documents are fenced inside user context blocks and never elevated to system instructions.
-- **No silent actions:** meetings, workflows, and automation require explicit user action or per-step consent. The kill switch halts automation, live voice, and active meeting recording (pausing and saving instead of deleting captured notes).
+- **No silent actions:** meetings, workflows, and automation start only when you ask. Every action uses the single permission policy above: only closing a browser and sending a message ask first; all other actions are written to the action log. The kill switch halts automation, live voice, and active meeting recording (pausing and saving instead of deleting captured notes).
 
 <details>
 <summary><b>Environment variables</b></summary>
@@ -219,7 +221,7 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 
 Verified on Windows x64:
 
-- `npm test`: 284/284 passed (`0` failed, `0` cancelled, `0` skipped)
+- `npm test`: 291/291 passed (`0` failed, `0` cancelled, `0` skipped)
 - `npm run smoke`: passed (`schema=4`, `version=1.0.0`, key expiration summary emitted)
 - `npm run e2e`: 44/44 passed
 - `npm run dist:win`: built `dist/Kestrel Setup 1.0.0.exe` (`127.51 MB` at commit `7482d6e`)

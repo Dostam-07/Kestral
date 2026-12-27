@@ -193,7 +193,7 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
     }
   }
 
-  async function ask(text, { onToken, signal, onRoute, imageDataUrl, screenContext, vision, storedText, promptMode, contextPack, ctaControls = null, specialist = null, searchContext = '', maxTokens = 700, project = null, idleTimeoutMs = 45000 } = {}) {
+  async function ask(text, { onToken, signal, onRoute, imageDataUrl, screenContext, vision, storedText, promptMode, contextPack, ctaControls = null, specialist = null, searchContext = '', maxTokens = 700, project = null, idleTimeoutMs = 45000, noStore = false } = {}) {
     const settings = store.get();
     const routed = computeRoute(settings, text, vision ? { kind: 'vision', needs: ['vision'], longContext: false } : null);
     if (routed.error) {
@@ -253,7 +253,7 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
       userPayload = blocks.join('\n\n');
     }
     const turns = [...ctx.messages.map((m) => ({ role: m.role, text: m.content })), { role: 'user', text: userPayload }];
-    db.addMessage(sid, 'user', storedText || text);
+    if (!noStore) db.addMessage(sid, 'user', storedText || text);
 
     const makeCandidate = (c) => {
       const p = routed.pool.find((x) => x.id === c.provider);
@@ -357,11 +357,11 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
       db.addMessage(sid, 'assistant', '[error] ' + e.message, 'error');
       throw e;
     }
-    db.addMessage(sid, 'assistant', answer);
+    if (!noStore) db.addMessage(sid, 'assistant', answer);
 
     // Optional non-blocking model-written summary when uncovered history grows.
     if (settings.llmSummaryEnabled !== false && prior.length >= 16 && !signal?.aborted) {
-      summarizeWithModel(sid, settings, [...prior, { role: 'user', content: storedText || text }, { role: 'assistant', content: answer }], ctx.summary, 8).catch(() => {});
+      if (!noStore) summarizeWithModel(sid, settings, [...prior, { role: 'user', content: storedText || text }, { role: 'assistant', content: answer }], ctx.summary, 8).catch(() => {});
     }
     return answer;
   }

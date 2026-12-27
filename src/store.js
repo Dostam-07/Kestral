@@ -13,13 +13,6 @@ const DEFAULT_MODELS = {
   nvidia: { fast: 'meta/llama-3.3-70b-instruct', smart: 'meta/llama-3.3-70b-instruct' }
 };
 
-const DEFAULT_VOICE_MIGRATION = {
-  // One-time migration: enable hands-free listening and spoken replies
-  // after user consent. Respects later opt-outs via voice.enabled flag.
-  handsFreeEnabled: false,
-  spokenReplies: false
-};
-
 const DEFAULT_SHORTCUTS = {
   assist: 'CommandOrControl+Return',
   ptt: 'CommandOrControl+Shift+Space',
@@ -123,32 +116,6 @@ function retireDeadModels(settings) {
       const replacement = RETIRED_MODELS[provider][tiers[tier]];
       if (replacement) { tiers[tier] = replacement; changed = true; }
     }
-  }
-  return changed;
-}
-
-function migrateVoiceSettings(s) {
-  // One-time migration: enable hands-free listening and spoken replies
-  // after user consent. Respects later opt-outs via voice.enabled flag.
-  if (!s.voice || typeof s.voice !== 'object') {
-    s.voice = deepMerge(DEFAULTS.voice, DEFAULT_VOICE_MIGRATION);
-    return true;
-  }
-  let changed = false;
-  if (typeof s.voice.handsFreeEnabled !== 'boolean') {
-    s.voice.handsFreeEnabled = false;
-    changed = true;
-  }
-  if (typeof s.voice.spokenReplies !== 'boolean') {
-    s.voice.spokenReplies = false;
-    changed = true;
-  }
-  // If user hasn't opted out, default to enabled for existing installs
-  if (!changed && !s.voice.handsFreeEnabled && !s.voice.spokenReplies) {
-    // First run migration: ask user and enable
-    s.voice.handsFreeEnabled = true;
-    s.voice.spokenReplies = true;
-    changed = true;
   }
   return changed;
 }
@@ -297,7 +264,6 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
     } else {
       retireDeadModels(data);
       migrateWakeSettings(data);
-      migrateVoiceSettings(data);
     }
     return data;
   }

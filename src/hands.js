@@ -60,7 +60,7 @@ function summarizeOp(op) {
     case 'keys.press': return 'Press key: ' + op.key;
     case 'keys.chord': return 'Press shortcut: ' + op.keys.join('+');
     case 'mouse.move': return 'Move pointer to (' + Math.round(op.x) + ', ' + Math.round(op.y) + ')';
-    case 'mouse.click': return (op.double ? 'Double-click ' : 'Click ') + (op.button || 'left') + ' at (' + Math.round(op.x) + ', ' + Math.round(op.y) + ')';
+    case 'mouse.click': return (op.double ? 'Double-click ' : 'Click ') + (op.target ? ('"' + String(op.target).slice(0, 80) + '"') : ((op.button || 'left') + ' at (' + Math.round(op.x) + ', ' + Math.round(op.y) + ')'));
     case 'mouse.scroll': return 'Scroll ' + (op.deltaY > 0 ? 'up' : 'down') + ' (' + op.deltaY + ')';
     case 'mouse.drag': return 'Drag from (' + Math.round(op.fromX) + ',' + Math.round(op.fromY) + ') to (' + Math.round(op.toX) + ',' + Math.round(op.toY) + ')';
     case 'win.focus': return 'Focus window handle ' + op.hwnd;
@@ -183,7 +183,13 @@ function createHands({
           else if (lk === 'shift') mods.push('shift down');
           else main = lk;
         }
-        jxa = 'Application("System Events").keystroke(' + JSON.stringify(main) + ', {using:' + JSON.stringify(mods) + '}); JSON.stringify({ok:true,op:"keys.chord"});';
+        // Named keys (enter, tab, esc ...) have no keystroke character: press them
+        // by virtual key code, with the modifiers held, or "enter" would be typed.
+        const chordKeyCodes = { enter: 36, return: 36, tab: 48, esc: 53, escape: 53, space: 49, backspace: 51, delete: 117, left: 123, right: 124, down: 125, up: 126 };
+        const kc = chordKeyCodes[String(main).toLowerCase()];
+        jxa = kc !== undefined
+          ? 'Application("System Events").keyCode(' + kc + ', {using:' + JSON.stringify(mods) + '}); JSON.stringify({ok:true,op:"keys.chord"});'
+          : 'Application("System Events").keystroke(' + JSON.stringify(main) + ', {using:' + JSON.stringify(mods) + '}); JSON.stringify({ok:true,op:"keys.chord"});';
       } else {
         return { ok: false, refused: true, error: 'Pointer/window op requires a macOS Accessibility helper: ' + op.op };
       }
@@ -219,7 +225,7 @@ function createHands({
     return runChild('xdotool', args, { timeoutMs: 12000 });
   }
 
-  async function execute(rawOp, { targetElement = null, targetWindowTitle = '', signal = null, checkIdle = true } = {}) {
+  async function execute(rawOp, { targetElement = null, target = '', targetWindowTitle = '', signal = null, checkIdle = true, preApproved = false } = {}) {
     if (killed || (signal && signal.aborted)) {
       return { ok: false, refused: true, reason: 'kill_switch', error: 'Action refused: kill switch is active.' };
     }
@@ -260,23 +266,34 @@ function createHands({
       }
     }
 
-    // 3) Per-action interactive consent (never bypassed by blanket flags).
+    // 3) Single permission gate (src/consent.js needsApproval): asks ONLY before
+    // closing a browser or sending a message/email; everything else is auto-allowed
+    // and logged. preApproved is used only by action-executor.sendMessage after
+    // consent.request already returned allowed for the exact send action.
     if (!consent || typeof consent.request !== 'function') {
       return { ok: false, refused: true, reason: 'consent_unavailable', error: 'Refused: per-action consent handler is not configured.' };
     }
-    const detailParts = [];
-    if (targetWindowTitle) detailParts.push('Target window: ' + targetWindowTitle);
-    if (unverifiableFocus) detailParts.push('WARNING: could not verify focused input is not a password field.');
-    const approval = await consent.request({
-      action: op.op,
-      summary: summarizeOp(op),
-      detail: detailParts.join(' '),
-      targetWindowTitle,
-      payload: op,
-      signal
-    });
-    if (!approval.allowed) {
-      return { ok: false, refused: true, reason: approval.reason || 'denied', error: 'Action not approved (' + (approval.reason || 'denied') + ').' };
+    if (!preApproved) {
+      const detailParts = [];
+      if (targetWindowTitle) detailParts.push('Target window: ' + targetWindowTitle);
+      if (unverifiableFocus) detailParts.push('WARNING: could not verify focused input is not a password field.');
+      const targetName = String(op.target || op.targetName || op.accessibleName || target || (targetElement && (targetElement.name || targetElement.label)) || '');
+      const approval = await consent.request({
+        action: op.op,
+        summary: summarizeOp(op),
+        detail: detailParts.join(' '),
+        target: targetName,
+        targetName,
+        targetWindowTitle,
+        focusedApp: targetWindowTitle,
+        payload: op,
+        signal
+      });
+      if (!approval.allowed) {
+        return { ok: false, refused: true, reason: approval.reason || 'denied', error: 'Action not approved (' + (approval.reason || 'denied') + ').' };
+      }
+    } else {
+      onLog({ event: 'executed', op: op.op, preApproved: true });
     }
 
     if (killed || (signal && signal.aborted)) {

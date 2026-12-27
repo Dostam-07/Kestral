@@ -295,11 +295,11 @@ test('agent-planner: classifies risks, asks single clarifying question, executes
   assert.match(clarRes.clarify, /Which folder/);
 
   // Sending a message requires confirmation; denial stops execution honestly.
-  const sendPlan = parseActionPlan('```json\n{"goal":"send email","steps":[{"tool":"hands","action":"send_message","label":"Send email","args":{"target":"Send"},"verify":"sent"}]}\n```');
+  const sendPlan = parseActionPlan('```json\n{"goal":"send email","steps":[{"tool":"mail","action":"send_message","label":"Send email","args":{"target":"Send"},"verify":"sent"}]}\n```');
   let asked = false;
   const denied = await executePlan({
     plan: sendPlan,
-    tools: { hands: { send_message: async () => ({ ok: true }) } },
+    tools: { mail: { send_message: async () => ({ ok: true }) } },
     consent: { request: async () => { asked = true; return { allowed: false, reason: 'denied' }; } }
   });
   assert.equal(asked, true);

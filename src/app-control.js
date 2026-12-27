@@ -216,18 +216,11 @@ function createAppController({
     const mergedCfg = { ...config, ...taskConfig };
     const caps = platformAdapter ? platformAdapter.capabilities() : {};
 
-    // 1. Detect active app & document; ask to confirm if multiple targets are open.
+    // 1. Detect active app & document. Multiple matching windows are resolved
+    // automatically (foreground/hinted target) — no confirmation prompt.
     const windowsResult = platformAdapter ? await platformAdapter.getWindows({ timeoutMs: 8000 }) : { ok: false, windows: [] };
     const ctx = detectActiveContext({ windowsResult, targetHint });
-    if (ctx.needsTargetConfirmation && !confirmTarget) {
-      activeTask = null;
-      return {
-        ok: false,
-        needsTargetConfirmation: true,
-        context: ctx,
-        error: `Multiple ${ctx.app || 'matching'} windows/documents are open (${ctx.matchingWindows.length}). Please confirm which target to control.`
-      };
-    }
+    if (ctx.needsTargetConfirmation) ctx.selectedTarget = (ctx.foreground || (ctx.matchingWindows && ctx.matchingWindows[0])) || null;
 
     // 2. Show full plan before acting.
     const connector = reg.match(ctx);
@@ -273,36 +266,26 @@ function createAppController({
           }
         }
 
-        // 5. Single permission policy: ask only before closing a browser or sending a message/email.
-        const perm = classifyPermission({
-          action: (planItem.connector ? planItem.connector.id + '.' : '') + st.action,
-          summary: st.confirmSummary || planItem.label,
-          payload: st.args || {},
-          targetWindowTitle: ctx.title || '',
-          app: ctx.app || ''
-        });
-        if (perm.ask && consent) {
+        // 5. Single permission policy (src/consent.js needsApproval): ask ONLY before
+        // closing a browser or sending a message/email; everything else is auto-logged.
+        // hands-based steps are gated inside hands.execute so they are never asked twice.
+        if (consent && typeof consent.request === 'function' && !st.handsOp) {
+          const action = (planItem.connector ? planItem.connector.id + '.' : '') + st.action;
           const d = await consent.request({
-            action: (planItem.connector ? planItem.connector.id + '.' : '') + st.action,
-            summary: st.confirmSummary || `Confirm ${planItem.label}`,
+            action,
+            summary: st.confirmSummary || planItem.label,
             detail: JSON.stringify(st.args || {}).slice(0, 240),
             payload: st.args || {},
+            target: (st.args && (st.args.target || st.args.targetName)) || '',
             targetWindowTitle: ctx.title || '',
+            app: ctx.app || '',
             signal
           });
           if (!d || !d.allowed) {
-            const err = 'Cancelled: action not confirmed.';
+            const err = 'Cancelled: action was not allowed (' + (d && d.reason || 'denied') + ').';
             results.push({ step: planItem.label, ok: false, cancelled: true, layer: planItem.layer, error: err });
             return { ok: false, cancelled: true, error: err, context: ctx, results };
           }
-        } else if (consent && typeof consent.request === 'function') {
-          await consent.request({
-            action: (planItem.connector ? planItem.connector.id + '.' : '') + st.action,
-            summary: planItem.label,
-            payload: st.args || {},
-            targetWindowTitle: ctx.title || '',
-            signal
-          });
         }
 
         onProgress({ type: 'step_start', index: i + 1, total: steps.length, label: planItem.label, layer: planItem.layer, kind: planItem.kind });

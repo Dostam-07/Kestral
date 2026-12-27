@@ -19,30 +19,14 @@ const crypto = require('crypto');
 
 const BROWSER_RE = /\b(chrome|google\s*chrome|chromium|msedge|edge|microsoft\s*edge|firefox|mozilla|brave|opera|vivaldi|arc|safari|browser)\b/i;
 const CLOSE_RE = /\b(close|closing|quit|quitting|exit|kill\s*app|close_app|close_window|close_tab|window\.close)\b/i;
-const SEND_RE = /\b(send|sending|submit|reply|post|tweet|email|mail|dm|message|publish|send_message|send_email|send_mail)\b|भेज|पोस्ट/i;
+// Accessible button / control labels that send a message or email, in English and Hindi.
+const SEND_LABEL_RE = /\b(send(?:\s+(?:message|email|mail|now))?|submit|reply|post|publish|tweet|send\s+message|send\s+email|send\s+mail|confirm\s+and\s+send)\b|भेजो|भेजें|भेज\s*दो|भेजना|सेंड|जमा\s*करें|जमा\s*करो|सबमिट|पोस्ट(?:\s*करें|\s*करो)?|उत्तर\s*दें|जवाब\s*दें|प्रकाशित|ट्वीट|मेल\s*भेज|संदेश\s*भेज/i;
+const SEND_ACTION_RE = /(?:^|[._\s-])(send|send_message|send_email|send_mail|sendmessage|sendemail|mail[._]send|email[._]send|post|publish|tweet|reply|submit)(?:$|[._\s-])/i;
 const MESSAGING_APP_RE = /\b(whatsapp|telegram|discord|slack|teams|outlook|gmail|mail|thunderbird|messages|signal|instagram|twitter|x\.com|messenger|linkedin|sms|chat)\b/i;
+const GENERIC_TARGET_RE = /^(?:(?:the|a|an)\s+)?(?:button|icon|it|this|that|there|here|control|field|box|link|item|option|image|symbol)$/i;
 
-const APPROVAL_YES_RE = /^(?:(?:ok(?:ay)?|alright|sure|please)\s*,?\s*)?(?:yes|yep|yeah|yup|approve|approved|confirm|confirmed|allow|go\s+ahead|do\s+it|proceed|haan|ha|kar\s*do|theek\s+hai|हाँ|हां|कर\s*दो|ठीक\s+है)[!.,।?\s]*$/i;
+const APPROVAL_YES_RE = /^(?:(?:ok(?:ay)?|alright|sure|please)\s*,?\s*)?(?:yes|yep|yeah|yup|approve|approved|confirm|confirmed|allow|go\s+ahead|do\s+it|proceed|haan(?:\s+ji)?|ha(?:\s+ji)?|kar\s*do|theek\s+hai|हाँ|हां|कर\s*दो|ठीक\s+है)[!.,।?\s]*$/i;
 const APPROVAL_NO_RE = /^(?:(?:ok(?:ay)?|actually)\s*,?\s*)?(?:no|nope|nah|deny|reject|cancel|don'?t|do\s+not|stop|never\s*mind|nahi|mat\s*karo|नहीं|मत\s*करो|रद्द)[!.,।?\s]*$/i;
-
-// Legacy risk metadata retained only for action-log categorization (never triggers prompts).
-const RISK_LEVEL = {
-  'keys.text': 'logged',
-  'keys.slow': 'logged',
-  'keys.chord': 'logged',
-  'keys.press': 'logged',
-  'keys.copy': 'logged',
-  'mouse.click': 'logged',
-  'mouse.drag': 'logged',
-  'mouse.scroll': 'logged',
-  'mouse.move': 'logged',
-  'win.focus': 'logged',
-  'open_app': 'logged',
-  'close_app': 'logged',
-  'copy': 'logged',
-  'lock': 'logged',
-  'ask': 'logged'
-};
 
 function isBrowserName(name) {
   return BROWSER_RE.test(String(name || ''));
@@ -61,53 +45,102 @@ function parseApprovalReply(text) {
   return null;
 }
 
-// Classify whether an action MUST ask the user before executing.
-// Returns { ask: boolean, reason: '' | 'close_browser' | 'send_message' }.
-function classifyPermission({ action = '', summary = '', detail = '', payload = null, targetWindowTitle = '', app = '', target = '' } = {}) {
-  const a = String(action || '').toLowerCase();
-  const sum = String(summary || '');
-  const det = String(detail || '');
-  const p = payload && typeof payload === 'object' ? payload : {};
-  const ctxText = [sum, det, targetWindowTitle, app, target, p.app || '', p.target || '', p.targetWindowTitle || '', p.windowTitle || ''].join(' ');
-  const keys = Array.isArray(p.keys) ? p.keys.map((k) => String(k).toLowerCase()) : [];
-  const singleKey = String(p.key || '').toLowerCase();
+function collectContext(req = {}) {
+  const p = req.payload && typeof req.payload === 'object' ? req.payload : {};
+  const action = String(req.action || p.op || '').toLowerCase();
+  const summary = String(req.summary || '');
+  const detail = String(req.detail || '');
+  const control = req.control || req.element || (p.control && typeof p.control === 'object' ? p.control : null) || null;
+  const targetLabel = [
+    req.target, req.targetName, req.accessibleName, req.label, req.controlName,
+    control && (control.name || control.label), p.target, p.targetName, p.accessibleName, p.label, p.controlName
+  ].filter((x) => x !== undefined && x !== null && String(x).trim()).map((x) => String(x).trim()).join(' ');
+  const appText = [
+    req.focusedApp, req.app, p.app, req.process, p.process,
+    req.targetWindowTitle, p.targetWindowTitle, req.windowTitle, p.windowTitle,
+    req.focusedWindow && (req.focusedWindow.process || req.focusedWindow.title || ''),
+    p.focusedWindow && (p.focusedWindow.process || p.focusedWindow.title || '')
+  ].filter(Boolean).join(' ');
+  const keys = (Array.isArray(req.keys) ? req.keys : (Array.isArray(p.keys) ? p.keys : [])).map((k) => String(k).toLowerCase());
+  const singleKey = String(req.key || p.key || '').toLowerCase();
+  return { action, summary, detail, payload: p, targetLabel, appText, appAndSummary: [appText, summary, detail].join(' '), keys, singleKey };
+}
 
-  // Rule (a): closing or quitting a browser.
-  const isCloseChord = a === 'keys.chord' && (
-    (keys.includes('alt') && keys.includes('f4'))
-    || ((keys.includes('ctrl') || keys.includes('control') || keys.includes('cmd') || keys.includes('meta')) && (keys.includes('w') || keys.includes('q')))
+// One decision function: does this action need user approval?
+// Returns { ask: boolean, reason: '' | 'close_browser' | 'send_message' }.
+function classifyApproval(actionOrReq, context = {}) {
+  const req = (actionOrReq && typeof actionOrReq === 'object')
+    ? { ...(context || {}), ...actionOrReq }
+    : { ...(context || {}), action: actionOrReq };
+  const c = collectContext(req);
+  const a = c.action;
+
+  // Single tab close never asks (even in a browser).
+  const isTabClose = a === 'close_tab' || /(?:^|[._\s])close[._\s]?tab(?:$|[._\s])/i.test(a)
+    || (a === 'keys.chord' && !c.keys.includes('shift')
+      && (c.keys.includes('ctrl') || c.keys.includes('control') || c.keys.includes('cmd') || c.keys.includes('meta'))
+      && c.keys.includes('w'));
+  if (isTabClose) return { ask: false, reason: '' };
+
+  // Rule (a): closing or quitting a browser app or browser window.
+  const isWindowCloseChord = a === 'keys.chord' && (
+    (c.keys.includes('alt') && c.keys.includes('f4'))
+    || ((c.keys.includes('ctrl') || c.keys.includes('control') || c.keys.includes('cmd') || c.keys.includes('meta'))
+      && (c.keys.includes('q') || (c.keys.includes('shift') && c.keys.includes('w'))))
   );
-  const isCloseOp = CLOSE_RE.test(a) || CLOSE_RE.test(sum) || isCloseChord;
-  if (isCloseOp && (isBrowserName(ctxText) || a === 'close_tab' || (isCloseChord && (isBrowserName(targetWindowTitle) || isBrowserName(det) || !ctxText.trim())))) {
-    return { ask: true, reason: 'close_browser' };
+  const isCloseOp = /(?:^|[._\s])(close(?:_?(?:app|window|active))?|quit(?:_app)?|exit)(?:$|[._\s])/i.test(a)
+    || /\b(close|quit|exit)\b/i.test(c.summary);
+  if (isCloseOp || isWindowCloseChord) {
+    const browserKnown = isBrowserName(c.appAndSummary) || isBrowserName(c.targetLabel);
+    if (browserKnown) return { ask: true, reason: 'close_browser' };
+    // A window-close shortcut with no window information might be a browser window.
+    if (isWindowCloseChord && !c.appText.trim()) return { ask: true, reason: 'close_browser' };
   }
 
-  // Rule (b): sending a message or email, including any click or Enter key that sends it.
-  if (SEND_RE.test(a) || SEND_RE.test(sum) || SEND_RE.test(target) || SEND_RE.test(p.target || '')) {
-    // Do not ask for normal "copy", "open", "focus", or typing words unless it actually clicks/sends.
-    if (a !== 'keys.text' && a !== 'keys.slow' && a !== 'keys.copy' && a !== 'copy' && a !== 'open_app' && a !== 'open_url') {
+  // Rule (b): sending a message or email.
+  // Explicit send/message actions (but not typing text tools).
+  const nonSendAction = ['keys.text', 'keys.slow', 'keys.copy', 'keys.press', 'copy', 'open_app', 'open_url', 'open_file', 'type_text', 'type', 'ask', 'send_text'].includes(a);
+  if (!nonSendAction && SEND_ACTION_RE.test(a)) return { ask: true, reason: 'send_message' };
+
+  const isClick = a === 'mouse.click' || a === 'click' || /(?:^|[._])click(?:$|[._])/.test(a);
+  const ifMaySend = req.sendsMessage === true || c.payload.sendsMessage === true || req.maySend === true || c.payload.maySend === true;
+  if (ifMaySend) return { ask: true, reason: 'send_message' };
+
+  if (isClick) {
+    let clickLabel = c.targetLabel.trim();
+    if (!clickLabel && /\b(click|press|tap)\b/i.test(c.summary)) {
+      clickLabel = c.summary.replace(/^.*?\b(?:click|press|tap)\b\s*(?:on\s+)?/i, '').replace(/^["'“”]+|[\s"'“”,.]+$/g, '').trim();
+    }
+    if (clickLabel && SEND_LABEL_RE.test(clickLabel)) return { ask: true, reason: 'send_message' };
+    // A click with no useful accessible name in a messaging/mail app might send: ask.
+    if ((!clickLabel || GENERIC_TARGET_RE.test(clickLabel.trim())) && isMessagingContext(c.appText)) {
       return { ask: true, reason: 'send_message' };
     }
   }
-  const isCtrlEnter = a === 'keys.chord'
-    && (keys.includes('ctrl') || keys.includes('control') || keys.includes('cmd') || keys.includes('meta'))
-    && (keys.includes('enter') || keys.includes('return'));
-  if (isCtrlEnter) {
-    return { ask: true, reason: 'send_message' };
-  }
-  const isBareEnter = a === 'keys.press' && (singleKey === 'enter' || singleKey === 'return');
-  if (isBareEnter && (isMessagingContext(ctxText) || p.sendsMessage === true)) {
-    return { ask: true, reason: 'send_message' };
-  }
-  if ((a === 'mouse.click' || a === 'click') && p.sendsMessage === true) {
-    return { ask: true, reason: 'send_message' };
-  }
+
+  const isEnterKey = c.singleKey === 'enter' || c.singleKey === 'return'
+    || (c.keys.length === 1 && (c.keys[0] === 'enter' || c.keys[0] === 'return'));
+  if (isEnterKey && isMessagingContext(c.appText)) return { ask: true, reason: 'send_message' };
+
+  const isCtrlEnter = (a === 'keys.chord' || c.keys.length > 1)
+    && (c.keys.includes('ctrl') || c.keys.includes('control') || c.keys.includes('cmd') || c.keys.includes('meta'))
+    && (c.keys.includes('enter') || c.keys.includes('return'));
+  if (isCtrlEnter) return { ask: true, reason: 'send_message' };
 
   return { ask: false, reason: '' };
 }
 
+// Public single decision function: needsApproval(action, context) -> boolean.
+function needsApproval(action, context = {}) {
+  return classifyApproval(action, context).ask;
+}
+
+function classifyPermission(req = {}) {
+  return classifyApproval(req);
+}
+
 function requiresUserApproval(req) {
-  return classifyPermission(req || {}).ask;
+  return needsApproval(req);
 }
 
 function createConsentManager({ db = null, notify = () => {}, timeoutMs = 45000, now = () => Date.now(), promptAll = false } = {}) {
@@ -145,7 +178,7 @@ function createConsentManager({ db = null, notify = () => {}, timeoutMs = 45000,
       return Promise.resolve({ allowed: false, id: entry.id, reason: 'cancelled' });
     }
     // Single policy: auto-allow & log everything except (a) closing a browser and (b) sending a message/email.
-    if (!promptAll && !perm.ask) {
+    if (!promptAll && !needsApproval({ ...req, action, summary, detail, payload })) {
       logDecision(entry.action, entry.summary, 'auto_allowed', 'auto');
       notify({ type: 'action_logged', ...entry, allowed: true, reason: 'auto_allowed' });
       return Promise.resolve({ allowed: true, id: entry.id, reason: 'auto_allowed', auto: true });
@@ -201,17 +234,14 @@ function createConsentManager({ db = null, notify = () => {}, timeoutMs = 45000,
 
   return {
     request, respond, cancelAll, listPending, getActionLog,
-    classifyPermission, requiresUserApproval, parseApprovalReply,
-    RISK_LEVEL
+    classifyPermission, requiresUserApproval, needsApproval, parseApprovalReply
   };
 }
 
 module.exports = {
   createConsentManager,
   classifyPermission,
+  needsApproval,
   requiresUserApproval,
-  parseApprovalReply,
-  isBrowserName,
-  isMessagingContext,
-  RISK_LEVEL
+  parseApprovalReply
 };

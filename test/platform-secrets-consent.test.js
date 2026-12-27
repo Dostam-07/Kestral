@@ -139,7 +139,7 @@ test('consent manager supports allow, deny, timeout auto-deny, and kill-switch c
     clearTimeout(keepAlive);
   }
 
-  const p4 = cm.request({ action: 'keys.chord', summary: 'Press Ctrl+W', targetWindowTitle: 'Google Chrome', payload: { keys: ['ctrl', 'w'] } });
+  const p4 = cm.request({ action: 'close_app', summary: 'Close Firefox', app: 'firefox' });
   assert.equal(cm.cancelAll('kill_switch'), 1);
   const r4 = await p4;
   assert.equal(r4.allowed, false);
@@ -164,9 +164,9 @@ test('stop phrases, bare-domain open, and send/close-only approval policy work c
   assert.equal(requiresUserApproval({ action: 'lock', summary: 'Lock screen' }), false);
 
   // ONLY (a) closing a browser and (b) sending a message/email ask
-  assert.equal(requiresUserApproval({ action: 'close_tab', summary: 'Close tab' }), true);
+  assert.equal(requiresUserApproval({ action: 'close_tab', summary: 'Close tab' }), false);
   assert.equal(requiresUserApproval({ action: 'close_app', summary: 'Close Chrome', app: 'chrome' }), true);
-  assert.equal(requiresUserApproval({ action: 'keys.chord', summary: 'Press shortcut: ctrl+w', targetWindowTitle: 'Google Chrome', payload: { keys: ['ctrl', 'w'] } }), true);
+  assert.equal(requiresUserApproval({ action: 'keys.chord', summary: 'Press shortcut: ctrl+w', targetWindowTitle: 'Google Chrome', payload: { keys: ['ctrl', 'w'] } }), false);
   assert.equal(requiresUserApproval({ action: 'keys.chord', summary: 'Press shortcut: alt+f4', targetWindowTitle: 'Microsoft Edge', payload: { keys: ['alt', 'f4'] } }), true);
   assert.equal(requiresUserApproval({ action: 'keys.chord', summary: 'Press shortcut: ctrl+enter', payload: { keys: ['ctrl', 'enter'] } }), true);
   assert.equal(requiresUserApproval({ action: 'keys.press', summary: 'Press Enter', targetWindowTitle: 'WhatsApp', payload: { key: 'enter' } }), true);

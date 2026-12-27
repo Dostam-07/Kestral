@@ -22,6 +22,8 @@ public class KestrelWinEnum {
 "@
 [void][KestrelWinEnum]::SetProcessDPIAware()
 $fg = [KestrelWinEnum]::GetForegroundWindow()
+$procMap = @{}
+try { Get-Process | ForEach-Object { $procMap[[int]$_.Id] = [string]$_.ProcessName } } catch { }
 $list = New-Object System.Collections.ArrayList
 $cb = [KestrelWinEnum+EnumProc]{
   param($h, $l)
@@ -38,8 +40,7 @@ $cb = [KestrelWinEnum+EnumProc]{
     if ($w -lt 40 -or $hh -lt 30) { return $true }
     $procId = [uint32]0
     [void][KestrelWinEnum]::GetWindowThreadProcessId($h, [ref]$procId)
-    $proc = ''
-    try { $proc = (Get-Process -Id ([int]$procId) -ErrorAction Stop).ProcessName } catch { }
+    $proc = [string]$procMap[[int]$procId]
     [void]$list.Add(@{ hwnd = $h.ToInt64(); title = $sb.ToString(); process = $proc; x = $r.Left; y = $r.Top; width = $w; height = $hh; foreground = ($h -eq $fg) })
   } catch { }
   return $true

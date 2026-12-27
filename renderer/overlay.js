@@ -591,7 +591,7 @@ beacon.on('specialist:changed', (d) => {
   if (d && specChip) specChip.textContent = d.shortLabel || String(d.label || 'General').split(' ')[0];
 });
 beacon.on('beacon:layout', applyLayoutState);
-beacon.on('key-expiry:report', (report) => {
+beacon.on('keys:expiry-report', (report) => {
   if (!keyWarnDot || !report || !report.summary) return;
   const s = report.summary;
   const crit = (s.expired || 0) + (s.missing || 0) + (s.malformed || 0);
@@ -806,3 +806,39 @@ beacon.settingsGet().then((r) => {
 beacon.status().then((r) => {
   if (r.ok && r.data.aiReady) btn.title = 'Kestrel ready (' + r.data.provider + ')';
 }).catch(() => {});
+
+// Approval prompt next to the companion. Accepts a click, Y/N, Enter or Escape.
+let activeConsentId = null;
+function renderConsentPrompt(e) {
+  const bar = document.getElementById('consent-bar');
+  if (!bar) return;
+  if (e && e.type === 'request') {
+    activeConsentId = e.id;
+    document.getElementById('consent-cat').textContent = e.category || 'Permission needed';
+    document.getElementById('consent-summary').textContent = e.summary || 'Allow this action?';
+    document.getElementById('consent-detail').textContent = e.detail || '';
+    bar.classList.remove('hidden');
+    try { if (typeof showBubble === 'function') showBubble(e.summary || 'Permission needed'); } catch { /* ignore */ }
+  } else if (e && e.type === 'resolved') {
+    if (!activeConsentId || e.id === activeConsentId) {
+      activeConsentId = null;
+      bar.classList.add('hidden');
+    }
+  }
+}
+function answerConsent(allow) {
+  if (!activeConsentId) return;
+  const id = activeConsentId;
+  activeConsentId = null;
+  document.getElementById('consent-bar').classList.add('hidden');
+  try { beacon.consentRespond(id, !!allow).catch(() => {}); } catch { /* ignore */ }
+}
+beacon.on('consent:event', renderConsentPrompt);
+document.getElementById('consent-allow').addEventListener('click', () => answerConsent(true));
+document.getElementById('consent-deny').addEventListener('click', () => answerConsent(false));
+document.addEventListener('keydown', (e) => {
+  if (!activeConsentId) return;
+  const k = (e.key || '').toLowerCase();
+  if (k === 'y' || k === 'enter') { e.preventDefault(); answerConsent(true); }
+  else if (k === 'n' || k === 'escape') { e.preventDefault(); answerConsent(false); }
+}, true);

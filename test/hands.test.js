@@ -95,8 +95,8 @@ test('hands requires consent for browser-close/send, auto-logs typing, enforces 
     spawnImpl: sp.spawnImpl,
     adapter: { isWayland: false, getFocusedControl: async () => ({ ok: true, isPassword: false }), getIdleMs: async () => 2000, getWindows: async () => ({ ok: true, foreground: { title: 'Chrome' } }), findBin: () => null }
   });
-  // Closing a browser MUST ask and respect denial.
-  const rDeny = await handsDeny.execute({ op: 'keys.chord', keys: ['ctrl', 'w'] }, { targetWindowTitle: 'Google Chrome' });
+  // Closing a browser window MUST ask and respect denial (a single tab does not ask).
+  const rDeny = await handsDeny.execute({ op: 'keys.chord', keys: ['alt', 'f4'] }, { targetWindowTitle: 'Google Chrome' });
   assert.equal(rDeny.ok, false);
   assert.equal(rDeny.reason, 'denied');
   assert.equal(sp.calls.length, 0);

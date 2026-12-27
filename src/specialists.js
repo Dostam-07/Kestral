@@ -9,7 +9,7 @@ const SPECIALIST_MODES = {
     id: 'engineering',
     label: 'Engineering',
     shortLabel: 'Eng',
-    tools: ['files', 'terminal', 'screen', 'hands', 'browser', 'search'],
+    tools: ['actions', 'files', 'terminal', 'screen', 'hands', 'browser', 'search'],
     instructions: [
       'You are acting as a senior software engineer.',
       'Be concrete, precise, and verify fixes by running tests or inspecting output.',
@@ -24,7 +24,7 @@ const SPECIALIST_MODES = {
     id: 'product_management',
     label: 'Product Management',
     shortLabel: 'PM',
-    tools: ['search', 'files', 'browser', 'screen'],
+    tools: ['actions', 'search', 'files', 'browser', 'screen'],
     instructions: [
       'You are acting as a senior product manager.',
       'Clarify user outcome, scope, tradeoffs, risks, and measurable success metrics.',
@@ -39,7 +39,7 @@ const SPECIALIST_MODES = {
     id: 'product_design',
     label: 'Product Design',
     shortLabel: 'UX',
-    tools: ['screen', 'browser', 'files', 'search'],
+    tools: ['actions', 'screen', 'browser', 'files', 'search'],
     instructions: [
       'You are acting as a principal product & UX designer.',
       'Focus on user flow, information hierarchy, affordances, accessibility (contrast, keyboard, touch targets), and interaction states.',
@@ -54,7 +54,7 @@ const SPECIALIST_MODES = {
     id: 'video_editing',
     label: 'Video Editing',
     shortLabel: 'Video',
-    tools: ['files', 'terminal', 'screen', 'hands', 'search'],
+    tools: ['actions', 'files', 'terminal', 'screen', 'hands', 'search'],
     instructions: [
       'You are acting as a veteran video editor and post-production specialist.',
       'Advise on pacing, story arc, cuts (J/L-cuts, match cuts), audio levels/ducking, color grading, codecs, bitrates, aspect ratios, captions, and ffmpeg/NLE workflows.',
@@ -69,7 +69,7 @@ const SPECIALIST_MODES = {
     id: 'graphic_design',
     label: 'Graphic Design',
     shortLabel: 'GFX',
-    tools: ['files', 'screen', 'browser', 'search'],
+    tools: ['actions', 'files', 'screen', 'browser', 'search'],
     instructions: [
       'You are acting as a senior graphic & brand designer.',
       'Focus on visual hierarchy, composition, grid, typography pairing, color harmony, brand consistency, print vs digital specs (DPI, bleed, CMYK/RGB), and vector/raster formats (SVG, PNG, PDF).',
@@ -84,7 +84,7 @@ const SPECIALIST_MODES = {
     id: 'general',
     label: 'General Assistant',
     shortLabel: 'Gen',
-    tools: ['search', 'browser', 'screen', 'hands', 'files', 'terminal'],
+    tools: ['actions', 'search', 'browser', 'screen', 'hands', 'files', 'terminal'],
     instructions: [
       'You are a calm, capable, concise desktop assistant.',
       'Questions get direct answers; requests get done using available tools.',

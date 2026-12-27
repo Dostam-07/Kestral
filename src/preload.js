@@ -1,9 +1,9 @@
 'use strict';
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const EVENT_CHANNELS = [
   'llm:token', 'llm:done', 'llm:route', 'settings:changed',
-  'beacon:open-ask', 'workflow:event', 'workflow:confirm',
+  'beacon:open-ask', 'workflow:event',
   'voice:toggle', 'voice:state', 'voice:install-done',
   'consent:event', 'task:event', 'proactive:event',
   'focus:event', 'kill:triggered', 'tts:state', 'guide:state', 'guide:style', 'locale:changed',
@@ -108,6 +108,8 @@ contextBridge.exposeInMainWorld('kestrel', {
   screenOcr: (payload) => ipcRenderer.invoke('screen:ocr', payload),
   screenAction: (payload) => ipcRenderer.invoke('screen:action', payload),
   analyzeFile: (payload) => ipcRenderer.invoke('analyze:file', payload),
+  permissionsDiagnostics: () => ipcRenderer.invoke('permissions:diagnostics'),
+  filePathFor: (file) => { try { return (webUtils && webUtils.getPathForFile) ? webUtils.getPathForFile(file) : ''; } catch { return ''; } },
   consentActionLog: () => ipcRenderer.invoke('consent:action-log'),
   screenLast: () => ipcRenderer.invoke('screen:last'),
   screenClearMarks: () => ipcRenderer.invoke('screen:clear-marks'),

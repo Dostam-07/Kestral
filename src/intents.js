@@ -506,7 +506,7 @@ async function executeIntent(d, system, ctx = {}) {
         if (!op) throw new Error('No automation mapping for ' + d.intent);
         const res = await system.hands.execute(op, { signal: ctx.signal });
         if (!res.ok) return { ...base, ok: false, executed: false, refused: !!res.refused, reason: res.reason, message: res.error || 'Refused.' };
-        return { ...base, ok: true, executed: true, supported: true, message: 'Done: ' + d.intent.replace(/_/g, ' ') + '.' };
+        return { ...base, ok: true, executed: true, supported: true, verified: res.verified !== false, message: 'Done: ' + d.intent.replace(/_/g, ' ') + '.' };
       } catch (e) {
         return { ...base, ok: false, executed: false, error: String((e && e.message) || e), message: 'Action failed: ' + ((e && e.message) || e) };
       }
@@ -517,21 +517,23 @@ async function executeIntent(d, system, ctx = {}) {
   try {
     switch (d.intent) {
       case 'open_app': {
-        if (ctx.confirm && !(await ctx.confirm({ action: 'open_app', app: d.app.name }))) return { ...base, ok: false, cancelled: true, executed: false, message: 'Cancelled.' };
         if (!system.openApp) throw new Error('opening applications is not available');
-        await system.openApp(d.app.name);
-        return { ...base, ok: true, executed: true, message: 'Opened ' + d.app.name + '.' };
+        const res = await system.openApp(d.app.name);
+        if (res && res.cancelled) return { ...base, ok: false, cancelled: true, executed: false, verified: false, reason: res.reason, message: res.error || 'Cancelled.' };
+        if (res && res.ok === false) return { ...base, ok: false, executed: false, verified: false, error: res.error || res.message || 'Could not open app', message: res.message || res.error || ('Could not open ' + d.app.name + '.') };
+        return { ...base, ok: true, executed: true, verified: res && res.verified !== undefined ? !!res.verified : true, message: (res && res.message) || ('Opened ' + d.app.name + '.') };
       }
       case 'open_site': {
         if (!system.openUrl) throw new Error('opening URLs is not available');
-        await system.openUrl(d.url);
-        return { ...base, ok: true, executed: true, url: d.url, message: 'Opened ' + d.url + '.' };
+        const res = await system.openUrl(d.url);
+        if (res && res.cancelled) return { ...base, ok: false, cancelled: true, executed: false, message: res.error || 'Cancelled.' };
+        return { ...base, ok: (res && res.ok !== false), executed: true, verified: res && res.verified !== undefined ? !!res.verified : undefined, url: d.url, message: (res && res.message) || ('Opened ' + d.url + '.'), error: res && res.ok === false ? (res.error || 'Could not open URL') : undefined };
       }
       case 'web_search': {
         if (!system.openUrl) throw new Error('opening URLs is not available');
         const url = d.url || ('https://www.google.com/search?q=' + encodeURIComponent(d.query || d.text || ''));
-        await system.openUrl(url);
-        return { ...base, ok: true, executed: true, url, message: 'Searching for "' + (d.query || d.text) + '".' };
+        const res = await system.openUrl(url);
+        return { ...base, ok: (res && res.ok !== false), executed: true, verified: res && res.verified !== undefined ? !!res.verified : undefined, url, message: (res && res.message) || ('Searching for "' + (d.query || d.text) + '".'), error: res && res.ok === false ? (res.error || 'Could not open search') : undefined };
       }
       case 'screenshot': {
         if (!system.screenshot) throw new Error('screenshots are not available');
@@ -539,9 +541,6 @@ async function executeIntent(d, system, ctx = {}) {
         return { ...base, ok: true, executed: true, file, message: file ? 'Saved screenshot ' + file : 'Screenshot taken.' };
       }
       case 'volume_up': case 'volume_down': case 'mute': case 'lock': {
-        if (d.intent === 'lock' && ctx.confirm && !(await ctx.confirm({ action: 'lock', summary: 'Lock the computer' }))) {
-          return { ...base, ok: false, cancelled: true, executed: false, message: 'Cancelled locking the computer.' };
-        }
         if (!system.systemAction) throw new Error('system actions are not available');
         await system.systemAction(d.intent);
         const msg = { volume_up: 'Volume up.', volume_down: 'Volume down.', mute: 'Sound muted or unmuted.', lock: 'Computer locked.' }[d.intent];
@@ -549,8 +548,10 @@ async function executeIntent(d, system, ctx = {}) {
       }
       case 'open_folder': {
         if (!system.openFolder) throw new Error('opening folders is not available');
-        await system.openFolder(d.folder);
-        return { ...base, ok: true, executed: true, folder: d.folder, message: 'Opened the ' + d.folder + ' folder.' };
+        const res = await system.openFolder(d.folder);
+        if (res && res.cancelled) return { ...base, ok: false, cancelled: true, executed: false, message: res.error || 'Cancelled.' };
+        if (res && res.ok === false) return { ...base, ok: false, executed: false, error: res.error, message: res.error || ('Could not open the ' + d.folder + ' folder.') };
+        return { ...base, ok: true, executed: true, verified: res && res.verified !== undefined ? !!res.verified : undefined, folder: d.folder, message: (res && res.message) || ('Opened the ' + d.folder + ' folder.') };
       }
       case 'brief': {
         if (!system.brief) throw new Error('the brief is not available');
@@ -571,11 +572,6 @@ async function executeIntent(d, system, ctx = {}) {
         if (!system.lookAtScreen) throw new Error('screen analysis is not available');
         const result = await system.lookAtScreen(d.focus);
         return { ...base, ok: true, executed: true, toolResult: result, message: 'Screen analyzed.' };
-      }
-      case 'open_app': {
-        if (!system.openApp) throw new Error('opening applications is not available');
-        await system.openApp(d.appName);
-        return { ...base, ok: true, executed: true, message: 'Opened ' + (d.appName || '') + '.' };
       }
       case 'get_time': {
         if (!system.getTime) throw new Error('time service is not available');

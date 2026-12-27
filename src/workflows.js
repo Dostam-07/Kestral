@@ -109,9 +109,10 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
   }
 
   // Execute bound steps from index; checkpoint after each step.
-  async function execute(runId, workflow, steps, startIndex, { signal, approve, events } = {}) {
+  async function execute(runId, workflow, steps, startIndex, { signal, events } = {}) {
     const state = loadState();
     const cp = state[runId] || { runId, workflowId: workflow.id, index: startIndex, results: [], status: 'running', startedAt: now() };
+    cp.steps = steps;
     const emit = (e) => { if (events) events(e); };
     let lastResult = cp.results[cp.results.length - 1] || null;
     for (let i = startIndex; i < steps.length; i++) {
@@ -124,21 +125,16 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
       let res;
       try {
         if (step.op === 'open') {
+          // Policy lives in consent.js: open never asks; executeCommand/executor logs it.
           const openCmd = parseCommand('open ' + step.target);
-          if (openCmd && openCmd.action === 'open_app' && approve && !(await approve({ runId, index: i, op: 'open_app', app: openCmd.app, target: openCmd.app }))) {
-            res = { ok: false, cancelled: true, error: 'Not approved' };
-          } else {
-            res = await require('./commands').executeCommand(openCmd, system, {});
-          }
+          res = await require('./commands').executeCommand(openCmd, system, {});
         }
         else if (step.op === 'wait') { await waitAbortable(Number(step.ms), signal); res = { ok: true, action: 'wait' }; }
         else if (step.op === 'screenshot') res = await require('./commands').executeCommand({ action: 'screenshot' }, system, {});
         else if (step.op === 'copy') {
-          if (!approve || !(await approve({ runId, index: i, op: 'copy', text: step.text }))) { res = { ok: false, cancelled: true, error: 'Not approved' }; }
-          else res = await require('./commands').executeCommand({ action: 'copy', text: step.text }, system, {});
+          res = await require('./commands').executeCommand({ action: 'copy', text: step.text }, system, {});
         } else if (step.op === 'ask') {
-          if (!approve || !(await approve({ runId, index: i, op: 'ask', prompt: step.prompt }))) res = { ok: false, cancelled: true, error: 'Not approved' };
-          else if (!ask) res = { ok: false, error: 'AI is not available' };
+          if (!ask) res = { ok: false, error: 'AI is not available' };
           else { const text = await ask(step.prompt, { signal }); res = { ok: typeof text === 'string' && text.length > 0, action: 'ask', text }; }
         } else if (step.op === 'expect') {
           res = await verify(step, lastResult);
@@ -206,7 +202,8 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
     if (cp.status === 'done') return { ok: true, runId, results: cp.results, alreadyDone: true };
     const wf = get(cp.workflowId);
     if (!wf) return { ok: false, error: 'Workflow for this run no longer exists' };
-    return execute(runId, wf, wf.steps, cp.index, opts);
+    const steps = Array.isArray(cp.steps) && cp.steps.length ? cp.steps : wf.steps;
+    return execute(runId, wf, steps, cp.index, opts);
   }
 
   function runState(runId) { return loadState()[runId] || null; }

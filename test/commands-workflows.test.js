@@ -41,14 +41,13 @@ test('executeCommand runs through the system adapter without AI', async () => {
   };
   const r1 = await executeCommand(parseCommand('open https://example.com'), system);
   const r2 = await executeCommand(parseCommand('launch notepad'), system);
-  const r3 = await executeCommand(parseCommand('copy secret'), system, { confirm: async () => false });
+  const r3 = await executeCommand(parseCommand('copy secret'), system);
   const r4 = await executeCommand(parseCommand('screenshot'), system);
   assert.equal(r1.ok, true);
   assert.equal(r2.ok, true);
-  assert.equal(r3.ok, false);
-  assert.equal(r3.cancelled, true);
+  assert.equal(r3.ok, true);
   assert.equal(r4.file, '/tmp/shot.png');
-  assert.deepEqual(called, [['url', 'https://example.com'], ['app', 'notepad']]);
+  assert.deepEqual(called, [['url', 'https://example.com'], ['app', 'notepad'], ['copy', 'secret']]);
 });
 
 test('executeCommand reports adapter errors and invalid commands', async () => {
@@ -135,17 +134,16 @@ test('expect fails when the previous step did not succeed and run stops there', 
   assert.equal(wf.runState(r.runId).status, 'failed');
 });
 
-test('without approval a consequential step is skipped and recorded as cancelled', async () => {
+test('workflows run without a separate approval gate (single policy lives in consent.js)', async () => {
   const dir = tmp();
   const sys = fakeSystem();
   const wf = createWorkflows({ file: path.join(dir, 'wf.json'), stateFile: path.join(dir, 'runs.json'), system: sys });
   const w = wf.save({ name: 'guarded', steps: [{ op: 'copy', text: 'private' }] });
   const asked = [];
   const r = await wf.run(w.id, {}, { approve: async (req) => { asked.push(req.op); return false; } });
-  assert.equal(r.ok, false);
-  assert.equal(r.cancelled, true);
-  assert.deepEqual(asked, ['copy']);
-  assert.equal(sys.state.clipboard, '');
+  assert.equal(r.ok, true);
+  assert.deepEqual(asked, []);
+  assert.equal(sys.state.clipboard, 'private');
 });
 
 test('cancel stops a running workflow and resume continues from the checkpoint', async () => {

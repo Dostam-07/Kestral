@@ -5,7 +5,8 @@ const CHANNELS = [
   'llm:token', 'llm:done', 'llm:route', 'beacon:open-ask', 'beacon:layout', 'beacon:docked',
   'beacon:bubble', 'beacon:corner', 'task:event', 'kill:triggered', 'voice:toggle', 'guide:style',
   'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'settings:changed',
-  'realtime:event', 'realtime:audio', 'realtime:transcript', 'key-expiry:report', 'perch:meeting'
+  'realtime:event', 'realtime:audio', 'realtime:transcript', 'keys:expiry-report', 'perch:meeting',
+  'consent:event'
 ];
 
 contextBridge.exposeInMainWorld('beacon', {
@@ -28,6 +29,7 @@ contextBridge.exposeInMainWorld('beacon', {
   taskPlanRun: (payload) => ipcRenderer.invoke('task:plan-run', payload),
   ttsStop: () => ipcRenderer.invoke('tts:stop'),
   killSwitch: (reason) => ipcRenderer.invoke('app:kill', reason),
+  consentRespond: (id, allow) => ipcRenderer.invoke('consent:respond', { id, allow }),
   openDashboard: () => ipcRenderer.invoke('app:open-dashboard'),
   setCorner: (corner) => ipcRenderer.invoke('beacon:set-corner', corner),
   moveBy: (dx, dy) => ipcRenderer.invoke('beacon:move-by', { dx, dy }),

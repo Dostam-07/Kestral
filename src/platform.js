@@ -118,21 +118,169 @@ function createPlatformAdapter({
     return { ok: true, app: clean, platform };
   }
 
+  // Launch a discovered app entry (Start Menu .lnk, Store/UWP appId, .app bundle, .desktop).
+  async function openAppTarget(entry = {}) {
+    const target = String(entry.target || '').trim();
+    const appId = String(entry.appId || '').trim();
+    if (!target && !appId) throw new Error('No launch target for app.');
+    const safeEnv = {};
+    for (const [k, v] of Object.entries(env)) {
+      if (!/(API_KEY|SECRET|TOKEN|PASSWORD)$/i.test(k)) safeEnv[k] = v;
+    }
+    if (platform === 'win32') {
+      const shellTarget = appId ? ('shell:AppsFolder\\' + appId) : target;
+      if (/^shell:AppsFolder\\.+/i.test(shellTarget)) {
+        const r = await runCmd('explorer.exe', [shellTarget], { spawnImpl, timeoutMs: 8000 });
+        // explorer.exe often exits 1 even when it opens the app; treat spawn as success.
+        if (r.code === -1 && r.stderr && /ENOENT|not found/i.test(r.stderr)) throw new Error('Could not open ' + (entry.name || target) + ': explorer.exe unavailable.');
+        return { ok: true, app: entry.name || shellTarget, target: shellTarget, platform };
+      }
+      const ps = 'try { Start-Process -FilePath $env:LAUNCH_TARGET -ErrorAction Stop } catch { Write-Error $_.Exception.Message; exit 1 }';
+      const r = await runCmd(winPowerShellExe(), ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        env: { ...safeEnv, LAUNCH_TARGET: target }, spawnImpl, timeoutMs: 10000
+      });
+      if (r.code !== 0) throw new Error('Could not open ' + (entry.name || target) + ': ' + String(r.stderr || '').trim().slice(0, 160));
+      return { ok: true, app: entry.name || target, target, platform };
+    }
+    if (platform === 'darwin') {
+      const args = /\.app$/i.test(target) ? ['-a', target] : [target];
+      const r = await runCmd('open', args, { env: safeEnv, spawnImpl, timeoutMs: 10000 });
+      if (r.code !== 0) throw new Error('Could not open ' + (entry.name || target) + ': ' + String(r.stderr || '').trim().slice(0, 160));
+      return { ok: true, app: entry.name || target, target, platform };
+    }
+    if (/\.desktop$/i.test(target)) {
+      const id = require('path').basename(target, '.desktop');
+      const r = await runCmd('gtk-launch', [id], { env: safeEnv, spawnImpl, timeoutMs: 10000 });
+      if (r.code !== 0) throw new Error('Could not open ' + (entry.name || id) + ': ' + String(r.stderr || '').trim().slice(0, 160));
+      return { ok: true, app: entry.name || id, target, platform };
+    }
+    const child = spawnImpl(target, [], { env: safeEnv, detached: true, stdio: 'ignore' });
+    if (child && typeof child.on === 'function') child.on('error', () => {});
+    if (child && typeof child.unref === 'function') child.unref();
+    return { ok: true, app: entry.name || target, target, platform };
+  }
+
+  // Bring a specific window to the foreground.
+  async function focusWindow({ hwnd = 0, title = '', process: proc = '', app = '' } = {}) {
+    if (platform === 'win32') {
+      const ps = [
+        'Add-Type @"',
+        'using System; using System.Runtime.InteropServices; public class KFocus {',
+        '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);',
+        '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);',
+        '}',
+        '"@',
+        '$p = $null',
+        'if ([int]$env:FOCUS_HWND -gt 0) { $p = Get-Process | Where-Object { $_.MainWindowHandle -eq [int]$env:FOCUS_HWND } | Select-Object -First 1 }',
+        'if (-not $p -and $env:FOCUS_TITLE) { $p = Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle -like ("*" + $env:FOCUS_TITLE + "*") } | Select-Object -First 1 }',
+        'if (-not $p -and $env:FOCUS_PROC) { $pn = $env:FOCUS_PROC -replace "\.exe$", ""; $p = Get-Process | Where-Object { $_.ProcessName -ieq $pn } | Select-Object -First 1 }',
+        'if (-not $p) { @{ok=$false;error="window not found"} | ConvertTo-Json -Compress; exit 0 }',
+        '$h = [IntPtr]$p.MainWindowHandle',
+        '[KFocus]::ShowWindow($h, 9) | Out-Null',
+        '[KFocus]::SetForegroundWindow($h) | Out-Null',
+        'Start-Sleep -Milliseconds 120',
+        '@{ok=$true; hwnd=[int64]$p.MainWindowHandle; title=[string]$p.MainWindowTitle} | ConvertTo-Json -Compress'
+      ].join('; ');
+      const r = await runCmd(winPowerShellExe(), ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        env: { ...env, FOCUS_HWND: String(Number(hwnd) || 0), FOCUS_TITLE: String(title || ''), FOCUS_PROC: String(proc || '') },
+        spawnImpl, timeoutMs: 8000
+      });
+      const line = String(r.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('{')).pop();
+      if (line) { try { return JSON.parse(line); } catch { /* fall through */ } }
+      return { ok: false, error: (r.stderr || 'focus failed').trim().slice(0, 160) };
+    }
+    if (platform === 'darwin') {
+      const name = String(app || title || proc || '').trim();
+      if (!name) return { ok: false, error: 'No app name to focus.' };
+      const r = await runCmd('osascript', ['-e', 'tell application ' + JSON.stringify(name) + ' to activate'], { spawnImpl, timeoutMs: 6000 });
+      return r.code === 0 ? { ok: true, app: name, platform } : { ok: false, error: (r.stderr || 'focus failed').trim().slice(0, 160) };
+    }
+    if (isWayland) return { ok: false, error: 'Focusing windows is not supported under Wayland.' };
+    if (hwnd && findBinImpl('wmctrl')) {
+      const r = await runCmd('wmctrl', ['-ia', '0x' + Number(hwnd).toString(16)], { spawnImpl, timeoutMs: 5000 });
+      if (r.code === 0) return { ok: true, hwnd, platform };
+    }
+    if (title && findBinImpl('xdotool')) {
+      const r = await runCmd('xdotool', ['search', '--name', title, 'windowactivate'], { spawnImpl, timeoutMs: 5000 });
+      if (r.code === 0) return { ok: true, title, platform };
+    }
+    return { ok: false, error: 'Could not focus window on Linux (requires wmctrl or xdotool).' };
+  }
+
+  // Reveal a file in the OS file manager (Explorer selects it, Finder reveals it).
+  async function revealPath(p) {
+    const target = path.resolve(String(p || ''));
+    if (!fs.existsSync(target)) throw new Error('File does not exist: ' + target);
+    if (platform === 'win32') {
+      const child = spawnImpl('explorer.exe', ['/select,', target], { env, detached: true, stdio: 'ignore' });
+      if (child && typeof child.on === 'function') child.on('error', () => {});
+      if (child && typeof child.unref === 'function') child.unref();
+      return { ok: true, path: target, platform };
+    }
+    if (platform === 'darwin') {
+      const r = await runCmd('open', ['-R', target], { spawnImpl, timeoutMs: 6000 });
+      return r.code === 0 ? { ok: true, path: target, platform } : { ok: false, error: (r.stderr || 'open -R failed').trim().slice(0, 160) };
+    }
+    const r = await runCmd('xdg-open', [path.dirname(target)], { spawnImpl, timeoutMs: 6000 });
+    return r.code === 0 ? { ok: true, path: target, platform } : { ok: false, error: (r.stderr || 'xdg-open failed').trim().slice(0, 160) };
+  }
+
+  async function audioInputDevices() {
+    if (platform === 'win32') {
+      const ps = 'try { $d = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPClass -eq "AudioEndpoint" } | Select-Object -ExpandProperty Name); @{ ok = $true; devices = $d } | ConvertTo-Json -Compress } catch { @{ ok = $false; error = [string]$_.Exception.Message } | ConvertTo-Json -Compress }';
+      const r = await runCmd(winPowerShellExe(), ['-NoProfile', '-NonInteractive', '-Command', ps], { spawnImpl, timeoutMs: 8000 });
+      const line = String(r.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('{')).pop();
+      if (line) { try { return JSON.parse(line); } catch { /* fall through */ } }
+      return { ok: false, devices: [], error: (r.stderr || 'audio device query failed').trim().slice(0, 160) };
+    }
+    if (platform === 'linux') {
+      if (findBinImpl('arecord')) {
+        const r = await runCmd('arecord', ['-l'], { spawnImpl, timeoutMs: 4000 });
+        const devices = String(r.stdout || '').split(/\r?\n/).filter((l) => /card \d+|device \d+/i.test(l));
+        return { ok: r.code === 0, devices, error: r.code === 0 ? '' : (r.stderr || 'arecord failed').trim().slice(0, 160) };
+      }
+      if (findBinImpl('pactl')) {
+        const r = await runCmd('pactl', ['list', 'short', 'sources'], { spawnImpl, timeoutMs: 4000 });
+        const devices = String(r.stdout || '').split(/\r?\n/).filter(Boolean);
+        return { ok: r.code === 0, devices, error: r.code === 0 ? '' : (r.stderr || 'pactl failed').trim().slice(0, 160) };
+      }
+      return { ok: false, devices: [], error: 'Install arecord or pactl to test the microphone on Linux.' };
+    }
+    return { ok: true, devices: ['system'], error: '' };
+  }
+
   async function closeApp(name) {
     const clean = String(name || '').trim();
     if (!APP_NAME_RE.test(clean)) throw new Error('Invalid application name.');
     if (platform === 'win32') {
       const target = clean.replace(/\.exe$/i, '');
       // Try graceful CloseMainWindow first (respects unsaved work prompts), fallback only if needed.
-      const ps = '$name = $env:CLOSE_APP_NAME; $procs = Get-Process | Where-Object { $_.ProcessName -ieq $name -or ($_.MainWindowTitle -and $_.MainWindowTitle -like ("*" + $name + "*")) }; if (-not $procs) { Write-Output "NOT_FOUND"; exit 0 }; $closed = 0; foreach ($p in $procs) { if ($p.CloseMainWindow()) { $closed++ } }; Write-Output ("CLOSED:" + $closed)';
+      const ps = '$name = $env:CLOSE_APP_NAME; $procs = Get-Process | Where-Object { $_.ProcessName -ieq $name -or ($_.MainWindowTitle -and $_.MainWindowTitle -like ("*" + $name + "*")) }; if (-not $procs) { Write-Output "NOT_FOUND"; exit 0 }; $closed = 0; $ids = @(); foreach ($p in $procs) { if ($p.MainWindowHandle -ne 0) { $ids += $p.Id; try { if ($p.CloseMainWindow()) { $closed++ } } catch { } } }; Write-Output ("CLOSED:" + $closed + ":" + ($ids -join ","))';
       const r = await runCmd(winPowerShellExe(), ['-NoProfile', '-NonInteractive', '-Command', ps], {
         env: { ...env, CLOSE_APP_NAME: target }, spawnImpl, timeoutMs: 10000
       });
       const out = String(r.stdout || '').trim();
       if (out.includes('NOT_FOUND')) return { ok: false, app: clean, error: clean + ' is not running.' };
-      if (out.includes('CLOSED:0')) {
-        const k = await runCmd('taskkill', ['/IM', target + '.exe', '/T'], { spawnImpl, timeoutMs: 8000 });
-        return k.code === 0 ? { ok: true, app: clean, platform } : { ok: false, app: clean, error: 'Could not close ' + clean + '.' };
+      const mClose = /CLOSED:(\d+)(?::([\d,]*))?/.exec(out);
+      const closedCount = mClose ? Number(mClose[1]) : 0;
+      if (closedCount === 0) {
+        // Graceful close was refused (some Electron/Chromium apps need a forced close).
+        // Try taskkill by the matched process names and PIDs instead of the friendly app name.
+        const pids = ((mClose && mClose[2]) || '').split(',').map((s) => s.trim()).filter(Boolean);
+        let killed = false;
+        if (pids.length) {
+          for (const pid of pids) {
+            const k = await runCmd('taskkill', ['/PID', pid, '/T', '/F'], { spawnImpl, timeoutMs: 8000 });
+            if (k.code === 0) killed = true;
+          }
+        }
+        if (!killed) {
+          // Last resort: match the friendly target against common process names.
+          const exeCandidates = [target + '.exe'];
+          const k2 = await runCmd('taskkill', ['/IM', exeCandidates[0], '/T', '/F'], { spawnImpl, timeoutMs: 8000 });
+          killed = k2.code === 0;
+        }
+        return killed ? { ok: true, app: clean, platform } : { ok: false, app: clean, error: 'Could not close ' + clean + '.' };
       }
       return { ok: true, app: clean, platform };
     }
@@ -371,7 +519,8 @@ function createPlatformAdapter({
         '  $c = $el.Current',
         '  $t = ([string]$c.ControlType.ProgrammaticName).Replace("ControlType.", "")',
         '  $n = if ($c.IsPassword) { "[password field]" } else { [string]$c.Name }',
-        '  @{ ok=$true; type=$t; name=$n.Substring(0, [Math]::Min(100, $n.Length)); automationId=[string]$c.AutomationId; isPassword=[bool]$c.IsPassword; windowTitle="" } | ConvertTo-Json -Compress',
+        '  $val = ""; if (-not $c.IsPassword) { try { $vp = $el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern); $val = [string]$vp.Current.Value } catch {} }',
+        '  @{ ok=$true; type=$t; name=$n.Substring(0, [Math]::Min(100, $n.Length)); automationId=[string]$c.AutomationId; isPassword=[bool]$c.IsPassword; value=$val; windowTitle="" } | ConvertTo-Json -Compress',
         '} catch { @{ ok=$false; error=[string]$_.Exception.Message } | ConvertTo-Json -Compress }'
       ].join('; ');
       const r = await runCmd(winPowerShellExe(), ['-NoProfile', '-NonInteractive', '-Command', ps], { spawnImpl, timeoutMs: 5000 });
@@ -380,7 +529,7 @@ function createPlatformAdapter({
       return { ok: false, error: (r.stderr || 'focus probe failed').trim().slice(0, 120) };
     }
     if (platform === 'darwin') {
-      const jxa = 'const se=Application("System Events"); const p=se.applicationProcesses.whose({frontmost:true})()[0]; if(!p){JSON.stringify({ok:false});}else{let fe=null; try{fe=p.attributes.byName("AXFocusedUIElement").value();}catch{} if(!fe){JSON.stringify({ok:true,type:"Unknown",name:"",isPassword:false});}else{const sr=String(fe.subrole()||""); const pw=/secure/i.test(sr); JSON.stringify({ok:true,type:String(fe.role()||"").replace(/^AX/,""),name:pw?"[password field]":String(fe.title()||fe.description()||"").slice(0,100),isPassword:pw});}}';
+      const jxa = 'const se=Application("System Events"); const p=se.applicationProcesses.whose({frontmost:true})()[0]; if(!p){JSON.stringify({ok:false});}else{let fe=null; try{fe=p.attributes.byName("AXFocusedUIElement").value();}catch{} if(!fe){JSON.stringify({ok:true,type:"Unknown",name:"",isPassword:false,value:""});}else{const sr=String(fe.subrole()||""); const pw=/secure/i.test(sr); let val=""; if(!pw){try{val=String(fe.value()||"");}catch{}} JSON.stringify({ok:true,type:String(fe.role()||"").replace(/^AX/,""),name:pw?"[password field]":String(fe.title()||fe.description()||"").slice(0,100),isPassword:pw,value:val});}}';
       const r = await runCmd('osascript', ['-l', 'JavaScript', '-e', jxa], { spawnImpl, timeoutMs: 5000 });
       try { return JSON.parse(r.stdout.trim()); } catch { return { ok: false, error: 'focus probe unavailable' }; }
     }
@@ -463,7 +612,8 @@ function createPlatformAdapter({
 
   return {
     platform, isWayland, findBin: findBinImpl, runCmd,
-    openApp, closeApp, openUri, openFolder, systemAction,
+    openApp, openAppTarget, focusWindow, revealPath, audioInputDevices,
+    closeApp, openUri, openFolder, systemAction,
     getWindows, getControls, getFocusedControl, getIdleMs, runOcr, capabilities
   };
 }

@@ -323,17 +323,94 @@ function parseAnalyzeCommand(text) {
   if (figmaM && /\b(analy[sz]e|review|check|critique|inspect|look\s+at)\b/i.test(s)) {
     return { target: 'figma_url', url: figmaM[0], fileKey: figmaM[1], question: s };
   }
-  const m = /^(?:please\s+)?(?:analy[sz]e|review|critique|inspect|summari[sz]e)\s+(?:this\s+|the\s+|my\s+)?(.+)$/i.exec(s);
+  // English lead verb + Hindi/Hinglish variants ("is ppt ko analyze karo", "ye file analyze karo").
+  let m = /^(?:please\s+)?(?:analy[sz]e|review|critique|inspect|summari[sz]e|check)\s+(?:this\s+|the\s+|my\s+|is\s+|ye\s+|yah\s+)?(.+)$/i.exec(s);
+  if (!m) {
+    m = /^(?:please\s+)?(?:is|ye|yah|this|the|my)?\s*(.+?)\s+(?:ko\s+)?(?:analy[sz]e|review|critique)\s*(?:karo|kar\s*do|karein)?$/i.exec(s);
+    if (m && /^(?:what|who|how|why|when|where|can|could|do|does)\b/i.test(m[1].trim())) m = null;
+  }
+  if (!m) {
+    m = /^(?:please\s+)?(.+?)\s+(?:का\s+)?(?:विश्लेषण|विश्लेषण\s*करो|एनालाइज़\s*करो|एनालिसिस\s*करो)(?:\s*करो|\s*करें)?[।!?\s]*$/.exec(s);
+  }
   if (!m) return null;
   const rest = m[1].trim().replace(/[।!?.]+$/, '').trim();
-  if (/^(?:screen|current\s+screen|design|this\s+design|ui|layout|page|figma)(?:\s+design)?$/i.test(rest)) {
+  if (/^(?:screen|current\s+screen|my\s+screen|design|this\s+design|ui|layout|page|figma|figma\s+window)(?:\s+design)?$/i.test(rest)) {
     return { target: /design|ui|layout|figma/i.test(rest) ? 'design_screen' : 'screen', question: s };
   }
   const unquoted = rest.replace(/^["']|["']$/g, '').trim();
   if (unquoted && (/[\\/]/.test(unquoted) || /\.[a-z0-9]{2,5}$/i.test(unquoted))) {
     return { target: 'file', filePath: unquoted, question: s };
   }
+  const kindMap = [
+    [/^(?:ppt|pptx|power\s*point|powerpoint|presentation|slides?|slide\s*deck|deck)$/i, 'pptx'],
+    [/^(?:pdf)$/i, 'pdf'],
+    [/^(?:docx?|word|word\s+doc|document)$/i, 'doc'],
+    [/^(?:xlsx?|excel|spreadsheet|sheet|workbook)$/i, 'xlsx'],
+    [/^csv$/i, 'csv'],
+    [/^(?:image|photo|picture|screenshot|png|jpe?g)$/i, 'image'],
+    [/^(?:video|clip|movie|mp4|recording)$/i, 'video'],
+    [/^(?:audio|voice\s*note|voice\s*memo|mp3|wav|song)$/i, 'audio'],
+    [/^(?:code|script|source\s*file)$/i, 'code'],
+    [/^(?:file|dropped\s*file|attachment|it)$/i, 'any'],
+    [/^(?:design|ui|ux|layout|mockup|figma|screen)$/i, 'design']
+  ];
+  for (const [re, kindHint] of kindMap) {
+    if (re.test(unquoted)) {
+      if (kindHint === 'design') return { target: 'design_screen', question: s };
+      return { target: 'kind', kindHint, question: s };
+    }
+  }
   return null;
+}
+
+const ANALYZE_EXTS = {
+  pptx: ['.pptx', '.ppt'],
+  pdf: ['.pdf'],
+  doc: ['.docx', '.doc', '.pdf'],
+  xlsx: ['.xlsx', '.xls'],
+  csv: ['.csv'],
+  image: ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'],
+  video: ['.mp4', '.mov', '.mkv', '.webm', '.avi'],
+  audio: ['.mp3', '.wav', '.m4a', '.ogg', '.flac'],
+  code: ['.js', '.ts', '.py', '.json', '.html', '.css', '.java', '.c', '.cpp', '.rs', '.go', '.md', '.txt']
+};
+// "any" accepts every extension listed above.
+ANALYZE_EXTS.any = [...new Set(Object.values(ANALYZE_EXTS).flat())];
+
+function extractFileFromTitle(title) {
+  const m = /([A-Za-z0-9_~()\[\] .&+-]+\.(?:pptx?|pdf|docx?|xlsx?|csv|png|jpe?g|webp|gif|mp4|mov|mkv|webm|avi|mp3|wav|m4a|ogg|flac|js|ts|py|json|html?|css|md|txt))\b/i.exec(String(title || ''));
+  return m ? m[1].trim() : '';
+}
+
+// Resolve "this PPT / this PDF / this file" from the foreground window title or
+// the newest matching file in common folders. Returns { ok, path, error }.
+function resolveAnalyzePath(req = {}, { foregroundTitle = '', dirs = [] } = {}) {
+  if (req && req.filePath) return { ok: true, path: req.filePath };
+  const hint = String((req && req.kindHint) || 'any');
+  const wanted = ANALYZE_EXTS[hint] || ANALYZE_EXTS.any;
+  const titleFile = extractFileFromTitle(foregroundTitle);
+  if (titleFile && wanted.some((e) => titleFile.toLowerCase().endsWith(e))) {
+    for (const d of dirs) {
+      const candidate = path.join(d, titleFile);
+      if (fs.existsSync(candidate)) return { ok: true, path: candidate, source: 'window' };
+    }
+    return { ok: false, error: `I saw "${titleFile}" in the window title, but I could not find it in Downloads, Desktop or Documents. Tell me its full path.` };
+  }
+  let best = null;
+  for (const d of dirs) {
+    let entries = [];
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      if (!e.isFile() || e.name.startsWith('.') || e.name.startsWith('~$')) continue;
+      if (!wanted.some((ext) => e.name.toLowerCase().endsWith(ext))) continue;
+      const full = path.join(d, e.name);
+      let mtimeMs = 0; try { mtimeMs = fs.statSync(full).mtimeMs; } catch { continue; }
+      if (!best || mtimeMs > best.mtimeMs) best = { path: full, name: e.name, mtimeMs };
+    }
+  }
+  if (best) return { ok: true, path: best.path, source: 'latest' };
+  const label = hint === 'any' ? 'file' : hint.toUpperCase();
+  return { ok: false, error: `I could not find a recent ${label} file in Downloads, Desktop or Documents. Tell me the file path, or open the file and say "analyze this ${label}" again.` };
 }
 
 async function analyzeFile(filePath, { question = '', transcribeFn = null, figmaToken = '' } = {}) {
@@ -432,6 +509,8 @@ module.exports = {
   extractPdf,
   sampleVideo,
   parseAnalyzeCommand,
+  resolveAnalyzePath,
+  extractFileFromTitle,
   analyzeFile,
   fmtTimestamp
 };

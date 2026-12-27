@@ -6,6 +6,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'" />
 <title>Kestrel Perch</title>
 <link rel="stylesheet" href="perch.css" />
+<style>
+#consent-bar { margin: 8px 12px; padding: 10px 12px; border-radius: 12px; background: #3b2a12; color: #fff7e6; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid #f59e0b; }
+#consent-bar .consent-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; }
+#consent-bar strong { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #fcd34d; }
+#consent-bar #consent-summary { font-size: 13px; font-weight: 600; }
+#consent-bar #consent-detail { opacity: 0.85; max-height: 48px; overflow: auto; white-space: pre-wrap; }
+</style>
 </head>
 <body>
 <div id="perch" class="perch collapsed">
@@ -57,6 +64,17 @@
     <div id="customize-bar" class="customize-bar hidden" role="group" aria-label="Customize tabs"></div>
     <nav id="tabs" class="tabs" role="tablist" aria-label="Perch sections"></nav>
     <div id="alert-bar" class="alert-bar hidden" role="alert"></div>
+    <div id="consent-bar" class="hidden" role="alertdialog" aria-live="assertive" aria-labelledby="consent-summary">
+      <div class="consent-text">
+        <strong id="consent-cat">Permission needed</strong>
+        <span id="consent-summary"></span>
+        <span id="consent-detail" class="small"></span>
+      </div>
+      <div class="row">
+        <button id="consent-deny" class="ghost small" type="button">No (N)</button>
+        <button id="consent-allow" class="primary small" type="button">Yes (Y)</button>
+      </div>
+    </div>
 
     <!-- TODAY -->
     <section id="tab-today" class="tab-panel" role="tabpanel" aria-label="Today">

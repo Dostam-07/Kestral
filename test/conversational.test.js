@@ -81,7 +81,7 @@ test('V1/V2/A2/header invariants in src/main.js', () => {
   assert.ok(applyBlock.includes('perchWin.setContentProtection(teleprompterProtected)'), 'A2 must preserve teleprompterProtected');
   assert.ok(!src.includes(':generateContent?key='), 'Gemini key must use x-goog-api-key header, not URL');
   assert.ok(src.includes('if (perchExpanded && !perchHoldOpen) collapsePerch()'), 'N1 blur guard must respect perchHoldOpen');
-  assert.ok(src.includes('matchInstalledApp(name, getInstalledAppsCached())'), 'V7 openApp must fall back to runtime app discovery');
+  assert.ok(src.includes('discoverApps: () => getInstalledAppsCached()'), 'V7 openApp must use runtime app discovery');
 });
 
 test('V12: resolveRealtimeModel prefers discovered live models over pinned preview defaults', () => {

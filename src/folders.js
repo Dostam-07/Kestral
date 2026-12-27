@@ -131,11 +131,11 @@ function createFolders({ db, contentDir, fsImpl = fs, limits = LIMITS, now = () 
       try { text = fsImpl.readFileSync(path.join(contentDir, f.contentFile), 'utf8'); } catch { continue; }
       const lines = text.split('\n');
       for (let i = 0; i < lines.length; i++) {
-        const at = lines[i].toLowerCase().indexOf(q);
+        const line = lines[i].trim();
+        const at = line.toLowerCase().indexOf(q);
         if (at < 0) continue;
         total++;
         if (results.length < limit) {
-          const line = lines[i].trim();
           const start = Math.max(0, at - 40);
           results.push({ folder: f.folder, folderId: f.folderId, enabled: !!f.enabled, rel: f.rel, line: i + 1, snippet: (start > 0 ? '…' : '') + line.slice(start, at + q.length + 80) });
         }

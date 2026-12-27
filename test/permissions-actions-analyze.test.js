@@ -87,7 +87,8 @@ test('two-rule permission policy asks ONLY for closing a browser or sending a me
   assert.equal(b1.allowed, true);
   assert.equal(b1.auto, undefined);
   assert.equal(classifyPermission({ action: 'keys.chord', payload: { keys: ['alt', 'f4'] }, targetWindowTitle: 'Microsoft Edge' }).reason, 'close_browser');
-  assert.equal(classifyPermission({ action: 'keys.chord', payload: { keys: ['ctrl', 'w'] }, targetWindowTitle: 'Google Chrome' }).reason, 'close_browser');
+  assert.equal(classifyPermission({ action: 'keys.chord', payload: { keys: ['ctrl', 'w'] }, targetWindowTitle: 'Google Chrome' }).reason, '');
+  assert.equal(classifyPermission({ action: 'keys.chord', payload: { keys: ['ctrl', 'shift', 'w'] }, targetWindowTitle: 'Google Chrome' }).reason, 'close_browser');
 
   // Rule (b): sending a message or email (including click/Enter that sends it) ASKS.
   const s1 = await cm.request({ action: 'mouse.click', summary: 'Click Send', target: 'Send' });

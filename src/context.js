@@ -88,15 +88,15 @@ function buildContext({ summary = '', history = [], query = '', budgetTokens = 6
   let retrieved = [];
   let used = estTokens(sum) + estTokens(query);
   const recentCost = recent.reduce((a, m) => a + estTokens(m.content) + 4, 0);
-  const left = Math.max(0, budgetTokens - used - recentCost - 200);
+  let left = Math.max(0, budgetTokens - used - recentCost - 200);
   if (older.length && !newlySummarized && query) {
     const scores = scoreHistory(query, older);
     const ranked = older.map((m, i) => ({ m, s: scores[i] })).filter((x) => x.s > 0.6).sort((a, b) => b.s - a.s);
     const picked = new Set();
     for (const r of ranked) {
       const cost = estTokens(r.m.content) + 4;
-      if (cost > left - used) break;
-      used += cost; picked.add(r.m);
+      if (cost > left) break;
+      left -= cost; picked.add(r.m);
     }
     retrieved = older.filter((m) => picked.has(m)).slice(-6);
   }

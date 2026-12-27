@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const CHANNELS = ['perch:state', 'perch:tab', 'perch:clipboard-changed', 'perch:meeting', 'perch:meeting-visual', 'perch:timer', 'perch:agent', 'perch:status', 'perch:alert', 'perch:region-rect', 'perch:key-expiry', 'perch:db-status', 'perch:voice-status', 'perch:beacon-docked', 'locale:changed', 'settings:changed', 'kill:triggered'];
+const CHANNELS = ['perch:state', 'perch:tab', 'perch:clipboard-changed', 'perch:meeting', 'perch:meeting-visual', 'perch:timer', 'perch:agent', 'perch:status', 'perch:alert', 'perch:region-rect', 'perch:key-expiry', 'perch:db-status', 'perch:voice-status', 'perch:beacon-docked', 'locale:changed', 'settings:changed', 'kill:triggered', 'consent:event'];
 
 const invoke = (ch, ...args) => ipcRenderer.invoke(ch, ...args);
 
@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('perch', {
   settingsGet: () => invoke('settings:get'),
   killSwitch: (reason) => invoke('app:kill', reason),
   resetKillSwitch: () => invoke('app:kill-reset'),
+  consentRespond: (id, allow) => invoke('consent:respond', { id, allow }),
 
   clipboardStatus: () => invoke('clipboard:status'),
   clipboardSetEnabled: (payload) => invoke('clipboard:set-enabled', payload),

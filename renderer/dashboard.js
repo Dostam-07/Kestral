@@ -48,6 +48,7 @@ function show(view) {
   if (view === 'settings') loadDiagnostics(false);
   if (view === 'activity') loadActivity();
   if (view === 'feedback') loadFeedback();
+  if (view === 'permissions' && !permsRan) runPermissionsCheck();
 }
 
 let LOCALE = {};
@@ -1145,8 +1146,7 @@ kestrel.on('consent:event', (e) => {
   if (e.type === 'request') {
     currentConsentId = e.id;
     $('consent-summary').textContent = e.summary;
-    $('consent-detail').textContent = e.detail || '';
-    $('consent-risk').textContent = e.risk || 'medium';
+    $('consent-detail').textContent = (e.category ? ('Why: ' + e.category + '\n') : '') + (e.detail || '');
     $('consent-modal').classList.remove('hidden');
   } else if (e.type === 'resolved' && e.id === currentConsentId) {
     currentConsentId = null;
@@ -1699,6 +1699,82 @@ if ($('study-add-form')) {
       $('study-dl-title').value = '';
       await loadStudy();
     } catch (err) { setStudyError(err.message); }
+  });
+}
+
+// --- permissions diagnostics ---
+let permsRan = false;
+async function runPermissionsCheck() {
+  const btn = $('perm-check'); const list = $('perm-results');
+  if (!btn || !list) return;
+  btn.disabled = true; permsRan = true;
+  list.innerHTML = '';
+  list.appendChild(liRow('Checking microphone, screen, windows, app launch, keyboard and mouse...', ''));
+  try {
+    const data = await unwrap(kestrel.permissionsDiagnostics());
+    list.innerHTML = '';
+    const results = (data && data.results) || [];
+    results.forEach((r) => {
+      const li = liRow((r.ok ? 'PASS: ' : 'FAIL: ') + r.label, (r.detail || '') + (r.fix ? (' Fix: ' + r.fix) : ''));
+      li.dataset.status = r.ok ? 'pass' : 'fail';
+      list.appendChild(li);
+    });
+    if (data && data.notes && data.notes.length) say('perm-note', data.notes.join(' '));
+    if (!results.length) list.appendChild(liRow('No checks ran', 'Try again.'));
+  } catch (err) {
+    list.innerHTML = '';
+    list.appendChild(liRow('Permission check failed', err.message || 'Unknown error'));
+  } finally { btn.disabled = false; }
+}
+const permBtn = $('perm-check');
+if (permBtn) permBtn.addEventListener('click', () => runPermissionsCheck());
+
+// --- analyze anything (drop or named file / Figma link) ---
+async function runAnalyzeTarget(target, label) {
+  const status = $('analyze-status'); const out = $('analyze-output');
+  if (!target) { say('analyze-status', 'Choose a file or paste a Figma link first.'); return; }
+  say('analyze-status', 'Analyzing ' + (label || 'file') + '...');
+  if (out) out.textContent = '';
+  try {
+    const d = await unwrap(kestrel.analyzeFile({ filePath: target }));
+    say('analyze-status', 'Analyzed ' + (d.name || label || target));
+    if (out) out.textContent = (d.analysis || '') + ((d.skipped && d.skipped.length) ? ('\n\nCould not read: ' + d.skipped.join(' ')) : '');
+    if (d.spoken) { try { kestrel.ttsSpeak({ text: d.spoken }); } catch { /* ignore */ } }
+  } catch (err) {
+    say('analyze-status', 'Could not analyze: ' + (err.message || 'Unknown error'));
+  }
+}
+const analyzeFileInput = $('analyze-file');
+if (analyzeFileInput) analyzeFileInput.addEventListener('change', () => {
+  const f = analyzeFileInput.files && analyzeFileInput.files[0]; if (!f) return;
+  const p = kestrel.filePathFor ? kestrel.filePathFor(f) : '';
+  if (!p) { say('analyze-status', 'Could not get the file path. Drop the file again.'); return; }
+  runAnalyzeTarget(p, f.name);
+});
+const analyzeRunFile = $('analyze-run-file');
+if (analyzeRunFile) analyzeRunFile.addEventListener('click', () => {
+  const f = analyzeFileInput && analyzeFileInput.files && analyzeFileInput.files[0];
+  if (!f) { say('analyze-status', 'Choose a file first.'); return; }
+  const p = kestrel.filePathFor ? kestrel.filePathFor(f) : '';
+  if (!p) { say('analyze-status', 'Could not get the file path.'); return; }
+  runAnalyzeTarget(p, f.name);
+});
+const analyzeRunFigma = $('analyze-run-figma');
+if (analyzeRunFigma) analyzeRunFigma.addEventListener('click', () => {
+  const u = (($('analyze-figma') && $('analyze-figma').value) || '').trim();
+  runAnalyzeTarget(u, 'Figma link');
+});
+const analyzeDrop = $('analyze-drop');
+if (analyzeDrop) {
+  ['dragenter', 'dragover'].forEach((ev) => analyzeDrop.addEventListener(ev, (e) => { e.preventDefault(); analyzeDrop.style.borderColor = '#22c55e'; }));
+  ['dragleave', 'drop'].forEach((ev) => analyzeDrop.addEventListener(ev, () => { analyzeDrop.style.borderColor = ''; }));
+  analyzeDrop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) { say('analyze-status', 'No file was dropped.'); return; }
+    const p = kestrel.filePathFor ? kestrel.filePathFor(f) : '';
+    if (!p) { say('analyze-status', 'Could not get the file path. Use Choose file instead.'); return; }
+    runAnalyzeTarget(p, f.name);
   });
 }
 

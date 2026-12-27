@@ -1384,4 +1384,39 @@ async function boot() {
   else loadToday();
 }
 
+// Approval prompt on Perch: click, Y/N, Enter or Escape.
+let activeConsentId = null;
+function renderConsent(e) {
+  const bar = $('consent-bar');
+  if (!bar) return;
+  if (e && e.type === 'request') {
+    activeConsentId = e.id;
+    $('consent-cat').textContent = e.category || 'Permission needed';
+    $('consent-summary').textContent = e.summary || 'Allow this action?';
+    $('consent-detail').textContent = e.detail || '';
+    bar.classList.remove('hidden');
+    try { if (typeof setExpanded === 'function' && !state.expanded) setExpanded(true); } catch { /* ignore */ }
+  } else if (e && e.type === 'resolved') {
+    if (!activeConsentId || e.id === activeConsentId) { activeConsentId = null; bar.classList.add('hidden'); }
+  }
+}
+function answerConsent(allow) {
+  if (!activeConsentId) return;
+  const id = activeConsentId;
+  activeConsentId = null;
+  $('consent-bar').classList.add('hidden');
+  try { Promise.resolve(window.perch.consentRespond(id, !!allow)).catch(() => {}); } catch { /* ignore */ }
+}
+if (window.perch && typeof window.perch.on === 'function') {
+  window.perch.on('consent:event', renderConsent);
+  const cb = $('consent-allow'); if (cb) cb.addEventListener('click', () => answerConsent(true));
+  const cn = $('consent-deny'); if (cn) cn.addEventListener('click', () => answerConsent(false));
+  document.addEventListener('keydown', (e) => {
+    if (!activeConsentId) return;
+    const k = (e.key || '').toLowerCase();
+    if (k === 'y' || k === 'enter') { e.preventDefault(); answerConsent(true); }
+    else if (k === 'n' || k === 'escape') { e.preventDefault(); answerConsent(false); }
+  }, true);
+}
+
 document.addEventListener('DOMContentLoaded', boot);

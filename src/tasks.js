@@ -2,7 +2,6 @@
 // Persistent Tasks supervisor: plans, executes, pauses, resumes, and cancels
 // multi-step tasks with a SQLite journal and per-action consent for mutating steps.
 const crypto = require('crypto');
-const { classifyPermission } = require('./consent');
 
 const CONSEQUENTIAL_KINDS = new Set(['hands', 'open_app', 'copy', 'system']);
 
@@ -76,26 +75,8 @@ function createTasks({
 
   async function runStep(taskId, step, signal) {
     const p = step.payload || {};
-    const perm = classifyPermission({
-      action: step.kind === 'open_app' ? 'open_app' : (step.kind === 'copy' ? 'copy' : step.kind),
-      summary: 'Task step: ' + step.label,
-      payload: p
-    });
-    if (perm.ask && consent && step.kind !== 'hands') {
-      setStatus(taskId, 'waiting_approval');
-      const ok = await consent.request({
-        action: step.kind === 'open_app' ? 'open_app' : (step.kind === 'copy' ? 'copy' : 'ask'),
-        summary: 'Task step: ' + step.label,
-        detail: JSON.stringify(p).slice(0, 200),
-        payload: p,
-        signal
-      });
-      if (!ok.allowed) return { ok: false, cancelled: true, text: 'Not approved (' + ok.reason + ')' };
-      setStatus(taskId, 'running');
-    } else if (consent && step.kind !== 'hands') {
-      // Action log entry for auto-allowed step.
-      await consent.request({ action: step.kind, summary: 'Task step: ' + step.label, payload: p, signal });
-    }
+    // No task-level approval gate: hands and system adapters apply the single
+    // consent.js needsApproval policy (browser close / message send only).
     switch (step.kind) {
       case 'ask': {
         if (!ask) return { ok: false, text: 'AI is not configured.' };
@@ -119,13 +100,15 @@ function createTasks({
       }
       case 'open_url': {
         if (!system || !system.openUrl) return { ok: false, text: 'openUrl unavailable.' };
-        await system.openUrl(String(p.url || ''));
-        return { ok: true, text: 'Opened ' + p.url };
+        const r = await system.openUrl(String(p.url || ''));
+        if (r && r.ok === false) return { ok: false, text: r.error || ('Could not open ' + p.url) };
+        return { ok: true, verified: r && r.verified, text: (r && r.message) || ('Opened ' + p.url) };
       }
       case 'open_app': {
         if (!system || !system.openApp) return { ok: false, text: 'openApp unavailable.' };
-        await system.openApp(String(p.app || ''));
-        return { ok: true, text: 'Opened ' + p.app };
+        const r = await system.openApp(String(p.app || ''));
+        if (r && r.ok === false) return { ok: false, cancelled: !!r.cancelled, text: r.error || r.message || ('Could not open ' + p.app) };
+        return { ok: true, verified: r && r.verified, text: (r && r.message) || ('Opened ' + p.app) };
       }
       case 'copy': {
         if (!system || !system.copy) return { ok: false, text: 'copy unavailable.' };
@@ -134,10 +117,8 @@ function createTasks({
       }
       case 'hands': {
         if (!hands) return { ok: false, text: 'Automation engine unavailable.' };
-        setStatus(taskId, 'waiting_approval');
         const res = await hands.execute(p.op || p, { signal, targetWindowTitle: p.targetWindowTitle || '' });
-        setStatus(taskId, 'running');
-        return { ok: !!res.ok, cancelled: res.reason === 'kill_switch' || res.reason === 'denied', text: res.ok ? 'Completed ' + (p.op?.op || p.op) : (res.error || 'Refused') };
+        return { ok: !!res.ok, verified: res.verified !== false, cancelled: res.reason === 'kill_switch' || res.reason === 'denied', text: res.ok ? 'Completed ' + (p.op?.op || p.op) : (res.error || 'Refused') };
       }
       case 'note':
         return { ok: true, text: String(p.text || step.label) };

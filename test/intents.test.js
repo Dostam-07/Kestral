@@ -270,7 +270,7 @@ test('main.js wires typed chat to the intent router and keeps the policy fields'
   const src = fs.readFileSync(require.resolve('../src/main.js'), 'utf8');
   assert.match(src, /const \{ routeTypedIntent, routeVoiceIntent, executeIntent, splitClauses, INTENTS, POLICY, CAREFUL, SUPPORTED \} = require\('\.\/intents'\)/);
   assert.match(src, /const intent = isVoice\s*\?\s*routeVoiceIntent\(raw, \{ final: true, openMic: isOpenMic, appResolver: resolveInstalledAppName \}\)\s*:\s*routeTypedIntent\(raw, \{ appResolver: resolveInstalledAppName \}\)/);
-  assert.match(src, /if \(intent\.fire\) \{[\s\S]*executeIntent\(intent, intentRuntime, \{ confirm: confirmAction \}\)/);
+  assert.match(src, /if \(intent\.fire\) \{[\s\S]*executeIntent\(intent, intentRuntime, \{ consent \}\)/);
   assert.match(src, /if \(intent\.drop\) \{/);
   assert.match(src, /handle\('intents:catalog'/);
   // The intent router runs after the existing commands and guidance triggers, before the AI call.
