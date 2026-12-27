@@ -194,6 +194,7 @@ function updateHitTest(clientX, clientY) {
   const inOrb = pointInOrb(clientX, clientY);
   if (inOrb !== orbHovered) { orbHovered = inOrb; syncOrbHint(); }
   const interactive = inOrb
+    || pointInRect(clientX, clientY, document.getElementById("consent-bar"))
     || pointInRect(clientX, clientY, quickAsk)
     || pointInRect(clientX, clientY, bubble)
     || pointInRect(clientX, clientY, taskPill)
@@ -839,6 +840,7 @@ document.getElementById('consent-deny').addEventListener('click', () => answerCo
 document.addEventListener('keydown', (e) => {
   if (!activeConsentId) return;
   const k = (e.key || '').toLowerCase();
-  if (k === 'y' || k === 'enter') { e.preventDefault(); answerConsent(true); }
+  if (e.target === quickInput || e.target.closest?.('button')) return;
+  if (k === 'y') { e.preventDefault(); answerConsent(true); }
   else if (k === 'n' || k === 'escape') { e.preventDefault(); answerConsent(false); }
 }, true);

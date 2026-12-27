@@ -185,6 +185,8 @@ function createConsentManager({ db = null, notify = () => {}, timeoutMs = 45000,
       return Promise.resolve({ allowed: true, id: entry.id, reason: 'auto_allowed', auto: true });
     }
 
+    // Never allow the displayed card and the spoken answer to refer to different actions.
+    if (pending.size) return Promise.resolve({ allowed: false, reason: 'approval_pending' });
     return new Promise((resolve) => {
       const cleanup = () => {
         const rec = pending.get(entry.id);

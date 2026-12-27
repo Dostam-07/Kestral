@@ -1131,12 +1131,9 @@ function handleConsentEvent(e) {
     const category = e.category === 'close_browser' ? 'Close a browser' : 'Send a message or email';
     sendToBeacon('consent:event', { type: 'request', id, summary, detail, category });
     sendToPerch('consent:event', { type: 'request', id, summary, detail, category });
-    try {
-      if (perchWin && !perchWin.isDestroyed() && typeof expandPerch === 'function') expandPerch();
-    } catch { /* Perch may not be created yet */ }
-    const spoken = 'Permission needed. ' + summary + ' Say yes or haan to allow, or no or nahi to cancel.';
+    const spoken = 'Permission needed. ' + summary + ' Do you approve?';
     try { beaconBubble(spoken, { streaming: false }); } catch { /* ignore */ }
-    try { speakLocalized(spoken).catch(() => {}); } catch { /* ignore */ }
+    try { if (store.get().tts.enabled) speakLocalized(spoken).catch(() => {}); } catch { /* ignore */ }
     return;
   }
   if (e.type === 'resolved') {
@@ -1907,6 +1904,7 @@ function registerIpc() {
   handle('alwayson:interrupt', (reason) => alwaysOn ? alwaysOn.interrupt(reason || 'user_interrupt') : false);
   handle('alwayson:audio', async (payload) => {
     if (!alwaysOn) return { action: 'ignored', reason: 'unavailable', audioAllowedOut: false };
+    const pendingId = consent.listPending()[0]?.id;
     const st = alwaysOn.getStatus();
     if (st.muted || st.state === 'muted') return { action: 'ignored', reason: 'muted', audioAllowedOut: false };
     const b64 = String((payload && payload.audioBase64) || '');
@@ -1930,6 +1928,15 @@ function registerIpc() {
     // Drop speaker echo before alwaysOn transitions state to thinking/conversing.
     if (isAssistantEcho(r.text)) {
       return { action: 'ignored', reason: 'assistant_echo', transcript: r.text, audioAllowedOut: false };
+    }
+    // A typed request can leave the wake engine idle. Only a decision is
+    // eligible in this state, and only for the same request as at audio ingress.
+    if (pendingId && consent.listPending()[0]?.id === pendingId) {
+      const decision = parseApprovalReply(r.text);
+      if (decision !== null) {
+        consent.respond(pendingId, decision);
+        return { action: 'consent', allowed: decision, audioAllowedOut: false };
+      }
     }
     const handled = alwaysOn.handleTranscript(r.text);
     const intent = routeVoiceIntent(handled.text || handled.remainder || r.text, { final: true, openMic: true, appResolver: resolveInstalledAppName });
@@ -2194,7 +2201,7 @@ function registerIpc() {
     }
     // Allow voice/chat "yes" / "approve" / "no" / "cancel" to resolve pending send/close confirmations.
     const pendingConsent = consent ? consent.listPending() : [];
-    if (pendingConsent.length > 0) {
+    if (isFinal && pendingConsent.length > 0) {
       const decision = parseApprovalReply(raw);
       if (decision !== null) {
         consent.respond(pendingConsent[0].id, decision);
