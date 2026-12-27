@@ -165,8 +165,11 @@ test('consent.request asks for browser close/send, accepts yes/no, and times out
   assert.equal(sendRes.reason, 'denied');
 
   // Timeout: deny with reason timeout (the UI says it did not do it).
+  // The consent timeout timer is unref'd, so hold the event loop open while waiting.
+  const keepAlive = setTimeout(() => {}, 200);
   const pTimeout = cm.request({ action: 'close_app', app: 'firefox', summary: 'Close Firefox' });
   const timeoutRes = await pTimeout;
+  clearTimeout(keepAlive);
   assert.equal(timeoutRes.allowed, false);
   assert.equal(timeoutRes.reason, 'timeout');
   assert.equal(events.filter((e) => e.type === 'resolved').at(-1).reason, 'timeout');
