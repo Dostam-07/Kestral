@@ -29,7 +29,11 @@ const APPROVAL_YES_RE = /^(?:(?:ok(?:ay)?|alright|sure|please)\s*,?\s*)?(?:yes|y
 const APPROVAL_NO_RE = /^(?:(?:ok(?:ay)?|actually)\s*,?\s*)?(?:no|nope|nah|deny|reject|cancel|don'?t|do\s+not|stop|never\s*mind|nahi|mat\s*karo|नहीं|मत\s*करो|रद्द)[!.,।?\s]*$/i;
 
 function isBrowserName(name) {
-  return BROWSER_RE.test(String(name || ''));
+  const s = String(name || '');
+  if (!s) return false;
+  // Fixed list for well-known names, plus every browser registered with the OS
+  // (Comet, Arc, Zen, custom Chromium builds …) discovered in ./browsers.js.
+  return BROWSER_RE.test(s) || require('./browsers').isRegisteredBrowser(s);
 }
 
 function isMessagingContext(str) {
@@ -244,6 +248,7 @@ function createConsentManager({ db = null, notify = () => {}, timeoutMs = 45000,
 module.exports = {
   createConsentManager,
   classifyPermission,
+  classifyApproval,
   needsApproval,
   requiresUserApproval,
   parseApprovalReply
