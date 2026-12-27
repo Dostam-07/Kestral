@@ -12,9 +12,15 @@
 
 # Kestrel
 
-Kestrel is a desktop voice assistant for Windows, macOS and Linux. Fixed commands work without an API key. Local speech recognition needs downloaded weights. Cloud models, online lookups and connected services can send content off the computer.
+Talk to your computer in English, Hindi or Hinglish — “Hey Kestrel, what's due tonight?”, “कल सुबह 9 बजे याद दिलाना”, “point at Save”, “start my work day”. Kestrel answers aloud, shows the details on screen, opens and navigates your apps, reads your screen, takes meeting notes, keeps reminders and clipboard history, and analyses files and designs.
 
-See the [product and data flow](UNDERSTANDING.md), [feature and test matrix](VERIFICATION.md) and [reproduction log](BUGS.md). Say “what time is it”, “५ मिनट का टाइमर लगाओ”, “start my work day” after saving a workflow, or “point at Save”. Drag the thin top strip sideways or click it to open Perch.
+**Kestrel works without an account and without an API key.** Everyday requests — time, maths, timers, reminders, to-dos, apps, files, clipboard, screen reading, meeting notes and saved routines — run locally with fixed logic and your operating system. Only open-ended conversation, writing, summaries and design judgement need an AI key, or a local model such as Ollama.
+
+Every answer carries a small **local** or **AI** badge, so you can see at a glance whether it came from your machine or from a model.
+
+No sign-in, no telemetry. Data stays on your computer unless you connect a cloud model or an online lookup.
+
+See the [product and data flow](UNDERSTANDING.md), the [full feature and test matrix](VERIFICATION.md) and the [bug log](BUGS.md). Drag the thin top strip sideways or click it to open Perch.
 
 ## Quick start
 
@@ -34,6 +40,58 @@ npm run e2e     # Electron UI + IPC checks (.e2e-data/)
 > If your shell sets `ELECTRON_RUN_AS_NODE=1`, clear it before running Electron (`npm start`, `npm run smoke`, or `npm run e2e`).
 
 Both `.smoke-data/` and `.e2e-data/` are ignored by git and excluded from packaging.
+
+## What works without an API key
+
+Three kinds of work happen in Kestrel, and only the last one needs an AI key:
+
+- **Runs locally, no key at all.** Fixed rules plus your operating system: instant, private, works offline.
+- **Runs locally with an on-device speech or OCR model.** Still no API key. Voice needs a one-time speech model download; reading the screen uses the operating system's OCR.
+- **Needs an AI key (or a local LLM).** Open conversation, writing, summaries, design judgement, and planning unfamiliar goals.
+
+| Feature | Needs an AI key? | Works offline? | Notes |
+| --- | --- | --- | --- |
+| Time and date — “what time is it”, “today's date” | No | Yes | Instant, exact |
+| Maths and unit conversion — “17 plus 5”, “5 km in m” | No | Yes | |
+| Timers and alarms — “set a 5 minute timer”, “५ मिनट का टाइमर लगाओ” | No | Yes | Saved in the local database, survive a restart |
+| Reminders — recurring, snooze, complete, Hindi date words | No | Yes | “कल सुबह 9 बजे याद दिलाना” asks which “kal” you mean and remembers your answer |
+| To-dos — add, list, complete | No | Yes | |
+| Saved workflows and routines — “start my work day” | No | Yes | Open, type, copy, wait steps run locally. A step that asks the AI needs a key |
+| Open, switch, close and reopen apps | No | Yes | Finds installed apps by name in English, Hindi or fuzzy spelling (`Notepad++`, `संगीत`) |
+| “Reopen what I just closed” | No | Yes | |
+| Search files and folders; open files, folders and URLs | No | Yes (websites need internet) | Common folders and folders you index |
+| Browser tabs, back, scroll, keyboard shortcuts, typed text | No | Yes | |
+| Volume, mute, brightness, media playback | No | Yes | |
+| Clipboard history, file shelf, teleprompter, focus timer | No | Yes | Clipboard history is encrypted on disk |
+| Read text on screen and copy it, or search the screen for a label | No (on-device OCR) | Yes | Reads what is visible with the operating system's OCR |
+| Find a button by name, point at it, click it | No | Yes | Accessibility labels first, OCR second. Two matches are numbered on screen so you can say “second” |
+| Rope and Stick guide overlays | No | Yes | Click-through, follows the target, retracts on click or `Esc` |
+| Calendar events and meeting join links | No | Feeds need internet | Reads the `.ics` feed you connect |
+| Meeting recording, transcript, notes and export | No (on-device speech) | Yes | Cloud transcription and summaries are optional |
+| Wake word “Hey Kestrel”, mouse wiggle, companion nudge | No (on-device speech) | Yes | Push-to-talk and clicking always work; the speech model downloads once |
+| “bas”, “stop”, “ruk jao” interrupt the current answer | No | Yes | Does not turn off hands-free or latch the panic stop |
+| Web search with sources and news headlines | No | No — needs internet | Shows where each result came from |
+| Weather — “weather in Delhi” | No | No — needs internet | Open-Meteo, named in the reply |
+| Currency — “10 USD to INR” | No | No — needs internet | Frankfurter, named in the reply |
+| Chat, writing, translation, summaries, meeting minutes | **Yes** — or a local LLM | Depends on the model | Gemini, OpenAI, Anthropic, Ollama, LM Studio and others |
+| Analyse a file, a design or a Figma page | **Yes** — or a local LLM | Depends on the model | Text and media are still extracted locally first |
+| Open-ended screen reasoning and multi-step plans | **Yes** — or a local LLM | Depends on the model | “Click Share” works without a key; working out an unfamiliar goal needs a model |
+| Cloud speech-to-speech (Gemini Live, OpenAI Realtime) | **Yes** | Yes | Local speech recognition is the offline fallback |
+
+> **Offline in one line:** local speech needs a one-time model download, then works with the network off. A local LLM (Ollama, LM Studio, llama.cpp, vLLM) also works offline once installed. Weather, currency, web search, news and calendar feeds need the internet.
+
+When no key is configured and a request really needs a model, Kestrel says so plainly instead of failing silently — and the rest of the app keeps working.
+
+## What's new
+
+- **Local-first routing.** Every request is matched by fixed local rules first: known commands, utilities (time, maths, timers, reminders, to-dos), apps, files, clipboard and screen actions. The AI is only called when nothing local can handle the request, and only then.
+- **Local or AI on every answer.** Chat and the floating companion show which one answered.
+- **Speak or type in English, Hindi or Hinglish**, including “haan” / “nahi” (or “yes” / “no”) to approve or refuse a pending action, and “bas”, “stop” or “ruk jao” to interrupt.
+- **One permission rule.** Kestrel asks only before closing a browser or sending a message or email. A request change or draft change cancels the send. Everything else runs at once and is written to the action log.
+- **Pointing that survives real screens.** It finds button labels through accessibility first and OCR second, numbers identical buttons so you can pick one, and rechecks the window after you choose.
+- **Meetings keep recording** while earlier segments are still being transcribed, and notes can be exported.
+- **Keyless first start.** A fresh install with no keys shows no false “service outage” warning, and Gemini keys are validated before they are saved.
+- **Reminders and clipboard choices continue after a restart**, and the per-app “visible” choice for Perch is remembered.
 
 ## What's inside
 
@@ -169,6 +227,8 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 
 ## Features
 
+- **Local-first command router:** fixed local rules run first; the AI is only asked when nothing local fits. No local feature waits on a key, and a failing key or an exhausted quota never breaks them.
+- **“Local” and “AI” badges** on every chat and companion answer, so you always know whether your machine or a model replied.
 - **Multi-provider AI routing:** Gemini, Anthropic, OpenAI, NVIDIA NIM, OpenRouter, FreeLLMAPI, Ollama, LM Studio, llama.cpp, vLLM, and custom OpenAI-compatible endpoints — with live key validation, model discovery, health checks, spending limits, quota warnings, and tier-safe failover.
 - **Proactive key and token expiration tracking:** see [Key expiration & rotation](#key-expiration--rotation).
 - **Languages:** English (`en`), Hindi Devanagari (`hi`, bundled `assets/fonts/NotoSansDevanagari.ttf`), and Roman Hinglish (`hinglish`) with 249 matching keys across all three locale files.
@@ -218,7 +278,9 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 
 ## Verification status
 
-See [VERIFICATION.md](VERIFICATION.md) for evidence, prerequisites and untested environments.
+- **317 Node tests** and **47 Electron UI + IPC checks** pass on Windows.
+- **CI** runs the tests, smoke tests, Electron checks and packaging on Windows, macOS and Linux.
+- See [VERIFICATION.md](VERIFICATION.md) for what was actually run on a real desktop, prerequisites, and what is still untested (macOS/Linux runtime, live microphones, real email/chat delivery, live cloud accounts).
 
 ## Roadmap
 
