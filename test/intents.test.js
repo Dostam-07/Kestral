@@ -268,7 +268,7 @@ test('executor carries out supported intents and reports unsupported ones honest
 test('main.js wires typed chat to the intent router and keeps the policy fields', () => {
   const fs = require('node:fs');
   const src = fs.readFileSync(require.resolve('../src/main.js'), 'utf8');
-  assert.match(src, /const \{ routeTypedIntent, routeVoiceIntent, executeIntent, splitClauses, INTENTS, POLICY, CAREFUL, SUPPORTED \} = require\('\.\/intents'\)/);
+  assert.match(src, /const \{ routeTypedIntent, routeVoiceIntent, executeIntent, literalDictation, splitClauses, INTENTS, POLICY, CAREFUL, SUPPORTED \} = require\('\.\/intents'\)/);
   assert.match(src, /const intent = isVoice\s*\?\s*routeVoiceIntent\(raw, \{ final: true, openMic: isOpenMic, appResolver: resolveInstalledAppName \}\)\s*:\s*routeTypedIntent\(raw, \{ appResolver: resolveInstalledAppName \}\)/);
   assert.match(src, /if \(intent\.fire && intent\.intent !== 'look_at_screen'\) \{[\s\S]*executeIntent\(intent, intentRuntime, \{ consent \}\)/);
   assert.match(src, /if \(intent\.drop\) \{/);
@@ -279,4 +279,19 @@ test('main.js wires typed chat to the intent router and keeps the policy fields'
   assert.ok(body.indexOf('parseCommand(raw)') < body.indexOf('routeTypedIntent(raw'));
   assert.ok(body.indexOf('findScreenQuestion(raw)') < body.indexOf('routeTypedIntent(raw'));
   assert.ok(body.indexOf('routeTypedIntent(raw') < body.indexOf('chat.ask(raw'));
+});
+
+test('literal dictation preserves punctuation and command-like text across languages',()=>{
+  for(const [input,expected] of [
+    ['type close Chrome and open Notepad.','close Chrome and open Notepad.'],
+    ['टाइप करो पानी  पीना!','पानी  पीना!'],
+    ['type karo “Aaj 5 baje!”','“Aaj 5 baje!”'],
+    ['dictate stop','stop'],
+    ['please type Hello, World!','Hello, World!']
+  ]) {
+    assert.equal(I.typePayload(input),expected);
+    assert.ok(I.plainDictation(input));
+    assert.deepEqual(I.splitClauses(input),[input]);
+  }
+  assert.equal(I.plainDictation('type of keyboard'),false);
 });

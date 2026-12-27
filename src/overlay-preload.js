@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('beacon', {
   chatCancel: (streamId) => ipcRenderer.invoke('chat:cancel', streamId),
   settingsGet: () => ipcRenderer.invoke('settings:get'),
   status: () => ipcRenderer.invoke('app:status'),
+  dictationTarget: () => ipcRenderer.invoke('voice:dictationTarget'),
   voiceTranscribe: (payload) => ipcRenderer.invoke('voice:transcribe', payload),
   realtimeStatus: () => ipcRenderer.invoke('realtime:status'),
   realtimeConnect: (payload) => ipcRenderer.invoke('realtime:connect', payload),

@@ -990,6 +990,7 @@ async function loadDiagnostics(force) {
       const keyInfo = !v.enabled || !v.pttEnabled ? 'Off' : !v.registered ? 'Unavailable (shortcut in use)'
         : v.shortcut === v.preferredShortcut ? v.shortcut : v.shortcut + ' (preferred shortcut unavailable)';
       if ($('v-ptt-key')) $('v-ptt-key').textContent = keyInfo;
+      if ($('v-dictate-key')) $('v-dictate-key').textContent = v.dictationKey || 'Off or unavailable';
       if ($('v-stop-key')) $('v-stop-key').textContent = v.panicShortcut || 'Unavailable. Use Stop in Kestrel.';
       const vMsg = v.available
         ? ('STT ready: ' + v.engine + ' ' + v.model + (v.model === 'tiny' ? ' [default, pinned]' : ' [custom]') + ' (' + v.language + (v.workerRunning ? ', warm' : '') + (', PTT ' + keyInfo) + ') - benchmark: tiny avg 1583ms/16.4% WER vs base 2371ms/16.8% WER')

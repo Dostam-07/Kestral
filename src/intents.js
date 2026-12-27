@@ -187,7 +187,13 @@ const DICTATE_WRITE = new RegExp('^' + POLITE + 'write\\b', 'i');
 const WRITE_IT_DOWN = new RegExp('^' + POLITE + 'write\\s+(?:(?:this|that|these|those|it)\\s+)?(?:down|out)\\b', 'i');
 const COMPOSE = /^(?:(?:me|us|him|her|them|up|about|to|for)\\b|(?:an?|the|my|our|your|some|another)\s+\S)/i;
 
+const LITERAL = /^(?:(?:hey kestrel|kestrel|please|can you|could you|zara|कृपया)[,\s]+)*(?:dictate|टाइप(?:\s+करो)?|लिखो|type(?!\s+of\b)(?:\s+(?:(?:this|that|these|those|it)\s+(?:down|out|in|up)|out|in|karo|करो))?)(?:[,:]\s*|\s+)([\s\S]+)$/i;
+function literalDictation(clause) {
+  return LITERAL.exec(String(clause || '').trim())?.[1] || null;
+}
 function typePayload(clause) {
+  const literal = literalDictation(clause);
+  if (literal) return literal;
   const m = TYPE_OPEN.exec(String(clause || '').trim());
   if (!m) return null;
   const text = tidy(m[1]);
@@ -195,6 +201,7 @@ function typePayload(clause) {
 }
 
 function plainDictation(clause) {
+  if (literalDictation(clause)) return true;
   const text = String(clause || '').trim();
   const payload = typePayload(text);
   if (!payload) return false;
@@ -615,5 +622,5 @@ async function executeIntent(d, system, ctx = {}) {
 module.exports = {
   INTENTS, SITES, SITE_SEARCH, APPS, FOLDERS, POLICY, CAREFUL, TEXT_INTENTS, SUPPORTED, ASK_WORDS,
   AUTOMATION_INTENTS, AUTOMATION_OPS, MAC_AUTOMATION_OPS, splitClauses,
-  assess, decide, routeTypedIntent, routeVoiceIntent, executeIntent, plainDictation, typePayload, spokenDomain, words,
+  assess, decide, routeTypedIntent, routeVoiceIntent, executeIntent, plainDictation, literalDictation, typePayload, spokenDomain, words,
 };

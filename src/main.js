@@ -48,7 +48,7 @@ const { SPECS, PROVIDER_IDS, resolveConfig, configuredProviders } = require('./p
 const { validateProvider, discoverModels } = require('./validation');
 const { MODES } = require('./selection');
 const { parseCommand, parseSendCommand, executeCommand, isHighRiskApp, isKillSwitchPhrase } = require('./commands');
-const { routeTypedIntent, routeVoiceIntent, executeIntent, splitClauses, INTENTS, POLICY, CAREFUL, SUPPORTED } = require('./intents');
+const { routeTypedIntent, routeVoiceIntent, executeIntent, literalDictation, splitClauses, INTENTS, POLICY, CAREFUL, SUPPORTED } = require('./intents');
 const { TOOL_DEFINITIONS, getAllToolDefinitions, getAgentToolList, getToolDefinition, isToolAvailable } = require('./tools');
 const { runToolLoop } = require('./tool-loop');
 // Tools offered to the model. Every call goes through the same executor and
@@ -1070,7 +1070,7 @@ function validAccelerator(v, fallback) {
   return fallback;
 }
 
-let activePanic = '', activePtt = '';
+let activePanic = '', activePtt = '', dictationKey = '';
 function registerShortcuts() {
   globalShortcut.unregisterAll();
   const s = (store.get().shortcuts) || {};
@@ -1103,6 +1103,8 @@ function registerShortcuts() {
     toggle: reg(validAccelerator(s.toggle, 'CommandOrControl+Shift+K'), () => toggleBeacon()),
     panic: !!activePanic
   };
+  dictationKey = 'CommandOrControl+Alt+Shift+D';
+  if (!pttOn || !reg(dictationKey, () => toggleVoiceFromHotkey(true))) dictationKey = '';
   console.log('[shortcuts] ' + JSON.stringify(results));
   return results;
 }
@@ -1113,14 +1115,14 @@ function sendToDashboardWhenReady(channel, value) {
   else w.webContents.send(channel, value);
 }
 
-function toggleVoiceFromHotkey() {
+function toggleVoiceFromHotkey(dictate = false) {
   const now = Date.now();
   if (now - voiceHotkeyAt < 250) return;
   voiceHotkeyAt = now;
   try { tts && tts.stop(); } catch { /* barge-in */ }
   const w = openBeacon();
   w.showInactive();
-  sendToBeacon('voice:toggle', { from: 'hotkey', at: now });
+  sendToBeacon('voice:toggle', { from: 'hotkey', at: now, dictate });
 }
 
 async function voiceStatus() {
@@ -1129,7 +1131,7 @@ async function voiceStatus() {
   const accel = validAccelerator(store.get().shortcuts && store.get().shortcuts.ptt, 'CommandOrControl+Shift+Space');
   let registered = false;
   try { registered = !!activePtt && globalShortcut.isRegistered(activePtt); } catch { registered = false; }
-  return { ...info, language: v.language || 'auto', enabled: v.enabled !== false, pttEnabled: v.pttEnabled !== false, resident: v.resident !== false, workerRunning: !!(voiceWorker && voiceWorker.isRunning()), shortcut: activePtt || accel, preferredShortcut:accel, panicShortcut:activePanic, registered };
+  return { ...info, language: v.language || 'auto', enabled: v.enabled !== false, pttEnabled: v.pttEnabled !== false, resident: v.resident !== false, workerRunning: !!(voiceWorker && voiceWorker.isRunning()), shortcut: activePtt || accel, preferredShortcut:accel, panicShortcut:activePanic, dictationKey, registered };
 }
 
 async function voiceAutoInstall() {
@@ -1934,6 +1936,11 @@ function registerIpc() {
     }
     return r;
   });
+  handle('voice:dictationTarget',async()=> {
+    const {foreground} = await getWindows({adapter:platformAdapter});
+    if (!foreground?.title || (process.platform==='win32' && !foreground.hwnd)) throw Error('No focused dictation target.');
+    return {title:foreground.title,hwnd:foreground.hwnd};
+  });
   handle('voice:toggle', () => { toggleVoiceFromHotkey(); return true; });
   handle('tts:status', () => tts.detect());
   handle('tts:voices', () => getTtsVoices());
@@ -2233,7 +2240,7 @@ function registerIpc() {
 
   let pendingKal = null, clipChoice = null;
   const reminderWhenText = (iso) => formatReminderWhen(iso);
-  async function routeCommand({ text, streamId, source, final, openMic, realtime = false }) {
+  async function routeCommand({ text, streamId, source, final, openMic, dictationTarget, realtime = false }) {
     const epoch = actionStopEpoch;
     const raw = String(text || '').trim();
     if (!raw) return { kind: 'empty', text: '' };
@@ -2296,6 +2303,19 @@ function registerIpc() {
         if (alwaysOn) alwaysOn.onReplyFinished();
         return { kind: 'intent', source: 'voice', intent: addressee.intent, confidence: addressee.confidence, dropped: true, reason: addressee.reason, ok: true, executed: false, text: msg };
       }
+    }
+    // Reserve explicit literal payloads before ASR correction, reminder parsing or model routing.
+    const dictated = literalDictation(raw);
+    if (dictated) {
+      pendingKal = clipChoice = null;
+      if (screenChoice) stopGuideSession('dictation',true);
+      if (store.get().examMode) return finishReply('Dictation is paused in Exam Mode.',{ok:false});
+      const result = await hands.execute({op:'keys.text',text:dictated},{
+        targetHwnd:dictationTarget?.hwnd || 0, targetWindowTitle:dictationTarget?.title || ''
+      });
+      return finishReply(result.ok ? 'Sent text to the focused field.' : result.error || 'Could not type.',{
+        ok:result.ok,kind:'intent',extra:{intent:'type_text',executed:result.ok,verified:false}
+      });
     }
     const commandText = clean(raw);
     const kal = pendingKal, clip = clipChoice;

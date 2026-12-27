@@ -91,6 +91,34 @@ async function run() {
   dash.close();
   await sleep(300);
   assert.ok(dash.isDestroyed());
+  if (process.argv.includes('--dictate')) {
+    assert.ok(voice.dictationKey && shortcuts.isRegistered(voice.dictationKey));
+    const field = new BrowserWindow({width:460,height:220,frame:false});
+    await field.loadURL('data:text/html,<title>Kestrel Dictation</title><textarea autofocus></textarea>');
+    field.show();
+    field.focus();
+    await sleep(600);
+    assert.ok(field.isFocused());
+    const target = (await js('window.beacon.dictationTarget()')).data;
+    assert.equal(target.title,'Kestrel Dictation');
+    const say = () => js('window.beacon.chatSend('+JSON.stringify({
+      text:'dictate Hello  दोस्त! What time is it?',source:'voice',final:true,dictationTarget:target
+    })+')');
+    const typed = await say();
+    console.log('dictation',typed.data?.text);
+    assert.equal(typed.data?.intent,'type_text');
+    assert.equal(typed.data?.ok,true);
+    await sleep(200);
+    const read = () => field.webContents.executeJavaScript("document.querySelector('textarea').value");
+    assert.equal(await read(),'Hello  दोस्त! What time is it?');
+    await field.webContents.executeJavaScript("document.title='Different conversation';true");
+    await sleep(350);
+    assert.equal((await say()).data?.ok,false);
+    assert.equal(await read(),'Hello  दोस्त! What time is it?');
+    console.log('dictation exact text and changed window refusal passed');
+    field.close();
+    return;
+  }
   if (!process.argv.includes('--screen-only')) {
     for (const q of ['what time is it?', '17 plus 5', 'set a two minute timer', 'start my work day', 'aaj ka plan batao']) {
       const answer = await ask(q);

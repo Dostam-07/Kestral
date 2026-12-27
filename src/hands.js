@@ -284,7 +284,8 @@ function createHands({
       const sensitiveKey = embeddedEnter || keys.some(k => ['enter', 'return', 'f4', 'q', 'w'].includes(k));
       const click = op.op === 'mouse.click';
       const foreground = async () => (await adapter.getWindows({ timeoutMs: 15000 }))?.foreground;
-      const front = (click || sensitiveKey) && adapter.getWindows ? await foreground() : null;
+      const boundInput = click || targetHwnd || (targetWindowTitle && op.op === 'keys.text');
+      const front = (boundInput || sensitiveKey) && adapter.getWindows ? await foreground() : null;
       if (embeddedEnter && !front) {
         return {ok:false,refused:true,error:'I need a focused window before typing a line break.'};
       }
@@ -292,8 +293,8 @@ function createHands({
           needsApproval(op.op,{payload:op,focusedApp:front.process,targetWindowTitle:front.title})) {
         return {ok:false,refused:true,error:'Please dictate one line at a time here. Line breaks may send separate messages.'};
       }
-      if (platform === 'win32' && sensitiveKey && front?.hwnd) op.expectedHwnd = Number(front.hwnd);
-      if (click && ((targetHwnd && Number(front?.hwnd) !== Number(targetHwnd))
+      if (platform === 'win32' && (sensitiveKey || targetHwnd) && front?.hwnd) op.expectedHwnd = Number(front.hwnd);
+      if (boundInput && ((targetHwnd && Number(front?.hwnd) !== Number(targetHwnd))
           || (targetWindowTitle && front?.title !== targetWindowTitle))) {
         return { ok: false, refused: true, reason: 'focus_lost', error: 'The target window changed. Please try again.' };
       }

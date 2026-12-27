@@ -465,13 +465,14 @@ document.querySelectorAll('[data-corner]').forEach((b) => {
 // local voice:transcribe faster-whisper path as the Dashboard; never opens dashboard).
 let voiceEntry = null;
 let voiceEpoch = 0, openingMic = false;
-async function startOverlayVoice() {
+async function startOverlayVoice(dictate = false) {
   if (voiceEntry || openingMic) return;
   const epoch = ++voiceEpoch;
   beacon.ttsStop();
   if (!navigator.mediaDevices || !window.MediaRecorder) { showBubble('Voice capture unavailable.'); return; }
   let stream;
   openingMic = true;
+  const target = dictate ? beacon.dictationTarget().catch(()=>null) : null;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (e) { if (epoch === voiceEpoch) showBubble('Microphone error: ' + e.message); return; }
   finally { if (epoch === voiceEpoch) openingMic = false; }
@@ -485,7 +486,7 @@ async function startOverlayVoice() {
   micBtn.classList.add('recording');
   micBtn.setAttribute('aria-pressed', 'true');
   setState('listening');
-  showBubble('Recording... release to send, Esc cancels.');
+  showBubble(dictate ? 'Dictating locally. Press the shortcut again to type, Esc to cancel.' : 'Recording… release or press the shortcut again. Esc cancels.');
   rec.ondataavailable = (e) => { if (e.data && e.data.size) entry.chunks.push(e.data); };
   rec.onstop = async () => {
     if (voiceEntry === entry) { voiceEntry = null; voiceRec = null; }
@@ -504,7 +505,14 @@ async function startOverlayVoice() {
       const r = await beacon.voiceTranscribe({ audioBase64: btoa(bin), mime: entry.mime, final: true, openMic: false });
       if (epoch !== voiceEpoch) return;
       if (r && r.ok && r.data && r.data.ok && r.data.text) {
-        await send(r.data.text, { source: 'voice', final: true, openMic: false });
+        const destination = await target;
+        if (epoch !== voiceEpoch) return;
+        if (dictate && !destination?.data?.title) {
+          setState('idle'); showBubble('Could not verify the dictation target. Nothing typed.'); return;
+        }
+        await send(dictate ? 'dictate ' + r.data.text : r.data.text, {
+          source:'voice',final:true,openMic:false,dictationTarget:destination?.data
+        });
       } else {
         setState('idle');
         showBubble((r && r.data && r.data.error) || (r && r.error) || 'No speech recognized.');
@@ -555,7 +563,7 @@ beacon.on('task:event', (e) => {
     taskPill.classList.add('hidden');
   }
 });
-beacon.on('voice:toggle', () => voiceEntry || openingMic ? stopOverlayVoice(false) : startOverlayVoice());
+beacon.on('voice:toggle', data => voiceEntry || openingMic ? stopOverlayVoice(false) : startOverlayVoice(!!data?.dictate));
 beacon.on('kill:triggered', () => {
   vadQueue = [];
   vadSpeechChunks = [];
