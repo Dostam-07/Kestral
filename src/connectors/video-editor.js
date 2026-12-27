@@ -13,6 +13,9 @@ function matches({ title, process: proc, app }) {
 }
 
 function runBin(bin, args, timeoutMs = 45000) {
+  if (args[0] === '-n' && fs.existsSync(args.at(-1))) {
+    return {ok:false,stderr:'Output already exists. Choose a new filename.'};
+  }
   const r = spawnSync(bin, args, { encoding: 'utf8', timeout: timeoutMs, windowsHide: true });
   return { ok: r.status === 0, code: r.status, stdout: (r.stdout || '').trim(), stderr: (r.stderr || '').trim() };
 }
@@ -50,19 +53,19 @@ const connector = {
       case 'trim': {
         if (!fs.existsSync(input)) return { ok: false, error: 'Input not found.' };
         const out = safeOutPath(input, '-trim', a.output);
-        const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-i', input, '-ss', String(a.start || '0'), '-t', String(a.duration || '1'), '-c', 'copy', out]);
+        const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-i', input, '-ss', String(a.start || '0'), '-t', String(a.duration || '1'), '-c', 'copy', out]);
         return r.ok && fs.existsSync(out) ? { ok: true, output: out, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
       }
       case 'extract_audio': {
         if (!fs.existsSync(input)) return { ok: false, error: 'Input not found.' };
         const out = a.output ? path.resolve(a.output) : input.replace(/\.[^.]+$/, '') + '.wav';
-        const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-i', input, '-vn', '-acodec', 'pcm_s16le', '-ar', '16000', '-ac', '1', out]);
+        const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-i', input, '-vn', '-acodec', 'pcm_s16le', '-ar', '16000', '-ac', '1', out]);
         return r.ok && fs.existsSync(out) ? { ok: true, output: out, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
       }
       case 'mute_audio': {
         if (!fs.existsSync(input)) return { ok: false, error: 'Input not found.' };
         const out = safeOutPath(input, '-muted', a.output);
-        const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-i', input, '-c:v', 'copy', '-an', out]);
+        const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-i', input, '-c:v', 'copy', '-an', out]);
         return r.ok && fs.existsSync(out) ? { ok: true, output: out, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
       }
       case 'scale_video': {
@@ -70,13 +73,13 @@ const connector = {
         const out = safeOutPath(input, '-scaled', a.output);
         const w = Math.max(64, Math.min(3840, Number(a.width) || 640));
         const h = Number(a.height) || -2;
-        const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-i', input, '-vf', `scale=${w}:${h}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', out]);
+        const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-i', input, '-vf', `scale=${w}:${h}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', out]);
         return r.ok && fs.existsSync(out) ? { ok: true, output: out, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
       }
       case 'extract_frame': {
         if (!fs.existsSync(input)) return { ok: false, error: 'Input not found.' };
         const out = a.output ? path.resolve(a.output) : input.replace(/\.[^.]+$/, '') + '-thumb.png';
-        const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-i', input, '-ss', String(a.time || '0.5'), '-frames:v', '1', out]);
+        const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-i', input, '-ss', String(a.time || '0.5'), '-frames:v', '1', out]);
         return r.ok && fs.existsSync(out) ? { ok: true, output: out, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
       }
       case 'change_speed': {
@@ -84,31 +87,31 @@ const connector = {
         const out = safeOutPath(input, '-speed', a.output);
         const speed = Math.max(0.25, Math.min(4.0, Number(a.speed) || 2.0));
         const pts = (1 / speed).toFixed(4);
-        const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-i', input, '-filter:v', `setpts=${pts}*PTS`, '-an', '-c:v', 'libx264', '-preset', 'ultrafast', out]);
+        const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-i', input, '-filter:v', `setpts=${pts}*PTS`, '-an', '-c:v', 'libx264', '-preset', 'ultrafast', out]);
         return r.ok && fs.existsSync(out) ? { ok: true, output: out, speed, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
       }
       case 'fade_in_out': {
         if (!fs.existsSync(input)) return { ok: false, error: 'Input not found.' };
         const out = safeOutPath(input, '-fade', a.output);
         const d = Math.max(0.1, Number(a.fadeSec) || 0.4);
-        const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-i', input, '-vf', `fade=t=in:st=0:d=${d}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', out]);
+        const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-i', input, '-vf', `fade=t=in:st=0:d=${d}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', out]);
         return r.ok && fs.existsSync(out) ? { ok: true, output: out, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
       }
       case 'adjust_volume': {
         if (!fs.existsSync(input)) return { ok: false, error: 'Input not found.' };
         const out = safeOutPath(input, '-vol', a.output);
         const gain = Math.max(0, Math.min(4, Number(a.gain) || 0.5));
-        const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-i', input, '-filter:a', `volume=${gain}`, '-c:v', 'copy', out]);
+        const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-i', input, '-filter:a', `volume=${gain}`, '-c:v', 'copy', out]);
         return r.ok && fs.existsSync(out) ? { ok: true, output: out, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
       }
       case 'concat': {
         const inputs = Array.isArray(a.inputs) ? a.inputs.map((p) => path.resolve(p)) : [];
         if (inputs.length < 2 || inputs.some((p) => !fs.existsSync(p))) return { ok: false, error: 'concat needs at least 2 existing input files.' };
         const out = a.output ? path.resolve(a.output) : inputs[0].replace(/\.[^.]+$/, '') + '-concat.mp4';
-        const listFile = out + '.list.txt';
-        fs.writeFileSync(listFile, inputs.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'), 'utf8');
+        const listFile = out + '.' + require('node:crypto').randomUUID() + '.txt';
+        fs.writeFileSync(listFile, inputs.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'), {encoding:'utf8',flag:'wx'});
         try {
-          const r = runBin(ffmpeg, ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', out]);
+          const r = runBin(ffmpeg, ['-n', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', out]);
           return r.ok && fs.existsSync(out) ? { ok: true, output: out, bytes: fs.statSync(out).size, verified: true, reversible: true } : { ok: false, error: r.stderr };
         } finally {
           try { fs.unlinkSync(listFile); } catch { /* ignore */ }
