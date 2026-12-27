@@ -274,21 +274,44 @@ function createHands({
       return { ok: false, refused: true, reason: 'consent_unavailable', error: 'Refused: per-action consent handler is not configured.' };
     }
     if (!preApproved) {
+      // A planner-supplied label or a caller's missing title is not proof of focus.
+      const keys = [op.key, ...(op.keys || [])].map(k => String(k).toLowerCase());
+      const sensitiveKey = keys.some(k => ['enter', 'return', 'f4', 'q', 'w'].includes(k));
+      const click = op.op === 'mouse.click';
+      const foreground = async () => (await adapter.getWindows({ timeoutMs: 4000 }))?.foreground;
+      const front = (click || sensitiveKey) && adapter.getWindows ? await foreground() : null;
+      if (click && front && targetWindowTitle && front.title !== targetWindowTitle) {
+        return { ok: false, refused: true, reason: 'focus_lost', error: 'The target window changed. Please try again.' };
+      }
+      targetWindowTitle = front?.title || targetWindowTitle;
+      if (click && !targetElement && adapter.getControls) {
+        const { controls = [] } = await adapter.getControls({ max: 240 });
+        targetElement = controls.filter(c => c.x <= op.x && c.y <= op.y && c.x+c.width > op.x && c.y+c.height > op.y)
+          .sort((a,b) => a.width*a.height - b.width*b.height)[0];
+        if (targetElement && isPasswordElement(targetElement)) return { ok: false, refused: true, reason: 'password_field', error: 'Cannot click a password field.' };
+      }
       const detailParts = [];
       if (targetWindowTitle) detailParts.push('Target window: ' + targetWindowTitle);
       if (unverifiableFocus) detailParts.push('WARNING: could not verify focused input is not a password field.');
       const targetName = String(op.target || op.targetName || op.accessibleName || target || (targetElement && (targetElement.name || targetElement.label)) || '');
       const approval = await consent.request({
         action: op.op,
-        summary: summarizeOp(op),
+        summary: summarizeOp(click ? { ...op, target: targetElement?.name || targetName } : op),
         detail: detailParts.join(' '),
         target: targetName,
         targetName,
         targetWindowTitle,
-        focusedApp: targetWindowTitle,
+        focusedApp: front?.process || targetWindowTitle,
+        control: targetElement,
         payload: op,
         signal
       });
+      if (front && approval.allowed && !approval.auto) {
+        const after = await foreground();
+        if (!after || after.hwnd !== front.hwnd || after.title !== front.title) {
+          return { ok: false, refused: true, reason: 'focus_lost', error: 'The window changed during approval. Nothing sent.' };
+        }
+      }
       if (!approval.allowed) {
         return { ok: false, refused: true, reason: approval.reason || 'denied', error: 'Action not approved (' + (approval.reason || 'denied') + ').' };
       }

@@ -54,7 +54,7 @@ function collectContext(req = {}) {
   const targetLabel = [
     req.target, req.targetName, req.accessibleName, req.label, req.controlName,
     control && (control.name || control.label), p.target, p.targetName, p.accessibleName, p.label, p.controlName
-  ].filter((x) => x !== undefined && x !== null && String(x).trim()).map((x) => String(x).trim()).join(' ');
+  ].filter((x) => x !== undefined && x !== null && String(x).trim()).map((x) => String(x).trim()).filter((x,i,labels) => labels.indexOf(x) === i).join(' ');
   const appText = [
     req.focusedApp, req.app, p.app, req.process, p.process,
     req.targetWindowTitle, p.targetWindowTitle, req.windowTitle, p.windowTitle,
@@ -89,7 +89,7 @@ function classifyApproval(actionOrReq, context = {}) {
       && (c.keys.includes('q') || (c.keys.includes('shift') && c.keys.includes('w'))))
   );
   const isCloseOp = /(?:^|[._\s])(close(?:_?(?:app|window|active))?|quit(?:_app)?|exit)(?:$|[._\s])/i.test(a)
-    || /\b(close|quit|exit)\b/i.test(c.summary);
+    || (['click', 'mouse.click'].includes(a) && /^(?:close(?: window)?|quit|exit)$/i.test(c.targetLabel));
   if (isCloseOp || isWindowCloseChord) {
     const browserKnown = isBrowserName(c.appAndSummary) || isBrowserName(c.targetLabel);
     if (browserKnown) return { ask: true, reason: 'close_browser' };
@@ -111,6 +111,7 @@ function classifyApproval(actionOrReq, context = {}) {
     if (!clickLabel && /\b(click|press|tap)\b/i.test(c.summary)) {
       clickLabel = c.summary.replace(/^.*?\b(?:click|press|tap)\b\s*(?:on\s+)?/i, '').replace(/^["'“”]+|[\s"'“”,.]+$/g, '').trim();
     }
+    if (/^(?:submit|जमा करें|सबमिट)(?:\s+submit)*$/i.test(clickLabel) && !isMessagingContext(c.appText)) return { ask: false, reason: '' };
     if (clickLabel && SEND_LABEL_RE.test(clickLabel)) return { ask: true, reason: 'send_message' };
     // A click with no useful accessible name in a messaging/mail app might send: ask.
     if ((!clickLabel || GENERIC_TARGET_RE.test(clickLabel.trim())) && isMessagingContext(c.appText)) {
@@ -125,7 +126,7 @@ function classifyApproval(actionOrReq, context = {}) {
   const isCtrlEnter = (a === 'keys.chord' || c.keys.length > 1)
     && (c.keys.includes('ctrl') || c.keys.includes('control') || c.keys.includes('cmd') || c.keys.includes('meta'))
     && (c.keys.includes('enter') || c.keys.includes('return'));
-  if (isCtrlEnter) return { ask: true, reason: 'send_message' };
+  if (isCtrlEnter && (!c.appText.trim() || isMessagingContext(c.appText))) return { ask: true, reason: 'send_message' };
 
   return { ask: false, reason: '' };
 }

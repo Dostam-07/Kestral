@@ -48,6 +48,8 @@ test('needsApproval truth table: every action type is classified by the single p
     ['keys.chord', { targetWindowTitle: 'Google Chrome', payload: { keys: ['ctrl', 'w'] }, summary: 'Press shortcut: ctrl+w' }],
     ['keys.chord', { targetWindowTitle: 'Safari', payload: { keys: ['cmd', 'w'] }, summary: 'Press shortcut: cmd+w' }],
 
+    ['mouse.click', { target: 'Submit', focusedApp: 'Survey' }],
+    ['keys.text', { text: 'close Chrome', summary: 'Type close Chrome' }],
     // Typing, scrolling, moving, copying and normal clicks never ask.
     ['type_text', { text: 'hello', summary: 'Type hello' }],
     ['keys.text', { text: 'hello', summary: 'Type text' }],
@@ -95,10 +97,10 @@ test('needsApproval truth table: every action type is classified by the single p
     ['mouse.click', { target: 'Reply', summary: 'Click Reply' }],
     ['mouse.click', { target: 'Post', summary: 'Click Post' }],
     ['mouse.click', { target: 'Publish', summary: 'Click Publish' }],
-    ['mouse.click', { target: 'Submit', summary: 'Click Submit' }],
+    ['mouse.click', { target: 'Submit', focusedApp: 'Gmail' }],
     ['mouse.click', { target: 'भेजें', summary: 'Click भेजें' }],
     ['mouse.click', { target: 'भेज दो', summary: 'Click भेज दो' }],
-    ['mouse.click', { target: 'जमा करें', summary: 'Click जमा करें' }],
+    ['mouse.click', { target: 'जमा करें', focusedApp: 'Gmail' }],
     ['mouse.click', { target: 'पोस्ट करें', summary: 'Click पोस्ट करें' }],
     ['mouse.click', { target: 'Reply', summary: 'Click Reply' }],
     // Unknown click target in a messaging app might send: ask.
@@ -224,4 +226,14 @@ test('static guard: no other code path can prompt for approval', () => {
     const s = fs.readFileSync(path.join(srcDir, file), 'utf8');
     assert.doesNotMatch(s, /are you sure\??/i, file + ' must not add another confirmation question');
   }
+});
+
+test('unlabelled Enter checks the real foreground before emitting input', async () => {
+  const cm = createConsentManager({ notify(e) { if (e.type === 'request') cm.respond(e.id, false); } });
+  const hands = require('../src/hands').createHands({ consent: cm, adapter: {
+    getWindows: async () => ({ foreground: { title: 'Project', process: 'Slack' } })
+  } });
+  const r = await hands.execute({ op: 'keys.press', key: 'enter' });
+  assert.equal(r.reason, 'denied');
+  assert.equal(cm.getActionLog()[0].category, 'send_message');
 });
