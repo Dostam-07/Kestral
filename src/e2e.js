@@ -87,7 +87,8 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
   // Workflows follow the single consent policy (src/consent.js): only closing a
   // browser or sending a message/email asks; everything else runs immediately and
   // is recorded in the action log (no per-step risk prompts).
-  const sentinel = 'DO-NOT-COPY-UNAPPROVED-' + Date.now();
+  // Base-36 suffix: a plain 13-digit timestamp passes the Luhn card check about one time in ten.
+  const sentinel = 'DO-NOT-COPY-UNAPPROVED-' + Date.now().toString(36);
   const original = await readClip();
   const wfSaved = await js(`window.kestrel.workflowsSave({ name: 'e2e-single-policy', steps: [{ op: 'copy', text: ${JSON.stringify(sentinel)} }, { op: 'copy', text: 'SECOND-STEP-RAN' }] })`);
   check('workflow saved for single-policy test', wfSaved.ok && wfSaved.data && wfSaved.data.id, wfSaved.data && wfSaved.data.id);
