@@ -151,3 +151,20 @@ test('hands refuses Wayland without portal and executes safely when allowed', as
   assert.equal(r.ok, false);
   assert.equal(r.reason, 'wayland_unsupported');
 });
+
+test('spoken interrupts cancel pending input but leave the next turn usable and never clear panic', async () => {
+  let release;
+  const focus = new Promise(r => {release = r;});
+  const { cm } = makeConsent(true);
+  const h = createHands({platform:'win32',consent:cm,spawnImpl:makeSpawn().spawnImpl,
+    adapter:{ getFocusedControl:()=>focus, findBin:()=>null }});
+  const task = h.execute({op:'keys.text',text:'pending'});
+  h.kill('stop_command');
+  release({ok:true});
+  assert.equal((await task).reason,'kill_switch');
+  assert.equal(h.isKilled(),false);
+  assert.equal((await h.execute({op:'keys.text',text:'new'})).ok,true);
+  h.kill('panic');
+  h.kill('stop_command');
+  assert.equal(h.isKilled(),true);
+});

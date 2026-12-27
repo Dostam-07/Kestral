@@ -224,7 +224,9 @@ async function getTtsVoices() {
 }
 async function speakLocalized(text, opts = {}) {
   const cfg = store.get().tts || {};
+  const generation = actionStopEpoch;
   const voices = await getTtsVoices();
+  if (generation !== actionStopEpoch) return;
   const det = detectLanguage(text).lang;
   const targetLang = opts.lang || (det === 'en' ? 'en' : det);
   const preferGender = opts.preferGender || cfg.preferGender || 'female';
@@ -426,6 +428,7 @@ function sendToMarks(channel, value) {
 // Unified kill switch: halts automation, tasks, workflows, chat streams, TTS, marks, and pending consents.
 function triggerKillSwitch(reason = 'kill_switch') {
   actionStopEpoch += 1;
+  activeWalkthrough = null;
   try { hands && hands.kill(reason); } catch { /* ignore */ }
   try { consent && consent.cancelAll(reason); } catch { /* ignore */ }
   try { tasks && tasks.cancelAll(); } catch { /* ignore */ }
@@ -1052,7 +1055,9 @@ function toggleVoiceFromHotkey() {
   if (now - voiceHotkeyAt < 250) return;
   voiceHotkeyAt = now;
   try { tts && tts.stop(); } catch { /* barge-in */ }
-  sendToDashboardWhenReady('voice:toggle', { from: 'hotkey', at: now });
+  const w = openBeacon();
+  w.showInactive();
+  sendToBeacon('voice:toggle', { from: 'hotkey', at: now });
 }
 
 async function voiceStatus() {
@@ -1889,6 +1894,7 @@ function registerIpc() {
   handle('alwayson:interrupt', (reason) => alwaysOn ? alwaysOn.interrupt(reason || 'user_interrupt') : false);
   handle('alwayson:audio', async (payload) => {
     if (!alwaysOn) return { action: 'ignored', reason: 'unavailable', audioAllowedOut: false };
+    const generation = actionStopEpoch;
     const pendingId = consent.listPending()[0]?.id;
     const st = alwaysOn.getStatus();
     if (st.muted || st.state === 'muted') return { action: 'ignored', reason: 'muted', audioAllowedOut: false };
@@ -1910,6 +1916,7 @@ function registerIpc() {
       triggerKillSwitch('stop_command');
       return { action: 'stopped', transcript: r.text, detectedLang: r.language, audioAllowedOut: false };
     }
+    if (generation !== actionStopEpoch || payload.stopOnly) return { action: 'ignored', reason:'interrupted', audioAllowedOut:false };
     // Drop speaker echo before alwaysOn transitions state to thinking/conversing.
     if (isAssistantEcho(r.text)) {
       return { action: 'ignored', reason: 'assistant_echo', transcript: r.text, audioAllowedOut: false };
@@ -2066,12 +2073,14 @@ function registerIpc() {
   });
 
   async function routeCommand({ text, streamId, source, final, openMic, realtime = false }) {
+    const epoch = actionStopEpoch;
     const raw = String(text || '').trim();
     if (!raw) return { kind: 'empty', text: '' };
     const isVoice = source === 'voice';
     const isFinal = final !== false;
     const isOpenMic = isVoice && openMic === true;
     const finishReply = (msg, { kind = 'command', ok = true, speakText = msg, extra = {} } = {}) => {
+      if (epoch !== actionStopEpoch) return { kind:'command',ok:false,text:'Stopped.' };
       broadcast('llm:done', { streamId, text: msg, kind, ok });
       const ttsOn = store.get().tts?.enabled !== false;
       if (isVoice && speakText && ttsOn) {
@@ -2309,6 +2318,7 @@ function registerIpc() {
         const lines = [];
         let allOk = true;
         for (const d of decisions) {
+          if (epoch !== actionStopEpoch) break;
           if (d.drop) { lines.push('Ignored clause addressed to someone else.'); continue; }
           const res = await executeIntent(d, intentRuntime, { consent });
           if (!res.ok) allOk = false;
@@ -2323,6 +2333,7 @@ function registerIpc() {
       ? routeVoiceIntent(raw, { final: true, openMic: isOpenMic, appResolver: resolveInstalledAppName })
       : routeTypedIntent(raw, { appResolver: resolveInstalledAppName });
     lastIntent = intent;
+    if (epoch !== actionStopEpoch) return finishReply('Stopped.');
     if (intent.fire && intent.intent !== 'look_at_screen') {
       const res = await executeIntent(intent, intentRuntime, { consent });
       broadcast('llm:done', { streamId, text: res.message, command: true, intent: intent.intent, ok: res.ok });
@@ -2507,6 +2518,7 @@ function registerIpc() {
     }
     const reqKind = classifyRequestKind(raw);
     try {
+      if (ctrl.signal.aborted || epoch !== actionStopEpoch) return finishReply('Stopped.');
       // Let the model choose tools for free-form action requests (not fixed patterns).
       if (reqKind === 'task' && /\b(?:click|press|type|scroll|open|close|reopen|switch|focus|search|find|go\s+back|launch|start|move|drag|select|fill|enter)\b/i.test(raw)) {
         try {
@@ -3416,6 +3428,7 @@ async function initCore() {
       const s = store.get();
       const personalized = resolveGreeting(greetingText, s.userName);
       beaconBubble(personalized, { streaming: false });
+      if (!s.tts.enabled) { alwaysOn.onGreetingFinished(); return; }
       speakLocalized(personalized).finally(() => {
         if (alwaysOn) alwaysOn.onGreetingFinished();
       }).catch(() => {});

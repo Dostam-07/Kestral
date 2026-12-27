@@ -91,7 +91,7 @@ function createHands({
   let killCount = 0;
 
   function kill(reason = 'kill_switch') {
-    killed = true;
+    if (reason !== 'stop_command') killed = true;
     killCount++;
     if (activeChild) {
       try { activeChild.kill(); } catch { /* gone */ }
@@ -101,7 +101,7 @@ function createHands({
       consent.cancelAll(reason);
     }
     onLog({ event: 'kill', reason, at: Date.now() });
-    return { ok: true, killed: true, reason };
+    return { ok: true, killed, reason };
   }
 
   function resetKillSwitch() {
@@ -229,6 +229,7 @@ function createHands({
     if (killed || (signal && signal.aborted)) {
       return { ok: false, refused: true, reason: 'kill_switch', error: 'Action refused: kill switch is active.' };
     }
+    const generation = killCount;
     const v = validateOp(rawOp);
     if (!v.ok) return { ok: false, refused: true, reason: 'invalid_op', error: v.error };
     const op = v.op;
@@ -266,6 +267,7 @@ function createHands({
       }
     }
 
+    if (generation !== killCount) return {ok:false,refused:true,reason:'kill_switch',error:'Stopped.'};
     // 3) Single permission gate (src/consent.js needsApproval): asks ONLY before
     // closing a browser or sending a message/email; everything else is auto-allowed
     // and logged. preApproved is used only by action-executor.sendMessage after
@@ -338,6 +340,7 @@ function createHands({
     }
 
     // 5) Execute through platform adapter.
+    if (generation !== killCount || killed || signal?.aborted) return {ok:false,refused:true,reason:'kill_switch',error:'Stopped.'};
     const res = await runPlatformOp(op);
     onLog({ event: res.ok ? 'executed' : 'failed', op: op.op, ok: !!res.ok, error: res.error || '' });
     return res;

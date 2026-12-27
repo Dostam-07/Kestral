@@ -544,7 +544,12 @@ beacon.on('task:event', (e) => {
     taskPill.classList.add('hidden');
   }
 });
+beacon.on('voice:toggle', () => voiceEntry ? stopOverlayVoice(false) : startOverlayVoice());
 beacon.on('kill:triggered', () => {
+  vadQueue = [];
+  vadSpeechChunks = [];
+  vadSpeaking = false;
+  stopOverlayVoice(true);
   if (activeStreamId) beacon.chatCancel(activeStreamId);
   taskPill.classList.add('hidden');
   setState('idle');
@@ -618,7 +623,7 @@ let vadSpeechChunks = [], vadSilentFrames = 0, vadSpeaking = false;
 let vadQueue = [];
 let vadNoiseFloor = 0.008;
 let vadConsecHot = 0;
-let ttsCooldownUntil = 0;
+let ttsCooldownUntil = 0, stopOnly = false;
 let meetingRecordingActive = false;
 
 function currentMicOwner() {
@@ -680,23 +685,10 @@ async function syncWakeMic() {
       let sum = 0;
       for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
       const rms = Math.sqrt(sum / data.length);
-      // Flush buffered audio while Kestrel is speaking so its own voice never echoes into the next turn.
-      const isAssistantSpeaking = aoState === 'speaking' || aoState === 'greeting';
-      if (isAssistantSpeaking) {
-        ttsCooldownUntil = Date.now() + 1000;
-        vadSpeechChunks = [];
-        vadQueue = [];
-        vadSpeaking = false;
-        vadSilentFrames = 0;
-        vadConsecHot = 0;
-        return;
-      }
-      if (ttsCooldownUntil) {
-        // 1000ms post-TTS tail cooldown prevents speaker reverb from self-triggering.
-        if (Date.now() < ttsCooldownUntil) { vadQueue = []; return; }
-        ttsCooldownUntil = 0;
-      }
-
+      // During output, local recognition can only interrupt. Never route
+      // audio captured during playback as a command or an approval.
+      if (aoState === 'speaking' || aoState === 'greeting') ttsCooldownUntil = Date.now()+600;
+      if (Date.now() < ttsCooldownUntil && (vadSpeaking || rms > 0.022)) stopOnly = true;
       if (!vadSpeaking) {
         vadNoiseFloor = vadNoiseFloor * 0.95 + Math.min(rms, 0.05) * 0.05;
       }
@@ -721,6 +713,8 @@ async function syncWakeMic() {
       if (vadSpeaking && (vadSilentFrames >= 10 || sec >= 30.0)) {
         const chunks = vadSpeechChunks;
         vadSpeechChunks = []; vadSpeaking = false; vadSilentFrames = 0; vadConsecHot = 0;
+        const interruptOnly = stopOnly;
+        stopOnly = false;
         if (sec < 0.35) return;
         const merged = new Float32Array(totalSamples);
         let off = 0;
@@ -728,7 +722,7 @@ async function syncWakeMic() {
         const wav = encodeWav16k(merged, rate);
         let bin = '';
         for (let i = 0; i < wav.length; i += 0x8000) bin += String.fromCharCode.apply(null, wav.subarray(i, i + 0x8000));
-        vadQueue.push({ audioBase64: btoa(bin), mime: 'audio/wav' });
+        vadQueue.push({ stopOnly:interruptOnly, audioBase64: btoa(bin), mime: 'audio/wav' });
         if (vadQueue.length > 4) vadQueue.shift();
         flushVadQueue();
       }
