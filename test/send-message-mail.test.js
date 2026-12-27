@@ -140,3 +140,14 @@ test('chat apps keep sending with Enter and verify through the screen change', a
   assert.deepEqual(h.ops.map((o) => o.op), ['keys.text', 'keys.press']);
   assert.equal(h.ops[1].key, 'enter');
 });
+
+test('approval is not transferable to another conversation in the same window',async () => {
+  const chat = {hwnd:71,title:'Harry - Slack',process:'slack'};
+  const h = mailHarness({reply:'yes',onSend:({op,state})=>{
+    if (op.op==='keys.text') state.setForeground({...chat,title:'Someone Else - Slack'});
+  }});
+  h.setWindows([chat],chat);
+  const r = await h.executor.sendMessage({recipient:'Harry',message:'Hello'});
+  assert.equal(r.ok,false);
+  assert.deepEqual(h.ops.map(op=>op.op),['keys.text']);
+});

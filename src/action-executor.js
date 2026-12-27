@@ -645,7 +645,10 @@ function createActionExecutor({
   // keystrokes land in the app the user meant even when Kestrel's prompt takes focus.
   async function ensureFront(win, epoch) {
     if (!win) return false;
-    const sameWindow = (w) => !!(w && ((win.hwnd && Number(w.hwnd) === Number(win.hwnd)) || (win.title && String(w.title || '').includes(String(win.title)))));
+    const sameWindow = w => !!w && !isStopped(epoch)
+      && (!win.hwnd || Number(w.hwnd) === Number(win.hwnd))
+      && (!win.process || win.process === w.process)
+      && !!win.title && win.title === w.title;
     let cur = await getWindowsSafe(8000);
     if (!cur.ok) return false;
     if (sameWindow(cur.foreground)) return true;
@@ -673,7 +676,7 @@ function createActionExecutor({
     const appContext = fg ? [fg.process, fg.title].filter(Boolean).join(' ') : '';
     const inChatApp = !!(fg && MESSAGING_TITLE_RE.test(appContext));
     const isMailApp = inChatApp && MAIL_TITLE_RE.test(appContext);
-    const summary = 'Send this message to ' + to + ': "' + body.slice(0, 160) + '"?';
+    const summary = 'Send “' + body.slice(0, 120) + '” in the current chat or draft for ' + to + '? Check the recipient in ' + (fg?.title || 'the target window') + ' first.';
     const perm = await requestPermission('send_message', summary, {
       detail: 'Draft to ' + to + ': ' + body.slice(0, 400),
       target: to,
@@ -721,6 +724,9 @@ function createActionExecutor({
       };
     }
     const beforeHash = typeof captureHash === 'function' ? await captureHash().catch(() => null) : null;
+    if (!(await ensureFront(fg, epoch))) {
+      return {ok:false,verified:false,recipient:to,draft:body,error:'The conversation changed. I did not press Send.'};
+    }
     const sent = await runHandsOp({ op: 'keys.press', key: 'enter' }, { target: windowTitle, targetWindowTitle: windowTitle, signal, preApproved: true });
     if (!sent || !sent.ok) return { ok: false, verified: false, recipient: to, draft: body, error: (sent && (sent.error || 'Could not press Enter to send.')) || 'Could not press Enter to send.' };
     await sleep(400);
@@ -728,8 +734,8 @@ function createActionExecutor({
     return {
       ok: true, verified: changed === true, recipient: to, draft: body, app: windowTitle,
       message: changed === true
-        ? ('Sent the message to ' + to + ' via ' + windowTitle + ' (verified).')
-        : ('Sent the message to ' + to + ' via ' + windowTitle + ', but I could not verify the chat updated.')
+        ? ('Pressed Send in ' + windowTitle + '. The chat updated.')
+        : ('Pressed Send in ' + windowTitle + '. I could not verify delivery.')
     };
   }
 
