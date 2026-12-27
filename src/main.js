@@ -1039,7 +1039,7 @@ function registerShortcuts() {
   const s = (store.get().shortcuts) || {};
   const v = (store.get().voice) || {};
   const pttOn = v.enabled !== false && v.pttEnabled !== false;
-  const reg = (accel, fn) => { try { return accel ? globalShortcut.register(accel, fn) : false; } catch { return false; } };
+  const reg = (accel, fn) => { try { return accel ? globalShortcut.register(accel, fn) : false; } catch (e) { console.warn("Shortcut registration failed",accel,e.message); return false; } };
   const results = {
     assist: reg(validAccelerator(s.assist, 'CommandOrControl+Return'), () => { openDashboard(); sendToBeacon('beacon:open-ask'); }),
     perch: reg(validAccelerator(s.perch, 'CommandOrControl+Alt+Space'), () => { if (perchExpanded) collapsePerch(); else expandPerch('today'); }),
@@ -2257,6 +2257,11 @@ function registerIpc() {
       return finishReply(detail, { kind: 'command', ok: result.ok, extra: { recipient: sendReq.recipient, draft: result.draft || draft } });
     }
 
+    if (/^(?:get (?:the )?clipboard|read (?:my |the )?clipboard|what(?:'s| is) on (?:my |the )?clipboard|क्लिपबोर्ड पढ़ो|clipboard padho)$/i.test(commandText)) {
+      const item = await system.getClipboard();
+      if (item.blocked) return finishReply('I found sensitive information on the clipboard.', {ok:false});
+      return finishReply(item.text || 'There is no text on the clipboard.', {kind:'clipboard'});
+    }
     const literal = parseScreenAction(commandText);
     const cmd = literal?.kind === 'ocr' || literal?.tab ? null : (parseCommand(raw) || parseCommand(commandText));
     if (cmd) {
@@ -3350,10 +3355,12 @@ async function initCore() {
   });
   system = createSystemAdapter();
   chat = createChat({ store, db, memory, health, catalog, usage: usageLedger });
-  reminders = createReminders({ db, notify: (text) => {
+  const notifyReminder = text => {
     if (beacon) beaconBubble(text);
     if (store.get().tts.enabled && /^(Alarm|Timer|Focus timer)$/.test(text)) speakLocalized(text + ' finished.').catch(() => {});
-    try { new Notification({ title: 'Kestrel', body: text }).show(); } catch { /* ignore */ } } });
+    try { new Notification({ title: 'Kestrel', body: text }).show(); } catch { /* ignore */ }
+  };
+  reminders = createReminders({ db, notify: notifyReminder });
   reminders.start();
   const wfDir = path.join(userData, 'workflows');
   workflows = createWorkflows({ file: path.join(wfDir, 'workflows.json'), stateFile: path.join(wfDir, 'runs.json'), system, ask: (prompt, { signal }) => chat.ask(prompt, { signal }) });
@@ -3450,7 +3457,15 @@ async function initCore() {
     getSettings: () => ({ ...store.get(), voiceWorker }),
     onState: (st) => { sendToPerch('perch:meeting', st); sendToBeacon('perch:meeting', st); }
   });
-  perchMedia = createMediaSystem({ platformAdapter, platform: process.platform, runCmd: platformAdapter.runCmd, powerSaveBlocker });
+  perchMedia = createMediaSystem({ platformAdapter, platform: process.platform, powerSaveBlocker });
+  const focusTick = setInterval(() => {
+    if (!perchMedia.timerState().finished) return;
+    perchMedia.resetTimer();
+    notifyReminder('Focus timer');
+    sendToPerch('perch:timer', perchMedia.timerState());
+  }, 1000);
+  focusTick.unref();
+  app.once('before-quit', () => clearInterval(focusTick));
   perchAgents = createAgentWatch({
     perchStore, userData,
     onEvent: (ev) => { sendToPerch('perch:agent', ev); broadcast('perch:agent-event', ev); },

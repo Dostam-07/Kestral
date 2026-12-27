@@ -151,3 +151,8 @@ test('approval is not transferable to another conversation in the same window',a
   assert.equal(r.ok,false);
   assert.deepEqual(h.ops.map(op=>op.op),['keys.text']);
 });
+test('parse direct email addresses and Hindi recipients without losing the draft',()=>{
+  const {parseSendCommand} = require('../src/commands');
+  assert.equal(parseSendCommand('send an email to harry@example.com: hello')?.recipient,'harry@example.com');
+  assert.equal(parseSendCommand('प्रिया को संदेश भेजो: नमस्ते')?.message,'नमस्ते');
+});

@@ -28,6 +28,13 @@ async function run() {
   const js = s => orb.webContents.executeJavaScript(s);
   const ask = text => js('window.beacon.chatSend(' + JSON.stringify({ text }) + ')');
   console.log('aiReady', (await js('window.beacon.status()')).data.aiReady, 'Perch bounds', perch.getBounds());
+  const shortcuts = require('electron').globalShortcut;
+  const probeKey = 'Control+Alt+Shift+F11';
+  if (!shortcuts.isRegistered('CommandOrControl+Shift+Space')) {
+    const change = await dash.webContents.executeJavaScript('window.kestrel.settingsSet('+JSON.stringify({shortcuts:{ptt:probeKey}})+')');
+    console.log('alternate PTT',change.ok,shortcuts.isRegistered(probeKey));
+    assert.equal(shortcuts.isRegistered(probeKey),true);
+  }
   const pj = s => perch.webContents.executeJavaScript('window.perch.'+s);
   if (process.argv.includes('--voice')) await dash.webContents.executeJavaScript("window.kestrel.settingsSet({voice:{language:'en',model:'base'}})");
   const initial = perch.getBounds();
@@ -83,7 +90,28 @@ async function run() {
     const tr = await js("window.beacon.voiceTranscribe("+JSON.stringify({audioBase64:audio,mime:'audio/wav'})+")");
     console.log('local speech',tr.data?.text,tr.error);
     assert.match(tr.data.text,/time/i);
-    const reply = await js("window.beacon.chatSend("+JSON.stringify({text:tr.data.text,source:'voice'})+")");
+    const wakeFile = path.join(dir,'wake.wav');
+    const wake = await tts.synthesizeWav('Hey Kestrel!',wakeFile,{lang:'en'});
+    assert.ok(wake.ok);
+    const ao = data => js('window.beacon.alwaysOnAudio('+JSON.stringify({audioBase64:data,mime:'audio/wav'})+')');
+    await js("window.beacon.alwaysOnMute(true)");
+    await js("window.beacon.alwaysOnMute(false)");
+    assert.equal((await js('window.beacon.alwaysOnStatus()')).data.state,'idle_wake');
+    const hit = await ao(fs.readFileSync(wakeFile).toString('base64'));
+    console.log('wake word',hit.data?.action,hit.data?.transcript,hit.data?.reason);
+    assert.equal(hit.data.action,'woke');
+    const nudge = await js("window.beacon.alwaysOnWake('nudge')");
+    assert.ok(nudge.data.ok);
+    for(let i=0;i<100;i++) {
+      if ((await js('window.beacon.alwaysOnStatus()')).data.conversing) break;
+      await sleep(100);
+    }
+    const turn = await ao(audio);
+    console.log('nudge turn',turn.data.action,turn.data.transcript);
+    assert.equal(turn.data.action,'follow_up');
+    await sleep(600);
+    const reply = await js("({data:{text:miniThread.lastElementChild.textContent,ok:miniThread.lastElementChild.dataset.answerSource==='local'}})");
+    assert.match(reply.data.text,/\d+:\d\d/);
     console.log('voice answer',reply);
     assert.equal(reply.data.ok,true);
     assert.ok((await pj('meetingsStart({title:"Audio regression"})')).ok);
@@ -95,11 +123,22 @@ async function run() {
   }
   if (process.argv.includes('--labels')) {
     app.setAccessibilitySupportEnabled(true);
-    const surface = new BrowserWindow({width:660,height:380});
+    const surface = new BrowserWindow({width:660,height:380,webPreferences:{backgroundThrottling:false}});
     await surface.loadURL('data:text/html,'+encodeURIComponent('<title>Label Test</title><style>button{font:32px Arial;margin:32px}</style><button>Save</button><button>Save</button><button>Share</button>'));
     surface.focus();
     await sleep(600);
-    const image = await surface.webContents.capturePage();
+    let image;
+    for (let i=0;i<10;i++) {
+      await surface.webContents.executeJavaScript("new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(true))))");
+      try {
+        image = await surface.webContents.capturePage();
+        if (!image.isEmpty()) break;
+      } catch (e) {
+        if (!/display surface/.test(e.message) || i===9) throw e;
+      }
+      await sleep(250);
+    }
+    assert.ok(image && !image.isEmpty());
     const png = path.join(dir,'labels.png');
     fs.writeFileSync(png,image.toPNG());
     const ocr = await require('../src/platform').createPlatformAdapter().runOcr(png);
@@ -113,6 +152,13 @@ async function run() {
     const second = await ask('दूसरा');
     console.log('selection',second);
     assert.equal(second.data?.ok,true);
+    await surface.webContents.executeJavaScript("document.querySelectorAll('button')[2].onclick=()=>document.title='Share selected';true");
+    assert.ok(surface.isFocused());
+    const click = await ask('click Share');
+    console.log('single click',click.data?.text,surface.getTitle());
+    await sleep(300);
+    assert.ok(click.data?.ok);
+    assert.equal(surface.getTitle(),'Share selected');
     surface.close();
   }
   assert.equal(!!require.cache[require.resolve('../src/llm')],false);

@@ -80,6 +80,7 @@ const OBSERVED_HEY_KESTREL_VARIANTS = [
     exactOnly: false
   }))),
   { wake: 'hake astral', canonical: 'hey kestrel', startOnly: true, exactOnly: false },
+  { wake: 'hey guest trill', canonical: 'hey kestrel', startOnly: true, exactOnly: true },
   { wake: 'he gets trolled', canonical: 'hey kestrel', startOnly: true, exactOnly: true },
   // Start-addressed or bare name/greeting variants (never matches mid-sentence mentions like "I saw a kestrel flying" or "she said hello").
   ...KESTREL_SPELLING_VARIANTS.map((name) => ({

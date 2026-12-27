@@ -247,7 +247,7 @@ function auditAllKeys({ settings = {}, healthReport = [], userData = '', nowMs =
 
   const items = [];
   const providers = settings.providers || {};
-  const activeId = settings.provider || '';
+  const activeId = settings.providerStatus?.[settings.provider] || providers[settings.provider] ? settings.provider : '';
 
   // 1. Audit all configured AI provider API keys (and flag missing key on active required provider).
   const seenProviders = new Set(Object.keys(providers));

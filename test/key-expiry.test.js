@@ -148,3 +148,7 @@ test('auditAllKeys checks providers, backup keys, local perch.key, hook-token.tx
   assert.equal(rotated.summary.critical, 0);
   assert.equal(rotated.summary.expired, 0);
 });
+test('a fresh keyless profile has no broken service to restore', () => {
+  const audit = auditAllKeys({settings:{provider:'gemini',providers:{}}});
+  assert.equal(audit.summary.missing,0);
+});

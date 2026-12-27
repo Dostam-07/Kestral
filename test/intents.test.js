@@ -270,11 +270,12 @@ test('main.js wires typed chat to the intent router and keeps the policy fields'
   const src = fs.readFileSync(require.resolve('../src/main.js'), 'utf8');
   assert.match(src, /const \{ routeTypedIntent, routeVoiceIntent, executeIntent, splitClauses, INTENTS, POLICY, CAREFUL, SUPPORTED \} = require\('\.\/intents'\)/);
   assert.match(src, /const intent = isVoice\s*\?\s*routeVoiceIntent\(raw, \{ final: true, openMic: isOpenMic, appResolver: resolveInstalledAppName \}\)\s*:\s*routeTypedIntent\(raw, \{ appResolver: resolveInstalledAppName \}\)/);
-  assert.match(src, /if \(intent\.fire\) \{[\s\S]*executeIntent\(intent, intentRuntime, \{ consent \}\)/);
+  assert.match(src, /if \(intent\.fire && intent\.intent !== 'look_at_screen'\) \{[\s\S]*executeIntent\(intent, intentRuntime, \{ consent \}\)/);
   assert.match(src, /if \(intent\.drop\) \{/);
   assert.match(src, /handle\('intents:catalog'/);
   // The intent router runs after the existing commands and guidance triggers, before the AI call.
-  const body = src.slice(src.indexOf("handle('chat:send'"), src.indexOf("handle('chat:history'"));
+  const body = src.slice(src.indexOf("async function routeCommand("), src.indexOf("handle('chat:history'"));
+  for (const stage of ['localCommand(raw', 'parseCommand(raw)', 'findScreenQuestion(raw)', 'routeTypedIntent(raw', 'chat.ask(raw']) assert.ok(body.includes(stage),stage);
   assert.ok(body.indexOf('parseCommand(raw)') < body.indexOf('routeTypedIntent(raw'));
   assert.ok(body.indexOf('findScreenQuestion(raw)') < body.indexOf('routeTypedIntent(raw'));
   assert.ok(body.indexOf('routeTypedIntent(raw') < body.indexOf('chat.ask(raw'));

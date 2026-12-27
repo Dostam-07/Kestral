@@ -96,17 +96,17 @@ function parseSendCommand(raw) {
   if (!s) return null;
   let m;
   // English: "send this message to Priya", "send this message to Priya: hello"
-  if ((m = /^(?:please\s+|hey\s+kestrel[\s,]+)?send\s+(?:this\s+|a\s+)?(?:message|msg|text|email|mail|reply)\s+to\s+([A-Za-z\u0900-\u097F][\w .'\-]{0,40}?)(?:\s*(?:[:,-]|saying|that says)\s*([\s\S]+))?$/i.exec(s))) {
+  if ((m = /^(?:please\s+|hey\s+kestrel[\s,]+)?send\s+(?:this\s+|an?\s+)?(?:message|msg|text|email|mail|reply)\s+to\s+([A-Za-z\u0900-\u097F][\w\u0900-\u097F .@+'\-]{0,90}?)(?:\s*(?:[:,-]|saying|that says)\s*([\s\S]+))?$/i.exec(s))) {
     return { action: 'send_message', recipient: m[1].trim(), message: (m[2] || '').trim() };
   }
   // English: "send hello to Priya", "send \"hello\" to Priya"
-  if ((m = /^(?:please\s+)?send\s+(?:"([\s\S]+?)"|'([\s\S]+?)'|([\s\S]+?))\s+to\s+([A-Za-z\u0900-\u097F][\w .'\-]{0,40})$/i.exec(s))) {
+  if ((m = /^(?:please\s+)?send\s+(?:"([\s\S]+?)"|'([\s\S]+?)'|([\s\S]+?))\s+to\s+([A-Za-z\u0900-\u097F][\w\u0900-\u097F .@+'\-]{0,90})$/i.exec(s))) {
     const body = (m[1] || m[2] || m[3] || '').trim();
     const recipient = m[4].trim();
     if (body && recipient && !/^(?:this|it)$/i.test(body)) return { action: 'send_message', recipient, message: body };
   }
   // Hindi / Hinglish: "Priya ko message bhejo", "Priya ko message bhej do: hello"
-  if ((m = /^(?:please\s+)?([A-Za-z\u0900-\u097F][\w .'\-]{0,40}?)\s+(?:ko|को)\s+(?:message|msg|sandesh|संदेश|text|mail|email)\s+(?:bhejo|bhej\s*do|bhej\s*dena|भेजो|भेज\s*दो|भेज\s*दें)(?:\s*(?:[:,-])\s*([\s\S]+))?$/i.exec(s))) {
+  if ((m = /^(?:please\s+)?([A-Za-z\u0900-\u097F][\w\u0900-\u097F .@+'\-]{0,90}?)\s+(?:ko|को)\s+(?:message|msg|sandesh|संदेश|text|mail|email)\s+(?:bhejo|bhej\s*do|bhej\s*dena|भेजो|भेज\s*दो|भेज\s*दें)(?:\s*(?:[:,-])\s*([\s\S]+))?$/i.exec(s))) {
     return { action: 'send_message', recipient: m[1].trim(), message: (m[2] || '').trim() };
   }
   return null;

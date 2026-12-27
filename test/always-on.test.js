@@ -27,6 +27,8 @@ test('wake words: matches Hey Kestrel, start-addressed Kestrel, and observed var
   assert.deepEqual(DEFAULT_WAKE_WORDS, ['hey kestrel']);
   assert.equal(DEFAULT_GREETING, 'At your service, master.');
 
+  assert.equal(matchWakeWord('Hey, Guest Trill').wake,'hey kestrel');
+  assert.equal(matchWakeWord('Hey, Guest Trill, close Chrome'),null);
   const h1 = matchWakeWord('Hey Kestrel');
   assert.ok(h1 && h1.wake === 'hey kestrel' && h1.remainder === '');
 
