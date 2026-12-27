@@ -1946,7 +1946,7 @@ function registerIpc() {
     const sidKey = 'plan-' + Date.now();
     chatControllers.set(sidKey, ctrl);
     try {
-      const llmJson = await chat.ask(prompt, { signal: ctrl.signal, specialist: spec, storedText: raw, maxTokens: 700 });
+      const llmJson = await chat.ask(prompt, { isolated: true, signal: ctrl.signal, specialist: spec, storedText: raw, maxTokens: 700 });
       const plan = parseActionPlan(llmJson);
       if (!plan) return { ok: false, error: 'Could not form a structured plan for this request.', raw: llmJson, specialist: spec.id };
       const res = await executePlan({
@@ -2261,16 +2261,8 @@ function registerIpc() {
       return finishReply(msg, { kind: 'walkthrough', ok: true, speakText: msg, extra: { guidance: g.grounded } });
     }
     if (activeWalkthrough && /^(?:do\s+it(?:\s+for\s+me)?|you\s+do\s+it|kar\s+do)[!.,?\s]*$/i.test(raw)) {
-      const step = activeWalkthrough.steps[activeWalkthrough.index];
-      activeWalkthrough.index++;
-      if (activeWalkthrough.index >= activeWalkthrough.steps.length) activeWalkthrough = null;
-      const act = parseScreenAction(step);
-      if (act) {
-        const res = await runScreenAction(act);
-        return finishReply(res.text || (res.ok ? 'Done.' : 'Could not complete step.'), { kind: 'screen_action', ok: res.ok, extra: { verified: res.verified } });
-      }
-      const g = await runScreenGuidance({ question: 'Do/verify this step: ' + step });
-      return finishReply(g.answer || step, { kind: 'walkthrough_exec', ok: true });
+      // Screen-derived walkthrough prose is display-only, never executable input.
+      return finishReply('Say the action and visible label, for example “click Share”. I can only act on your own instructions.', { kind: 'command', ok: false });
     }
 
     // "Show me how to ..." -> create step list, point with guide at step 1, explain aloud, wait for user.
@@ -2350,7 +2342,6 @@ function registerIpc() {
     const sendReq = parseSendCommand(raw);
     if (sendReq) {
       let draft = String(sendReq.message || '').trim();
-      if (!draft) draft = String(lastChatReplyText || lastAssistantSpoken || lastChatUserText || '').trim();
       if (!draft) {
         return finishReply('What should I say to ' + sendReq.recipient + '? Say: send this message to ' + sendReq.recipient + ': your text.', { kind: 'command', ok: false, extra: { needsDraft: true } });
       }
@@ -2586,7 +2577,7 @@ function registerIpc() {
       if (reqKind === 'task' && /\b(?:click|press|type|scroll|open|close|reopen|switch|focus|search|find|go\s+back|launch|start|move|drag|select|fill|enter)\b/i.test(raw)) {
         try {
           const planPrompt = buildPlannerPrompt({ specialist: spec, userText: raw, toolNames: [...new Set([...(spec.tools || []), 'actions'])] });
-          const planRaw = await chat.ask(planPrompt, { signal: ctrl.signal, promptMode: 'concise', maxTokens: 700, noStore: true });
+          const planRaw = await chat.ask(planPrompt, { signal: ctrl.signal, promptMode: 'concise', maxTokens: 700, isolated: true });
           const plan = parseActionPlan(planRaw);
           if (plan && (plan.steps.length || plan.clarify || plan.reply)) {
             const execRes = await executePlan({ plan, tools: generalTools, consent, onProgress: (ev) => broadcast('planner:progress', ev), signal: ctrl.signal });

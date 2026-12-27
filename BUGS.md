@@ -1,0 +1,7 @@
+# Kestrel issue log
+
+Line numbers refer to the original checkout 23ab46f. [VERIFY] indicates an inference or an untested environment.
+
+| ID / severity | File and line | Steps | Expected | Actual before change | Resolution and evidence |
+|---|---|---|---|---|---|
+| 01 P0 | src/main.js:2264,2351,2590 and src/chat.js:220 | Analyze an instruction-bearing document, then request an unrelated plan or say do it during a screen walkthrough | Only user input supplies actions | Planners inherited analysis history, walkthrough prose was parsed as commands and missing drafts used the last reply | Isolated both planners, removed implicit drafts and executable screen prose. chat.test checks actual outbound history |

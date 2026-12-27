@@ -47,11 +47,14 @@ test('chat sends memory context and history, streams tokens, stores both message
 
   const tokens = [];
   const answer = await chat.ask('What is the capital of France?', { onToken: (d) => tokens.push(d) });
+  await chat.ask('Plan an action', { isolated: true });
   s.closeAllConnections?.(); s.close();
 
   assert.equal(answer, 'Paris.');
   assert.deepEqual(tokens, ['Paris.']);
-  assert.equal(bodies.length, 1);
+  assert.equal(bodies.length, 2);
+  assert.doesNotMatch(JSON.stringify(bodies[1].messages), /Dole|France|Paris/);
+  assert.equal(bodies[1].messages.at(-1).content, 'Plan an action');
   assert.match(bodies[0].messages[0].content, /name\.full: Dole/);
   assert.equal(bodies[0].messages.at(-1).content, 'What is the capital of France?');
   assert.equal(bodies[0].stream, true);

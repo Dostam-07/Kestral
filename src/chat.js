@@ -193,7 +193,7 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
     }
   }
 
-  async function ask(text, { onToken, signal, onRoute, imageDataUrl, screenContext, vision, storedText, promptMode, contextPack, ctaControls = null, specialist = null, searchContext = '', maxTokens = 700, project = null, idleTimeoutMs = 45000, noStore = false } = {}) {
+  async function ask(text, { onToken, signal, onRoute, imageDataUrl, screenContext, vision, storedText, promptMode, contextPack, ctaControls = null, specialist = null, searchContext = '', maxTokens = 700, project = null, idleTimeoutMs = 45000, isolated = false, noStore = isolated } = {}) {
     const settings = store.get();
     const routed = computeRoute(settings, text, vision ? { kind: 'vision', needs: ['vision'], longContext: false } : null);
     if (routed.error) {
@@ -217,15 +217,15 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
     const ordered = [{ provider: selected.provider, model: selected.model, quality: routed.quality }, ...fallbackList];
 
     const sid = ensureSession();
-    const prior = db.messages(sid).map((m) => ({ role: m.channel === 'assistant' ? 'assistant' : 'user', content: m.text }));
-    const savedSummary = typeof db.getSummary === 'function' ? db.getSummary(sid) : '';
+    const prior = isolated ? [] : db.messages(sid).map((m) => ({ role: m.channel === 'assistant' ? 'assistant' : 'user', content: m.text }));
+    const savedSummary = !isolated && typeof db.getSummary === 'function' ? db.getSummary(sid) : '';
     const ctx = buildContext({ summary: savedSummary, history: prior, query: text, budgetTokens: Number(settings.contextBudget) || 6000, keepRecent: 8 });
-    if (typeof db.setSummary === 'function' && (ctx.compressed || !savedSummary)) db.setSummary(sid, ctx.summary);
+    if (!isolated && typeof db.setSummary === 'function' && (ctx.compressed || !savedSummary)) db.setSummary(sid, ctx.summary);
 
     const effectiveMode = promptMode || (vision ? 'guidance' : (routed.task.kind === 'coding' || routed.task.kind === 'debugging' ? 'coding' : 'general'));
     const profileParts = [];
-    if (settings.userName) profileParts.push('Name: ' + settings.userName);
-    const facts = memory && memory.context ? memory.context({ project }) : '';
+    if (!isolated && settings.userName) profileParts.push('Name: ' + settings.userName);
+    const facts = !isolated && memory && memory.context ? memory.context({ project }) : '';
     const cleanSummary = ctx.summary ? ctx.summary.replace(/^#covered:\d+\n?/, '').trim() : '';
     const system = buildSystemPrompt(effectiveMode, {
       profileContext: profileParts.join('\n'),
