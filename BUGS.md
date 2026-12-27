@@ -1,6 +1,6 @@
 # Kestrel issue log
 
-Line numbers refer to the original checkout 23ab46f. [VERIFY] indicates an inference or an untested environment.
+Line numbers refer to 23ab46f or to the implementation when the issue was found. [VERIFY] indicates an inference or an untested environment.
 
 | ID / severity | File and line | Steps | Expected | Actual before change | Resolution and evidence |
 |---|---|---|---|---|---|
@@ -24,3 +24,9 @@ Line numbers refer to the original checkout 23ab46f. [VERIFY] indicates an infer
 | 18 P2 | src/wake-engine.js:82 | Synthesize “Hey Kestrel” with Windows TTS and decode with local base Whisper | Wake from idle | Decoded “Hey, Guest Trill”, absent from variants | Exact wake-only variant with regression excluding trailing commands. [VERIFY] real microphones |
 | 19 P2 | src/key-expiry.js:250 | Start a clean keyless profile | No service outage | Critical Gemini warning even with no provider saved | Audit missing keys only for configured or previously checked providers |
 | 20 P0 | src/action-executor.js:647,723 | Change chats in the same window between typing and pressing Enter | Stop before delivery | Old approval still sent Enter in new chat | Match title, process and window ID, recheck before delivery and identify current draft in prompt. send-message-mail.test failed before fix. [VERIFY] recipient inside unchanged compose windows |
+| 21 P2 | src/main.js:1037 | Run an isolated second copy beside an existing Beacon | Registered shortcuts or clear diagnostics | All eight default registrations returned false. Ctrl+Alt+Shift+F11 registered for push-to-talk | Partial. [VERIFY] shortcut contention. Existing instance left running. Exceptions logged, physical invocation untested |
+| 22 P2 | src/main.js:3033, renderer/perch.js timer controls | Finish a focus countdown with Perch closed | Announce completion outside Perch | Only the panel displayed completion | Added a single completion notification and timer reset. [VERIFY] audible delivery |
+| 23 P2 | src/commands.js:97 | Parse an email address or Devanagari name with a draft | Preserve full recipient and text | Rejected @ and Hindi characters after first letter | Broadened recipient grammar. send-message-mail.test |
+| 24 Check | package.json:62–119 | Build Windows NSIS then smoke the unpacked app with a fresh profile | Package loads settings and schema with no keys | Build succeeded, exit 0, schema 4. No signing certificate | Unsigned. [VERIFY] install, upgrade, uninstall, macOS and Linux packaging |
+| 25 P2 | src/app-discovery.js:90–118, src/main.js:124–138 | Repeat find app Calculator across fresh profiles | Installed result each time | Found in multiple runs then absent in one. The 7-second Get-StartApps timeout silently returned an empty list, and PowerShell 5 dropped non-ASCII names from the pipe | Async retry (`loadWindowsApps`, 25 s, UTF-8 console) merged into the cache when the sync scan has no Store entries; a failed retry says so instead of “no matches”. labels.test. Live scan returned 177 entries including Calculator |
+| 26 P2 | test/companion.electron.js:128–166, src/main.js:1340–1388 | Repeat the three-button test after voice, transcription and other app actions | Window stays active and both Save choices always appear | Initial selection and click succeeded. A later frame was unavailable, then focus was lost before clicking, and one run missed Save | Test waits for a frame, verifies foreground, can isolate screen checks. [VERIFY] Repeatability under load |

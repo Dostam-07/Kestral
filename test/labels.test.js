@@ -37,3 +37,38 @@ test('retain marks and embedded app names when resolving installed software', ()
     assert.equal(matchInstalledApp(name,[{name}]).name,name);
   }
 });
+test('Windows discovery preserves Unicode labels and supports single-entry output',()=>{
+  const {discoverWindowsStoreApps} = require('../src/app-discovery');
+  const apps=discoverWindowsStoreApps({spawnImpl:()=>({status:0,stdout:JSON.stringify({Name:'संगीत',AppID:'Music.App'})})});
+  assert.equal(apps[0].name,'संगीत');
+  assert.equal(apps[0].kind,'store');
+});
+test('Windows Start Menu scan requests UTF-8 and fails closed', () => {
+  const { discoverWindowsStoreApps } = require('../src/app-discovery');
+  let args;
+  const apps = discoverWindowsStoreApps({ spawnImpl: (exe, a) => { args = a; return { status: 0, stdout: JSON.stringify([{ Name: 'Calculator', AppID: 'Microsoft.WindowsCalculator_8wekyb3d8bbwe!App' }]) }; } });
+  assert.match(args.join(' '), /\[Text\.Encoding\]::UTF8/);
+  assert.deepEqual(apps.map((a) => a.name), ['Calculator']);
+  assert.deepEqual(discoverWindowsStoreApps({ spawnImpl: () => ({ status: 1, stdout: '' }) }), []);
+  assert.deepEqual(discoverWindowsStoreApps({ spawnImpl: () => { throw new Error('timeout'); } }), []);
+  assert.deepEqual(discoverWindowsStoreApps({ spawnImpl: () => ({ status: 0, stdout: 'not json' }) }), []);
+});
+test('async Windows app reload returns parsed Store entries and rethrows exec failures', async () => {
+  const { loadWindowsApps } = require('../src/app-discovery');
+  const seen = [];
+  const apps = await loadWindowsApps({
+    execImpl: async (exe, args, opts) => { seen.push(exe, opts.encoding, opts.timeout); return { stdout: JSON.stringify({ Name: 'कैलकुलेटर', AppID: 'Calc.App' }) }; }
+  });
+  assert.deepEqual(apps.map((a) => a.name), ['कैलकुलेटर']);
+  assert.deepEqual(seen.slice(0, 2), ['powershell.exe', 'utf8']);
+  assert.equal(seen[2], 25000);
+  await assert.rejects(() => loadWindowsApps({ execImpl: async () => { throw new Error('ETIMEDOUT'); } }), /ETIMEDOUT/);
+});
+test('merge keeps discovered shortcut targets and adds missing Store apps', () => {
+  const { mergeAppEntries } = require('../src/app-discovery');
+  const fresh = [{ name: 'Calculator', target: 'shell:AppsFolder\Calc!App', kind: 'store' }, { name: 'Music', target: 'shell:AppsFolder\Music!App', kind: 'store' }];
+  const current = [{ name: 'calculator', target: 'C:\ProgramData\Calculator.lnk', kind: 'shortcut' }];
+  const merged = mergeAppEntries(fresh, current);
+  assert.deepEqual(merged.map((a) => a.name).sort(), ['Music', 'calculator']);
+  assert.equal(merged.find((a) => a.name === 'calculator').kind, 'shortcut');
+});

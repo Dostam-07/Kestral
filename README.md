@@ -7,21 +7,20 @@
   <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45.8.2-47848f?style=flat-square" />
   <img alt="SQLite schema v4" src="https://img.shields.io/badge/SQLite%20schema-v4-2dd4bf?style=flat-square" />
   <img alt="Platforms Windows macOS Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-8ea8a2?style=flat-square" />
-  <img alt="Unit tests 291 passing" src="https://img.shields.io/badge/tests-291%20passing-34d399?style=flat-square" />
   <img alt="Telemetry none" src="https://img.shields.io/badge/telemetry-none-8ea8a2?style=flat-square" />
 </p>
 
 # Kestrel
 
-**A local-first, cross-platform desktop AI assistant that keeps everything on your computer.** Chat with your chosen provider, talk to it by voice, recover from crashes without losing data, and get warned before a key expires — with no sign-in, no account, and no telemetry.
+Kestrel is a desktop voice assistant for Windows, macOS and Linux. Fixed commands work without an API key. Local speech recognition needs downloaded weights. Cloud models, online lookups and connected services can send content off the computer.
 
-Settings, encrypted API keys, chat history, tasks, memory, reminders, vault documents, diary entries, study deadlines, Perch items, and meeting notes all stay on your machine.
+See the [product and data flow](UNDERSTANDING.md), [feature and test matrix](VERIFICATION.md) and [reproduction log](BUGS.md). Say “what time is it”, “५ मिनट का टाइमर लगाओ”, “start my work day” after saving a workflow, or “point at Save”. Drag the thin top strip sideways or click it to open Perch.
 
 ## Quick start
 
 ```bash
 npm install     # install dependencies (Node.js 20+)
-npm test        # 291 unit tests
+npm test        # run Node tests
 npm start       # launch the desktop app
 ```
 
@@ -29,7 +28,7 @@ Verify startup and the database schema without opening the interactive UI:
 
 ```bash
 npm run smoke   # startup, settings read, schema v4, key/token expiry summary (.smoke-data/)
-npm run e2e     # 44 Electron UI + IPC checks (.e2e-data/)
+npm run e2e     # Electron UI + IPC checks (.e2e-data/)
 ```
 
 > If your shell sets `ELECTRON_RUN_AS_NODE=1`, clear it before running Electron (`npm start`, `npm run smoke`, or `npm run e2e`).
@@ -71,9 +70,9 @@ Kestrel can open, close, and reopen installed apps, guide you through tasks, and
 
 ### Actions
 
-- **Open, close, and reopen any installed app**, plus **"reopen what I just closed"**.
+- **Open, close, and reopen a discovered app**, plus **"reopen what I just closed"**.
 - **"Show me how"** — points at the element with the guide, explains aloud one step at a time, and waits while you do it.
-- **"Do it"** — performs the steps and checks each result.
+- **Direct steps** — say “click Share” or name an action. Walkthrough text is never executed.
 
 ### Analyze Anything
 
@@ -173,10 +172,10 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 - **Multi-provider AI routing:** Gemini, Anthropic, OpenAI, NVIDIA NIM, OpenRouter, FreeLLMAPI, Ollama, LM Studio, llama.cpp, vLLM, and custom OpenAI-compatible endpoints — with live key validation, model discovery, health checks, spending limits, quota warnings, and tier-safe failover.
 - **Proactive key and token expiration tracking:** see [Key expiration & rotation](#key-expiration--rotation).
 - **Languages:** English (`en`), Hindi Devanagari (`hi`, bundled `assets/fonts/NotoSansDevanagari.ttf`), and Roman Hinglish (`hinglish`) with 249 matching keys across all three locale files.
-- **Activation triggers:** voice **"Hey Kestrel"** (on-device only; never wakes on "Kestrel" alone), global **mouse wiggle** (ignored while a button is held or in full-screen apps), and companion **nudge**, plus `CommandOrControl+Shift+D`. Each replies `"At your service, master."` once per session.
+- **Activation triggers:** voice **"Hey Kestrel"** (on-device only; also recognizes configured greetings and start-addressed variants), global **mouse wiggle** (ignored while a button is held or in full-screen apps), and companion **nudge**, plus `CommandOrControl+Shift+D`. Each replies `"At your service, master."` once per session.
 - **Local and realtime voice:** push-to-talk speech-to-text via a resident offline `faster-whisper` worker (SHA-256-pinned model download; English-only `.en` models rejected), OS text-to-speech (`windows-winrt-onecore` with `System.Speech` fallback on Windows; `say` on macOS; `espeak-ng`/`spd-say` on Linux), and optional cloud speech-to-speech with offline fallback.
 - **Crash-safe SQLite recovery:** see [Database recovery ladder](#database-recovery-ladder).
-- **Actions & app control:** open, close, and reopen any installed app, "reopen what I just closed", guided "Show me how" walkthroughs, and "Do it" execution — all behind one permission policy with an action log. See [How it acts on your computer](#how-it-acts-on-your-computer).
+- **Actions & app control:** open, close, and reopen a discovered app, "reopen what I just closed", guided "Show me how" walkthroughs, and directly requested actions — all behind one permission policy with an action log. See [How it acts on your computer](#how-it-acts-on-your-computer).
 - **Analyze Anything:** screen, files (PDF, DOCX, PPTX, XLSX, CSV, images, code, video, audio), or a Figma design — answered briefly aloud with details on screen and follow-ups.
 - **Safe automation rails:** password-field refusal, regex and Luhn secret filter, untrusted-content fencing, idle/focus guards, and a global kill switch (`CommandOrControl+Shift+Escape`).
 - **Recall, routines, and daily tools:** zero-dependency text, markdown, code, DOCX, ZIP, and basic PDF ingestion with cited Q&A, scheduled local routines, focus guard, diary, local speaking coach, knowledge map, weekly overview, and replayable onboarding tour.
@@ -184,7 +183,7 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 ## Security model
 
 - **Renderer isolation:** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, strict CSP meta tags, and allowlisted IPC channels with real unsubscribe callbacks.
-- **Encrypted local storage:** settings and API keys are encrypted at rest through Electron `safeStorage`; Perch data uses `safeStorage` or a `0600` AES-256-GCM fallback key (`perch.key`).
+- **Encrypted local storage:** key protection uses Electron `safeStorage` when available; Perch data uses `safeStorage` or a `0600` AES-256-GCM fallback key (`perch.key`).
 - **Untrusted content fencing:** screen text, OCR output, clipboard items, calendar events, meeting transcripts, and vault documents are fenced inside user context blocks and never elevated to system instructions.
 - **No silent actions:** meetings, workflows, and automation start only when you ask. Every action uses the single permission policy above: only closing a browser and sending a message ask first; all other actions are written to the action log. The kill switch halts automation, live voice, and active meeting recording (pausing and saving instead of deleting captured notes).
 
@@ -213,27 +212,20 @@ Choose between two mutually exclusive, click-through guide styles (`pointer-even
 | `npm run dist:mac` | macOS DMG |
 | `npm run dist:linux` | Linux AppImage and `.deb` |
 
-`.github/workflows/ci-build.yml` runs the test/packaging matrix across Windows, macOS, and Linux (Linux uses `xvfb`). Only the Windows x64 installer has been built and smoke-tested in this environment.
+`.github/workflows/ci-build.yml` runs the test/packaging matrix across Windows, macOS, and Linux (Linux uses `xvfb`). See the verification matrix for platform coverage.
 
 </details>
 
 ## Verification status
 
-Verified on Windows x64:
-
-- `npm test`: 291/291 passed (`0` failed, `0` cancelled, `0` skipped)
-- `npm run smoke`: passed (`schema=4`, `version=1.0.0`, key expiration summary emitted)
-- `npm run e2e`: 44/44 passed
-- `npm run dist:win`: built `dist/Kestrel Setup 1.0.0.exe` (`127.51 MB` at commit `7482d6e`)
-
-Not yet tested in this environment: macOS and Linux runtime builds, live cloud provider/voice/calendar accounts, 2-hour Zoom/Meet/Teams calls, OS loopback system-audio capture, and human EN/HI/Hinglish microphone WER measurements.
+See [VERIFICATION.md](VERIFICATION.md) for evidence, prerequisites and untested environments.
 
 ## Roadmap
 
 > These are planned directions, **not built yet**. Nothing below ships until it is implemented, tested, and reflected in the feature list above.
 
 ### Near term
-- **Cross-platform runtime testing:** verify macOS and Linux builds end to end (currently only the Windows x64 installer is built and smoke-tested).
+- **Cross-platform runtime testing:** verify macOS and Linux builds end to end.
 - **Automated UI capture in CI:** regenerate README screenshots from the running app so visuals never drift.
 - **Light theme:** the app is dark-first today; a full light theme with the same contrast guarantees.
 
@@ -250,4 +242,3 @@ Not yet tested in this environment: macOS and Linux runtime builds, live cloud p
 ## License notices
 
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): runtime, optional local tool, font, and model license notices.
-# Kestrel

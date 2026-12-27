@@ -67,7 +67,7 @@ const { classifyRequestKind, parseActionPlan, buildPlannerPrompt, runWebSearch, 
 const { parseNewsQuery, parseReadNewsRequest, fetchTopNews, readNewsArticle, formatHeadlinesReply, formatArticleReply } = require('./news');
 const { createAppController } = require('./app-control');
 const { createComputerUseLoop } = require('./computer-use');
-const { discoverInstalledApps, matchInstalledApp } = require('./app-discovery');
+const { discoverInstalledApps, matchInstalledApp, loadWindowsApps, mergeAppEntries } = require('./app-discovery');
 const { createActionExecutor } = require('./action-executor');
 const { createPermissionsChecker } = require('./permissions-check');
 const { createStudyPlanner, findStudyQuery } = require('./study');
@@ -121,6 +121,19 @@ let perchVisible = true;
 let perchHoldOpen = false;
 let teleprompterProtected = false;
 let installedAppsCache = { at: 0, list: [] };
+let pendingAppScan = null;
+// App search can wait for the slow path: the synchronous Start Menu scan gives up
+// after 7 s, which intermittently drops Store apps. Retry asynchronously once and
+// keep the merged list in the cache so later searches are instant.
+async function searchableApps() {
+  const current = getInstalledAppsCached();
+  if (process.platform !== 'win32' || current.some((a) => a.kind === 'store')) return current;
+  pendingAppScan = pendingAppScan || loadWindowsApps().finally(() => { pendingAppScan = null; });
+  const fresh = await pendingAppScan;
+  if (!fresh.length) throw new Error('Windows could not list installed apps. Please try again.');
+  installedAppsCache = { at: Date.now(), list: mergeAppEntries(fresh, current) };
+  return installedAppsCache.list;
+}
 function getInstalledAppsCached() {
   if (!installedAppsCache.list.length || Date.now() - installedAppsCache.at > 5 * 60 * 1000) {
     try { installedAppsCache = { at: Date.now(), list: discoverInstalledApps() }; } catch { /* ignore */ }
@@ -387,8 +400,9 @@ function startGuideSession({ display, target, choices, origin, matchControl = nu
 
   if (watchClicks) {
     // Small delay so the click that triggered a Preview button doesn't immediately retract it.
+    const watchedGuide = activeGuide;
     setTimeout(() => {
-      if (!activeGuide || activeGuide.retracting) return;
+      if (activeGuide !== watchedGuide || activeGuide.retracting) return;
       activeGuide.clickProc = startClickWatcher(() => {
         if (activeGuide && !activeGuide.retracting) retractGuide('click');
       });
@@ -1334,6 +1348,8 @@ async function runScreenOcrFull(payload = {}) {
 }
 
 async function actOnLabel(act, selection = null) {
+  // An old arrow or guide can cover the next label in a screenshot.
+  if (activeGuide || marksWin?.isVisible()) stopGuideSession('new_target', true);
   const epoch = actionStopEpoch;
   const { foreground } = await getWindows({adapter:platformAdapter});
   if (!foreground) return {ok:false,text:'I could not identify the foreground window.'};
@@ -2180,7 +2196,7 @@ function registerIpc() {
         network: !store.get().examMode && store.get().alwaysOn.webSearchEnabled !== false,
         fetch: electronFetch,
         search: async (kind, query) => {
-          if (kind === 'app') return getInstalledAppsCached().map(a => a.name).filter(n => n.toLowerCase().includes(query));
+          if (kind === 'app') return (await searchableApps()).map(a => a.name).filter(n => n.toLowerCase().includes(query));
           const matches = new Set();
           for (const key of ['desktop','documents','downloads','pictures','music','videos']) {
             const dir = app.getPath(key);

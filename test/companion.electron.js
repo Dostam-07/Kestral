@@ -55,76 +55,79 @@ async function run() {
   dash.close();
   await sleep(300);
   assert.ok(dash.isDestroyed());
-  for (const q of ['what time is it?', '17 plus 5', 'set a two minute timer', 'start my work day', 'aaj ka plan batao']) {
-    const answer = await ask(q);
-    console.log(q, JSON.stringify(answer).slice(0,200));
-    assert.ok(answer.data?.ok);
-  }
-  assert.equal(!!require.cache[require.resolve('../src/llm')], false, 'no LLM client loaded');
-  await js("send('17 plus 5')");
-  assert.equal(await js("miniThread.lastElementChild.dataset.answerSource"),'local');
-  assert.equal(!!require.cache[require.resolve('../src/realtime-voice')],false);
-  const close = ask('close Chrome');
-  await sleep(500);
-  const card = await js("(() => {const r=document.querySelector('#consent-deny').getBoundingClientRect(); updateHitTest(r.x+4,r.y+4);return {inside:r.width>0 && r.y+r.height<=innerHeight,ignored:lastMouseIgnore}})()");
-  console.log('approval',card);
-  await js("window.beacon.chatSend({text:'yes',source:'voice',final:false})");
-  assert.equal(await js("!!activeConsentId"), true);
-  await js("window.beacon.chatSend({text:'no',source:'voice'})");
-  assert.equal((await close).data.ok, false);
-  assert.equal(card.inside, true);
-  assert.equal(card.ignored, false);
-  for (const q of ['add todo test item','list todos','complete todo 1','5 km in m','कल सुबह 9 बजे याद दिलाना','tomorrow','list reminders','find app calculator','weather in Delhi','10 USD to INR']) {
-    const r = await ask(q);
-    console.log(q,JSON.stringify(r).slice(0,220));
-    if (q==='tomorrow') assert.equal(r.data.ok,true);
-    if (q==='list reminders') assert.match(r.data.text,/सुबह/);
-    if (process.argv.includes('--offline') && /weather|USD/.test(q)) assert.equal(r.data.ok,false);
-  }
-  if (process.argv.includes('--voice')) {
-    const tts = require('../src/tts').createTTS();
-    const file = path.join(dir,'voice.wav');
-    const synth = await tts.synthesizeWav('What time is it right now?',file,{lang:'en'});
-    assert.equal(synth.ok,true,synth.error);
-    const audio = fs.readFileSync(file).toString('base64');
-    const tr = await js("window.beacon.voiceTranscribe("+JSON.stringify({audioBase64:audio,mime:'audio/wav'})+")");
-    console.log('local speech',tr.data?.text,tr.error);
-    assert.match(tr.data.text,/time/i);
-    const wakeFile = path.join(dir,'wake.wav');
-    const wake = await tts.synthesizeWav('Hey Kestrel!',wakeFile,{lang:'en'});
-    assert.ok(wake.ok);
-    const ao = data => js('window.beacon.alwaysOnAudio('+JSON.stringify({audioBase64:data,mime:'audio/wav'})+')');
-    await js("window.beacon.alwaysOnMute(true)");
-    await js("window.beacon.alwaysOnMute(false)");
-    assert.equal((await js('window.beacon.alwaysOnStatus()')).data.state,'idle_wake');
-    const hit = await ao(fs.readFileSync(wakeFile).toString('base64'));
-    console.log('wake word',hit.data?.action,hit.data?.transcript,hit.data?.reason);
-    assert.equal(hit.data.action,'woke');
-    const nudge = await js("window.beacon.alwaysOnWake('nudge')");
-    assert.ok(nudge.data.ok);
-    for(let i=0;i<100;i++) {
-      if ((await js('window.beacon.alwaysOnStatus()')).data.conversing) break;
-      await sleep(100);
+  if (!process.argv.includes('--screen-only')) {
+    for (const q of ['what time is it?', '17 plus 5', 'set a two minute timer', 'start my work day', 'aaj ka plan batao']) {
+      const answer = await ask(q);
+      console.log(q, JSON.stringify(answer).slice(0,200));
+      assert.ok(answer.data?.ok);
     }
-    const turn = await ao(audio);
-    console.log('nudge turn',turn.data.action,turn.data.transcript);
-    assert.equal(turn.data.action,'follow_up');
-    await sleep(600);
-    const reply = await js("({data:{text:miniThread.lastElementChild.textContent,ok:miniThread.lastElementChild.dataset.answerSource==='local'}})");
-    assert.match(reply.data.text,/\d+:\d\d/);
-    console.log('voice answer',reply);
-    assert.equal(reply.data.ok,true);
-    assert.ok((await pj('meetingsStart({title:"Audio regression"})')).ok);
-    const line = await pj('meetingsAddAudio('+JSON.stringify({base64:audio,mime:'audio/wav'})+')');
-    console.log('meeting',line.data?.text,line.error);
-    const note = await pj('meetingsStop({deleteAudio:false})');
-    assert.ok(note.ok,note.error);
-    assert.match(line.data.text,/time/i);
+    assert.equal(!!require.cache[require.resolve('../src/llm')], false, 'no LLM client loaded');
+    await js("send('17 plus 5')");
+    assert.equal(await js("miniThread.lastElementChild.dataset.answerSource"),'local');
+    assert.equal(!!require.cache[require.resolve('../src/realtime-voice')],false);
+    const close = ask('close Chrome');
+    await sleep(500);
+    const card = await js("(() => {const r=document.querySelector('#consent-deny').getBoundingClientRect(); updateHitTest(r.x+4,r.y+4);return {inside:r.width>0 && r.y+r.height<=innerHeight,ignored:lastMouseIgnore}})()");
+    console.log('approval',card);
+    await js("window.beacon.chatSend({text:'yes',source:'voice',final:false})");
+    assert.equal(await js("!!activeConsentId"), true);
+    await js("window.beacon.chatSend({text:'no',source:'voice'})");
+    assert.equal((await close).data.ok, false);
+    assert.equal(card.inside, true);
+    assert.equal(card.ignored, false);
+    for (const q of ['add todo test item','list todos','complete todo 1','5 km in m','कल सुबह 9 बजे याद दिलाना','tomorrow','list reminders','find app calculator','weather in Delhi','10 USD to INR']) {
+      const r = await ask(q);
+      console.log(q,JSON.stringify(r).slice(0,220));
+      if (q==='tomorrow') assert.equal(r.data.ok,true);
+      if (q==='list reminders') assert.match(r.data.text,/सुबह/);
+      if (process.argv.includes('--offline') && /weather|USD/.test(q)) assert.equal(r.data.ok,false);
+    }
+    if (process.argv.includes('--voice')) {
+      const tts = require('../src/tts').createTTS();
+      const file = path.join(dir,'voice.wav');
+      const synth = await tts.synthesizeWav('What time is it right now?',file,{lang:'en'});
+      assert.equal(synth.ok,true,synth.error);
+      const audio = fs.readFileSync(file).toString('base64');
+      const tr = await js("window.beacon.voiceTranscribe("+JSON.stringify({audioBase64:audio,mime:'audio/wav'})+")");
+      console.log('local speech',tr.data?.text,tr.error);
+      assert.match(tr.data.text,/time/i);
+      const wakeFile = path.join(dir,'wake.wav');
+      const wake = await tts.synthesizeWav('Hey Kestrel!',wakeFile,{lang:'en'});
+      assert.ok(wake.ok);
+      const ao = data => js('window.beacon.alwaysOnAudio('+JSON.stringify({audioBase64:data,mime:'audio/wav'})+')');
+      await js("window.beacon.alwaysOnMute(true)");
+      await js("window.beacon.alwaysOnMute(false)");
+      assert.equal((await js('window.beacon.alwaysOnStatus()')).data.state,'idle_wake');
+      const hit = await ao(fs.readFileSync(wakeFile).toString('base64'));
+      console.log('wake word',hit.data?.action,hit.data?.transcript,hit.data?.reason);
+      assert.equal(hit.data.action,'woke');
+      const nudge = await js("window.beacon.alwaysOnWake('nudge')");
+      assert.ok(nudge.data.ok);
+      for(let i=0;i<100;i++) {
+        if ((await js('window.beacon.alwaysOnStatus()')).data.conversing) break;
+        await sleep(100);
+      }
+      const turn = await ao(audio);
+      console.log('nudge turn',turn.data.action,turn.data.transcript);
+      assert.equal(turn.data.action,'follow_up');
+      await sleep(600);
+      const reply = await js("({data:{text:miniThread.lastElementChild.textContent,ok:miniThread.lastElementChild.dataset.answerSource==='local'}})");
+      assert.match(reply.data.text,/\d+:\d\d/);
+      console.log('voice answer',reply);
+      assert.equal(reply.data.ok,true);
+      assert.ok((await pj('meetingsStart({title:"Audio regression"})')).ok);
+      const line = await pj('meetingsAddAudio('+JSON.stringify({base64:audio,mime:'audio/wav'})+')');
+      console.log('meeting',line.data?.text,line.error);
+      const note = await pj('meetingsStop({deleteAudio:false})');
+      assert.ok(note.ok,note.error);
+      assert.match(line.data.text,/time/i);
+    }
   }
-  if (process.argv.includes('--labels')) {
+  if (process.argv.includes('--labels') || process.argv.includes('--screen-only')) {
     app.setAccessibilitySupportEnabled(true);
     const surface = new BrowserWindow({width:660,height:380,webPreferences:{backgroundThrottling:false}});
     await surface.loadURL('data:text/html,'+encodeURIComponent('<title>Label Test</title><style>button{font:32px Arial;margin:32px}</style><button>Save</button><button>Save</button><button>Share</button>'));
+    surface.setAlwaysOnTop(true);
     surface.focus();
     await sleep(600);
     let image;
@@ -143,17 +146,34 @@ async function run() {
     fs.writeFileSync(png,image.toPNG());
     const ocr = await require('../src/platform').createPlatformAdapter().runOcr(png);
     console.log('OCR fixture',ocr.ok,ocr.text,ocr.words?.length,ocr.error);
+    assert.ok(ocr.ok);
+    assert.match(ocr.text,/Share/i);
+    surface.show();
+    surface.focus();
+    await sleep(350);
+    assert.ok(surface.isFocused(),'Fixture must be foreground to test label targeting');
     const first = await ask('point at Save');
     console.log('labels',first);
     assert.equal(first.data?.needsChoice,true);
     await sleep(500);
     const marks = BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/marks.html'));
     assert.equal(await marks.webContents.executeJavaScript("document.querySelectorAll('.choice').length"),2);
+    if (!surface.isFocused()) {
+      console.log('restoring label fixture focus before selection');
+      surface.focus();
+      await sleep(350);
+    }
+    assert.ok(surface.isFocused());
     const second = await ask('दूसरा');
     console.log('selection',second);
     assert.equal(second.data?.ok,true);
     await surface.webContents.executeJavaScript("document.querySelectorAll('button')[2].onclick=()=>document.title='Share selected';true");
-    assert.ok(surface.isFocused());
+    // Explicitly activate the click fixture. The new action must clear the old overlay.
+    await sleep(500);
+    surface.show();
+    surface.focus();
+    for (let i=0; i<30 && !surface.isFocused(); i++) await sleep(100);
+    assert.ok(surface.isFocused(), 'No click attempted outside the fixture');
     const click = await ask('click Share');
     console.log('single click',click.data?.text,surface.getTitle());
     await sleep(300);

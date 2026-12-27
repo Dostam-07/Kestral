@@ -87,15 +87,43 @@ function readDesktopEntry(file) {
   } catch { return null; }
 }
 
+// PowerShell 5 writes non-ASCII names in the console code page unless told otherwise.
+const START_APPS_ARGS = ['-NoProfile', '-NonInteractive', '-Command',
+  '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress'];
+
+// A cold PowerShell start can exceed the 7 s synchronous budget in discoverWindowsStoreApps.
+// The asynchronous retry is used by the app-search path when Store apps were missed.
+async function loadWindowsApps({ execImpl = null } = {}) {
+  const exec = execImpl || require('node:util').promisify(require('node:child_process').execFile);
+  const { stdout } = await exec('powershell.exe', START_APPS_ARGS, { encoding: 'utf8', timeout: 25000, windowsHide: true });
+  return parseStartApps(stdout);
+}
+
+// Merge freshly listed Store apps under the already discovered shortcuts.
+// On a name clash the shortcut entry wins because its launch target is the real .lnk.
+function mergeAppEntries(fresh, current) {
+  const merged = new Map();
+  for (const a of [...(fresh || []), ...(current || [])]) {
+    const k = String((a && a.name) || '').trim().toLowerCase();
+    if (k) merged.set(k, a);
+  }
+  return [...merged.values()];
+}
+
 function discoverWindowsStoreApps({ spawnImpl = spawnSync, env = process.env } = {}) {
-  const out = [];
   try {
-    const r = spawnImpl('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress'], {
+    const r = spawnImpl('powershell.exe', START_APPS_ARGS, {
       encoding: 'utf8', timeout: 7000, windowsHide: true, env
     });
-    if (!r || r.status !== 0 || !r.stdout) return out;
-    let arr;
-    try { arr = JSON.parse(String(r.stdout).trim()); } catch { return out; }
+    if (!r || r.status !== 0 || !r.stdout) return [];
+    return parseStartApps(r.stdout);
+  } catch { return []; }
+}
+
+function parseStartApps(stdout) {
+  const out = [];
+  try {
+    let arr = JSON.parse(String(stdout).trim());
     if (!Array.isArray(arr)) arr = [arr];
     for (const a of arr) {
       const name = String((a && a.Name) || '').trim();
@@ -247,6 +275,6 @@ function matchInstalledApp(query, apps = []) {
 }
 
 module.exports = {
-  discoverInstalledApps, discoverWindowsStoreApps, matchInstalledApp, normalizeQuery, normalizeText,
+  discoverInstalledApps, discoverWindowsStoreApps, loadWindowsApps, mergeAppEntries, matchInstalledApp, normalizeQuery, normalizeText,
   levenshtein, similarity, SYNONYMS, ALIASES
 };
