@@ -174,6 +174,7 @@ function createMeetingNotes({
 
     const settings = getSettings ? (getSettings() || {}) : {};
     const voiceCfg = settings.voice || {};
+    const session = current;
     const useCloud = !!(current.cloudTx || (settings.perch && settings.perch.meetings && settings.perch.meetings.cloudTranscription)) && !!cloudTranscribe;
     const engine = useCloud ? cloudTranscribe : transcribe;
     let r;
@@ -187,6 +188,7 @@ function createMeetingNotes({
         worker: settings.voiceWorker || null
       });
     } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+    if (current !== session) return { ok: false, error: 'Recording ended.' };
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'Transcription failed.' };
     const text = String(r.text || '').trim();
     let emphasisHit = null;
@@ -291,7 +293,7 @@ function createMeetingNotes({
         for (const c of manifest.chunks) {
           const buf = recorder.readChunkBuffer(snap.id, c);
           if (!buf) continue;
-          const r = await transcribe(buf, { mime: c.mime, language: mCfg.language || 'auto' }).catch(() => null);
+          const r = await transcribe(buf, { ...settings.voice, mime: c.mime, language: mCfg.language || 'auto' }).catch(() => null);
           if (r && r.ok && r.text) {
             snap.transcript.push({
               ts: new Date(c.tsMs).toISOString(),

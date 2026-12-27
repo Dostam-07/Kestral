@@ -3444,7 +3444,7 @@ async function initCore() {
     clipBuffer: meetingsClipBuffer,
     onVisualTrigger: (ev) => { captureMeetingVisual(ev.meetingId, ev.trigger, ev.phrase || '').catch(() => {}); },
     transcribe: (buf, opts) => transcribeBuffer(buf, {
-      mime: opts.mime, language: opts.language, model: opts.model, python: opts.python, modelDir: opts.modelDir,
+      home: userData, mime: opts.mime, language: opts.language, model: opts.model, python: opts.python, modelDir: opts.modelDir,
       settings: { worker: voiceWorker }, log: (m) => console.log(m)
     }),
     cloudTranscribe: cloudTranscribeMeeting,

@@ -340,10 +340,8 @@ function selectedShelfIds() {
 }
 
 // ---------- Meetings ----------
-let recorder = null;
-let recordStream = null;
-let recordStopping = false;
-let recordTimer = null;
+let finishSegments = [];
+let meetingStreams = [];
 const SEGMENT_MS = 12000;
 
 async function loadMeetings() {
@@ -470,23 +468,23 @@ async function startRecording(opts = {}) {
     if (started && started.lowDiskWarning) $('meeting-status').textContent = T('perch.meetings.low_disk', 'Warning: low disk space for recording.');
   } catch (e) { $('meeting-status').textContent = String(e.message || e); return; }
   try {
-    const audioTracks = [];
+    meetingStreams = [];
     const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
-    for (const t of mic.getAudioTracks()) audioTracks.push(t);
+    meetingStreams.push({ stream: mic, label: 'mic' });
+    disconnectStreams.push(mic);
     if (window.perch.platform === 'win32') {
       try {
         const disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-        for (const t of disp.getAudioTracks()) audioTracks.push(t);
+        if (disp.getAudioTracks().length) meetingStreams.push({ stream: new MediaStream(disp.getAudioTracks()), label: 'system' });
         for (const t of disp.getVideoTracks()) t.stop();
         disconnectStreams.push(disp);
       } catch { /* system audio optional */ }
     }
-    disconnectStreams.push(mic);
-    recordStream = new MediaStream(audioTracks);
+    beginSegments();
     setRecordingUi(true, false);
-    recordStopping = false;
-    recordLoop();
+
   } catch (e) {
+    stopRecordStreams();
     $('meeting-status').textContent = 'Microphone unavailable: ' + String((e && e.message) || e);
     try { await call(window.perch.meetingsCancel()); } catch { /* ignore */ }
     setRecordingUi(false, false);
@@ -502,36 +500,29 @@ function blobToBase64(blob) {
   });
 }
 
-function recordLoop() {
-  if (!recordStream || recordStopping) return;
-  const rec = new MediaRecorder(recordStream);
-  recorder = rec;
-  const chunks = [];
-  rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
-  rec.onstop = async () => {
-    const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-    if (blob.size > 1000) {
+function beginSegments() {
+  for (const { stream, label } of meetingStreams) {
+    finishSegments.push(captureSegments(stream, SEGMENT_MS, async blob => {
+    if (blob.size > 0) {
       try {
         const b64 = await blobToBase64(blob);
-        const r = await call(window.perch.meetingsAddAudio({ base64: b64, mime: blob.type || 'audio/webm' }));
+        const r = await call(window.perch.meetingsAddAudio({ label, base64: b64, mime: blob.type || 'audio/webm' }));
         if (r && r.deferred) $('meeting-status').textContent = r.note || 'Audio saved; transcription deferred until meeting stops.';
         else if (r && r.ok && r.text) appendTranscript((r.speaker ? r.speaker + ': ' : '') + r.text + (r.emphasisHit ? ' [marked]' : ''));
         else if (r && !r.ok) $('meeting-status').textContent = r.error || 'Transcription failed.';
         if (r && r.lowDiskWarning) $('meeting-status').textContent = T('perch.meetings.low_disk', 'Warning: low disk space for recording.');
       } catch (e) { $('meeting-status').textContent = String(e.message || e); }
     }
-    if (!recordStopping) recordLoop();
-  };
-  rec.start();
-  recordTimer = setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, SEGMENT_MS);
+    }, error => { $('meeting-status').textContent = error.message; }));
+  }
+}
+
+async function drainSegments() {
+  await Promise.all(finishSegments.splice(0).map(finish => finish()));
 }
 
 async function stopRecording() {
-  recordStopping = true;
-  if (recordTimer) { clearTimeout(recordTimer); recordTimer = null; }
-  if (recorder && recorder.state !== 'inactive') {
-    await new Promise((resolve) => { const prev = recorder.onstop; recorder.onstop = async (ev) => { await prev(ev); resolve(); }; recorder.stop(); });
-  }
+  await drainSegments();
   stopRecordStreams();
   try {
     const deleteAudio = $('meeting-delete-audio').checked;
@@ -546,14 +537,11 @@ async function stopRecording() {
 function stopRecordStreams() {
   for (const s of disconnectStreams) { try { for (const t of s.getTracks()) t.stop(); } catch { /* ignore */ } }
   disconnectStreams = [];
-  recordStream = null;
-  recorder = null;
+  meetingStreams = [];
 }
 
 async function cancelRecording() {
-  recordStopping = true;
-  if (recordTimer) { clearTimeout(recordTimer); recordTimer = null; }
-  if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch { /* ignore */ } }
+  await drainSegments();
   stopRecordStreams();
   try { await call(window.perch.meetingsCancel()); } catch { /* ignore */ }
   setRecordingUi(false, false);
@@ -1060,14 +1048,20 @@ function wire() {
   let detectedCallInfo = null;
   $('meeting-record').addEventListener('click', () => startRecording());
   $('meeting-pause').addEventListener('click', async () => {
+    if (!activeMeetingPaused) await drainSegments();
     const r = await call(window.perch.meetingsPause(!activeMeetingPaused));
+    if (!r.paused) beginSegments();
     setRecordingUi(true, !!r.paused);
   });
   $('meeting-off-1').addEventListener('click', async () => {
+    await drainSegments();
+    if (!activeMeetingPaused) beginSegments();
     const r = await call(window.perch.meetingsOffRecord(1));
     $('meeting-status').textContent = 'Off record 1m: removed ' + r.removedChunks + ' audio, ' + r.removedLines + ' lines, ' + r.removedVisuals + ' visuals.';
   });
   $('meeting-off-5').addEventListener('click', async () => {
+    await drainSegments();
+    if (!activeMeetingPaused) beginSegments();
     const r = await call(window.perch.meetingsOffRecord(5));
     $('meeting-status').textContent = 'Off record 5m: removed ' + r.removedChunks + ' audio, ' + r.removedLines + ' lines, ' + r.removedVisuals + ' visuals.';
   });
