@@ -110,7 +110,7 @@ const ASK_WORDS = /\b(?:how|where|why|what|teach|show me|help me|walk me|explain
 // reported, but nothing is done (there is no keyboard or window automation).
 const SUPPORTED = new Set([
   'open_app', 'open_site', 'web_search', 'screenshot', 'volume_up', 'volume_down', 'mute', 'lock',
-  'open_folder', 'brief', 'run_routine', 'remember_note',
+  'open_folder', 'brief', 'run_routine', 'remember_note', 'get_time',
 ]);
 
 const AUTOMATION_INTENTS = new Set([
@@ -576,7 +576,7 @@ async function executeIntent(d, system, ctx = {}) {
       case 'get_time': {
         if (!system.getTime) throw new Error('time service is not available');
         const result = await system.getTime(d.timezone);
-        return { ...base, ok: true, executed: true, result, message: 'Got the time.' };
+        return { ...base, ok: true, executed: true, result, message: result.formatted };
       }
       case 'create_reminder': {
         if (!system.createReminder) throw new Error('reminder service is not available');

@@ -5,7 +5,7 @@
 // verified. A model list alone is never reported as proof that inference works.
 
 const { resolveConfig, isLoopback } = require('./providers');
-const { buildRequest } = require('./llm');
+
 const { normalizePricing, classifyModel } = require('./models');
 
 const NON_CHAT_RE = /(embedding|text-embedding|embed|imagen|veo-|dall-e|whisper|tts|transcribe|moderation|rerank|babbage|davinci|\baqa\b|robotics|computer-use|sora|lyria|native-audio|audio-preview|realtime|speech-to-text)/i;
@@ -326,7 +326,7 @@ async function validateProvider(opts, { fetchImpl = fetch, timeoutMs = 15000, pr
       const probeStarted = Date.now();
       let reqUrl = '';
       try {
-        const req = buildRequest(cfg.kind === 'gemini' ? 'gemini' : cfg.kind === 'anthropic' ? 'anthropic' : 'openai', {
+        const req = require('./llm').buildRequest(cfg.kind === 'gemini' ? 'gemini' : cfg.kind === 'anthropic' ? 'anthropic' : 'openai', {
           apiKey: key, model, system: 'Reply with one word.', turns: [{ role: 'user', text: 'ping' }],
           maxTokens: 16, stream: false, baseURL: cfg.baseUrl, extra: cfg.extra,
           probe: true, omitThinkingConfig

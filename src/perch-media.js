@@ -12,7 +12,7 @@ function createMediaSystem({ platformAdapter, platform = process.platform, runCm
   let lastCpu = null;
 
   function startTimer(minutes) {
-    const mins = Math.max(1, Number(minutes) || 25);
+    const mins = Math.max(1/60, Number(minutes) || 25);
     timer = { kind: 'timer', startedAt: Date.now(), durationMs: mins * 60e3, pausedAt: 0 };
     return timerState();
   }
@@ -103,7 +103,7 @@ function createMediaSystem({ platformAdapter, platform = process.platform, runCm
     if (action === 'play_pause' || action === 'next' || action === 'previous') {
       if (platform === 'win32') {
         const key = action === 'play_pause' ? '0xB3' : action === 'next' ? '0xB0' : '0xB1';
-        const ps = 'Add-Type -MemberDefinition "[DllImport(\\"user32.dll\\")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);" -Name KestrelMedia -Namespace Win32; [Win32.KestrelMedia]::keybd_event(' + key + ',0,0,[UIntPtr]::Zero); [Win32.KestrelMedia]::keybd_event(' + key + ',0,2,[UIntPtr]::Zero)';
+        const ps = "Add-Type -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);' -Name KestrelMedia -Namespace Win32 -ErrorAction Stop; [Win32.KestrelMedia]::keybd_event(" + key + ",0,0,[UIntPtr]::Zero); [Win32.KestrelMedia]::keybd_event(" + key + ",0,2,[UIntPtr]::Zero)";
         const r = await runCmdImpl(process.env.KESTREL_POWERSHELL || 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeoutMs: 5000 });
         return { ok: r.code === 0, error: r.code === 0 ? '' : (r.stderr || '').trim().slice(0, 120) };
       }
@@ -144,7 +144,7 @@ function createMediaSystem({ platformAdapter, platform = process.platform, runCm
   async function brightness(delta) {
     const step = Number(delta) > 0 ? 1 : -1;
     if (platform === 'win32') {
-      const ps = '$m = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1; $b = [Math]::Max(10, [Math]::Min(100, $m.CurrentBrightness + (' + step * 10 + '))); (Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods | Select-Object -First 1).WmiSetBrightness(1, $b); $b';
+      const ps = '$m = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1; $b = [Math]::Max(10, [Math]::Min(100, $m.CurrentBrightness + (' + step * 10 + '))); $obj=Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop | Select-Object -First 1; $r=Invoke-CimMethod -InputObject $obj -MethodName WmiSetBrightness -Arguments @{Timeout=[uint32]1;Brightness=[byte]$b} -ErrorAction Stop; if ($r.ReturnValue -ne 0) {exit 1}; $b';
       const r = await runCmdImpl(process.env.KESTREL_POWERSHELL || 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeoutMs: 5000 });
       if (r.code === 0 && String(r.stdout || '').trim()) return { ok: true, percent: Number(String(r.stdout).trim()) };
       return { ok: false, error: 'Brightness control is not exposed on this display.' };

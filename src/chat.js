@@ -2,7 +2,9 @@
 // Chat orchestration: settings + model catalog + task routing + context
 // management (extractive + optional model-written rolling summary) +
 // streaming failover + usage tracking + abort/cancel support.
-const { createLLM, createHealth, streamWithFailover } = require('./llm');
+const { createHealth } = require('./provider-health');
+const createLLM = options => require('./llm').createLLM(options);
+const streamWithFailover = (...args) => require('./llm').streamWithFailover(...args);
 const { resolveConfig, getSpec } = require('./providers');
 const { route, fallbacksFor, buildPool } = require('./routing');
 const { classifyTask } = require('./taskclassifier');

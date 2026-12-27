@@ -189,14 +189,15 @@ function findReminderCommand(text) {
   };
 }
 
-function createReminders({ db, notify, intervalMs = 30000 }) {
+function createReminders({ db, notify, intervalMs = 1000 }) {
   let timer = null;
   function tick(now = new Date()) {
     const due = db.dueReminders(now.toISOString());
     for (const r of due) {
       db.markReminderFired(r.id);
       if (r.recurrence === 'daily' || r.recurrence === 'weekdays') {
-        const next = nextOccurrence(new Date(r.fire_at), r.recurrence);
+        let next = nextOccurrence(new Date(r.fire_at), r.recurrence);
+        while (next <= now) next = nextOccurrence(next, r.recurrence);
         db.addReminder(r.text, next.toISOString(), r.recurrence);
       }
       try { notify(r.text); } catch { /* notification unavailable */ }
@@ -205,6 +206,7 @@ function createReminders({ db, notify, intervalMs = 30000 }) {
   }
   function start() {
     if (timer) return;
+    tick();
     timer = setInterval(() => tick(), intervalMs);
     if (timer.unref) timer.unref();
   }
