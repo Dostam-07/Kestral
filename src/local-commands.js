@@ -15,6 +15,8 @@ function clean(text) {
   let s = normalizeDigits(String(text || '')).replace(/[‘’]/g, "'").trim();
   s = s.replace(LEAD_FILLER, '');
   s = s.replace(TAIL_FILLER, '').replace(/[?!.।]+$/, '').trim();
+  // A control name is literal user input. A vocabulary match can target another button.
+  if (/^(?:point|click|tap|press|highlight|show me|double click|right click)\s/i.test(s)) return s;
   return fixAsr(s);
 }
 

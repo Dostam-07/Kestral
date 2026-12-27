@@ -23,3 +23,7 @@ test('network failure is attributed and never switches to a model',async () => {
     assert.match(r.text,/internet/);
   }
 });
+test('speech correction preserves pointing verbs and literal control names', () => {
+  const { clean } = require('../src/local-commands');
+  for (const q of ['point at Save','point to Save','click Point','click Timerz','open Paint']) assert.equal(clean(q), q);
+});
