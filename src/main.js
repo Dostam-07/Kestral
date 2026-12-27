@@ -2164,6 +2164,17 @@ function registerIpc() {
         return finishReply(decision ? 'Approved. Going ahead.' : 'Cancelled.', { kind: 'consent', ok: true, extra: { allowed: decision } });
       }
     }
+    // Open-mic speech addressed to someone else ("Hey mom, turn the volume up") is
+    // not a command, even when its words happen to match a local grammar.
+    if (isOpenMic && isFinal) {
+      const addressee = routeVoiceIntent(raw, { final: true, openMic: true, appResolver: resolveInstalledAppName });
+      if (addressee.drop) {
+        const msg = 'Ignored: that looked addressed to someone else.';
+        broadcast('llm:done', { streamId, text: msg, command: true, ok: true });
+        if (alwaysOn) alwaysOn.onReplyFinished();
+        return { kind: 'intent', source: 'voice', intent: addressee.intent, confidence: addressee.confidence, dropped: true, reason: addressee.reason, ok: true, executed: false, text: msg };
+      }
+    }
     const commandText = clean(raw);
     const kal = pendingKal, clip = clipChoice;
     pendingKal = clipChoice = null;
