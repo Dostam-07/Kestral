@@ -168,3 +168,21 @@ test('spoken interrupts cancel pending input but leave the next turn usable and 
   h.kill('stop_command');
   assert.equal(h.isKilled(),true);
 });
+
+test('named clicks are bound to a real foreground handle, even with duplicate titles',async()=>{
+  for (const hwnd of [null,72,71]) {
+    const spawn=makeSpawn();
+    const hands=createHands({platform:'win32',adapter:{
+      getWindows:async()=>({foreground:hwnd?{hwnd,title:'Inbox'}:null})
+    },consent:makeConsent(true).cm,spawnImpl:spawn.spawnImpl});
+    const result=await hands.execute({op:'mouse.click',x:20,y:35},{
+      targetWindowTitle:'Inbox',targetHwnd:71,targetElement:{name:'Archive',type:'Button'}
+    });
+    assert.equal(result.ok,hwnd===71);
+    if (hwnd===71) {
+      const op=JSON.parse(spawn.calls[0].stdin);
+      assert.equal(op.expectedHwnd,71);
+      assert.equal(op.expectedLabel,'Archive');
+    } else assert.equal(spawn.calls.length,0);
+  }
+});

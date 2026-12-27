@@ -167,7 +167,7 @@ async function run() {
     const second = await ask('दूसरा');
     console.log('selection',second);
     assert.equal(second.data?.ok,true);
-    await surface.webContents.executeJavaScript("document.querySelectorAll('button')[2].onclick=()=>document.title='Share selected';true");
+    await surface.webContents.executeJavaScript("document.querySelectorAll('button')[2].onclick=()=>{window.hits=(window.hits||0)+1;document.title='Share selected'};true");
     // Explicitly activate the click fixture. The new action must clear the old overlay.
     await sleep(500);
     surface.show();
@@ -179,6 +179,8 @@ async function run() {
     await sleep(300);
     assert.ok(click.data?.ok);
     assert.equal(surface.getTitle(),'Share selected');
+    assert.equal(await surface.webContents.executeJavaScript("window.hits"),1);
+    assert.equal(click.data.verified,false);
     surface.close();
   }
   assert.equal(!!require.cache[require.resolve('../src/llm')],false);

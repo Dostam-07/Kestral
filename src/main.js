@@ -1426,8 +1426,9 @@ async function actOnLabel(act, selection = null) {
   const center = {x:Math.round(hit.x+hit.width/2),y:Math.round(hit.y+hit.height/2)};
   const point = win ? screen.dipToScreenPoint(center) : center;
   const r = await hands.execute({op:'mouse.click',...point,button:act.button || 'left',double:!!act.double},
-    {target:hit.label,targetElement:hit.control,targetWindowTitle:foreground.title});
-  return {ok:r.ok,verified:false,text:r.ok ? 'Clicked “'+hit.label+'”.' : r.error};
+    {target:hit.label,targetElement:hit.control,targetWindowTitle:foreground.title,
+      targetHwnd:win ? foreground.hwnd : 0,signal:act.signal});
+  return {ok:r.ok,verified:false,text:r.ok ? 'Sent a click to “'+hit.label+'”. I couldn’t verify the result.' : r.error};
 }
 
 async function runScreenAction(act = {}) {
@@ -2159,7 +2160,7 @@ function registerIpc() {
         const label = String(a.label || a.text || a.target || '').trim();
         if (!label) return { ok: false, message: 'No label was given to click.' };
         const r = await system.clickControl(label, { signal });
-        return { ok: okOf(r), message: msg(r, okOf(r) ? 'Clicked "' + label + '".' : 'Could not click "' + label + '".'), needsChoice: !!(r && r.needsChoice) };
+        return { ok: okOf(r), verified:r.verified===true, message: msg(r, okOf(r) ? 'Clicked "' + label + '".' : 'Could not click "' + label + '".'), needsChoice: !!(r && r.needsChoice) };
       }
       if (name === 'type_text') {
         const text = String(a.text || '');

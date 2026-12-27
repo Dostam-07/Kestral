@@ -34,6 +34,28 @@ public static class WinHands {
     public ushort wVk, wScan; public uint dwFlags, time; public UIntPtr dwExtraInfo;
   }
 
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int x, y; }
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
+  public static void CheckPoint(int x, int y, long expected, bool checkCursor) {
+    POINT point = new POINT { x = x, y = y };
+    if (expected != 0 && (GetForegroundWindow().ToInt64() != expected ||
+        GetAncestor(WindowFromPoint(point), 2).ToInt64() != expected))
+      throw new InvalidOperationException("Target is covered or no longer in front. No click sent.");
+    POINT cursor;
+    if (checkCursor && (!GetCursorPos(out cursor) || cursor.x != x || cursor.y != y))
+      throw new InvalidOperationException("Pointer moved. Click cancelled.");
+  }
+  public static void Click(uint down, uint up) {
+    INPUT[] inputs = new INPUT[2];
+    inputs[0].U.mi.dwFlags = down;
+    inputs[1].U.mi.dwFlags = up;
+    if (SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT))) != 2)
+      throw new InvalidOperationException("Windows did not accept both mouse events.");
+  }
+
   public const uint INPUT_KEYBOARD = 1;
   public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
   public const uint KEYEVENTF_KEYUP = 0x0002;
@@ -123,6 +145,20 @@ try {
       if (-not [WinHands]::SetCursorPos([int]$op.x, [int]$op.y)) { throw "SetCursorPos failed (target may be elevated or off-screen)" }
     }
     'mouse.click' {
+      [WinHands]::CheckPoint($op.x,$op.y,$op.expectedHwnd,$false)
+      if ($op.expectedLabel) {
+        Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase
+        $point = New-Object System.Windows.Point([double]$op.x,[double]$op.y)
+        $el = [System.Windows.Automation.AutomationElement]::FromPoint($point)
+        $found = $false
+        for ($i=0; $i -lt 5 -and $null -ne $el; $i++) {
+          $c = $el.Current
+          if ($c.IsPassword -or -not $c.IsEnabled) { throw 'Protected or disabled control.' }
+          if ($c.Name -eq $op.expectedLabel) { $found = $true; break }
+          $el = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($el)
+        }
+        if (-not $found) { throw 'The target label changed. Please name the control again.' }
+      }
       if (-not [WinHands]::SetCursorPos([int]$op.x, [int]$op.y)) { throw "SetCursorPos failed (target may be elevated or off-screen)" }
       Start-Sleep -Milliseconds 25
       $btn = if ($op.button) { [string]$op.button } else { 'left' }
@@ -130,8 +166,8 @@ try {
       $up   = if ($btn -eq 'right') { 0x0010 } elseif ($btn -eq 'middle') { 0x0040 } else { 0x0004 }
       $count = if ($op.double) { 2 } else { 1 }
       for ($i = 0; $i -lt $count; $i++) {
-        [WinHands]::mouse_event([uint32]$down, 0, 0, 0, [UIntPtr]::Zero)
-        [WinHands]::mouse_event([uint32]$up, 0, 0, 0, [UIntPtr]::Zero)
+        [WinHands]::CheckPoint($op.x,$op.y,$op.expectedHwnd,$true)
+        [WinHands]::Click($down,$up)
         if ($count -gt 1 -and $i -eq 0) { Start-Sleep -Milliseconds 60 }
       }
     }

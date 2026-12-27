@@ -226,7 +226,7 @@ function createHands({
     return runChild('xdotool', args, { timeoutMs: 12000 });
   }
 
-  async function execute(rawOp, { targetElement = null, target = '', targetWindowTitle = '', signal = null, checkIdle = true, preApproved = false } = {}) {
+  async function execute(rawOp, { targetElement = null, target = '', targetWindowTitle = '', targetHwnd = 0, signal = null, checkIdle = true, preApproved = false } = {}) {
     if (killed || (signal && signal.aborted)) {
       return { ok: false, refused: true, reason: 'kill_switch', error: 'Action refused: kill switch is active.' };
     }
@@ -281,9 +281,10 @@ function createHands({
       const keys = [op.key, ...(op.keys || [])].map(k => String(k).toLowerCase());
       const sensitiveKey = keys.some(k => ['enter', 'return', 'f4', 'q', 'w'].includes(k));
       const click = op.op === 'mouse.click';
-      const foreground = async () => (await adapter.getWindows({ timeoutMs: 4000 }))?.foreground;
+      const foreground = async () => (await adapter.getWindows({ timeoutMs: 15000 }))?.foreground;
       const front = (click || sensitiveKey) && adapter.getWindows ? await foreground() : null;
-      if (click && front && targetWindowTitle && front.title !== targetWindowTitle) {
+      if (click && ((targetHwnd && Number(front?.hwnd) !== Number(targetHwnd))
+          || (targetWindowTitle && front?.title !== targetWindowTitle))) {
         return { ok: false, refused: true, reason: 'focus_lost', error: 'The target window changed. Please try again.' };
       }
       targetWindowTitle = front?.title || targetWindowTitle;
@@ -292,6 +293,10 @@ function createHands({
         targetElement = controls.filter(c => c.x <= op.x && c.y <= op.y && c.x+c.width > op.x && c.y+c.height > op.y)
           .sort((a,b) => a.width*a.height - b.width*b.height)[0];
         if (targetElement && isPasswordElement(targetElement)) return { ok: false, refused: true, reason: 'password_field', error: 'Cannot click a password field.' };
+      }
+      if (platform === 'win32' && click && front?.hwnd) {
+        op.expectedHwnd = Number(front.hwnd);
+        op.expectedLabel = targetElement?.name || '';
       }
       const detailParts = [];
       if (targetWindowTitle) detailParts.push('Target window: ' + targetWindowTitle);
