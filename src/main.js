@@ -37,7 +37,7 @@ const { createMemory } = require('./memory');
 const { createReminders, parseWhen, parseWhenDetailed, findReminderCommand, formatReminderWhen } = require('./reminders');
 const { createChat } = require('./chat');
 const { createHealth } = require('./provider-health');
-const { matchLabels, ocrMatches, choiceNumber } = require('./labels');
+const { numberedControls, numberCommand, matchLabels, ocrMatches, choiceNumber } = require('./labels');
 let screenChoice = null;
 const { localCommand, clean } = require('./local-commands');
 function modelReady() {
@@ -1385,7 +1385,7 @@ async function actOnLabel(act, selection = null) {
     return {...a,width:b.x-a.x,height:b.y-a.y};
   };
   let source = 'accessibility';
-  let hits = matchLabels(act.target, controls, act.kind === 'point').map(c => ({...toDip(c),label:c.name,control:c}));
+  let hits = (act.numbered ? numberedControls(controls) : matchLabels(act.target, controls, act.kind === 'point')).map(c => ({...toDip(c),label:c.name,control:c}));
   if (!hits.length) {
     source = 'OCR';
     const visible = beacon?.isVisible();
@@ -1398,22 +1398,31 @@ async function actOnLabel(act, selection = null) {
       const ocr = await platformAdapter.runOcr(cap.file);
       if (!ocr.ok) return {ok:false,text:'No matching accessible control. '+ocr.error};
       const sx = display.bounds.width/cap.width, sy = display.bounds.height/cap.height;
-      hits = ocrMatches(act.target,ocr.words || []).map(c => ({
+      if (act.numbered && controls.some(c=>c.isPassword)) return {ok:false,text:'I skipped numbering text near a password field.'};
+      hits = (act.numbered ? numberedControls(ocr.words || [], true) : ocrMatches(act.target,ocr.words || [])).map(c => ({
         x:Math.round(display.bounds.x+c.x*sx), y:Math.round(display.bounds.y+c.y*sy),
         width:Math.round(c.width*sx), height:Math.round(c.height*sy), label:c.name
       }));
     } finally { fs.unlinkSync(cap.file); }
   }
   if (epoch !== actionStopEpoch) return {ok:false,text:'Stopped.'};
+  if (act.numbered) {
+    const area = foreground.width && foreground.height ? toDip(foreground) : display.bounds;
+    hits = hits.filter(h=>[area,display.bounds].every(b=>
+      h.x+h.width/2 >= b.x && h.x+h.width/2 < b.x+b.width &&
+      h.y+h.height/2 >= b.y && h.y+h.height/2 < b.y+b.height)).slice(0,40);
+    if (!hits.length) return {ok:false,text:'No visible controls or words to number.'};
+  }
   if (!hits.length) return {ok:false,text:'I could not find “'+act.target+'”. Say a visible label. For unfamiliar steps, use an AI model in Settings.'};
   const signature = JSON.stringify([foreground.hwnd, foreground.title, source, hits.map(h=>[h.x,h.y,h.width,h.height,h.label])]);
   if (selection && (selection.signature !== signature || !hits[selection.index])) {
     return {ok:false,text:'The choices changed. Please name the control again.'};
   }
-  if (hits.length > 1 && !selection) {
+  if ((act.numbered || hits.length > 1) && !selection) {
     const choices = hits.map(h=>({x:h.x-display.bounds.x,y:h.y-display.bounds.y,width:h.width,height:h.height}));
     startGuideSession({display,target:{...hits[0],screenCoords:true},choices,ttlMs:30000,watchClicks:false});
     screenChoice = {act,signature,until:Date.now()+30000};
+    if (act.numbered) return {ok:true,needsChoice:true,text:'Numbered '+hits.length+' targets using '+source+'. Say a number to point, or say “click” and its number.'};
     return {ok:true,needsChoice:true,text:'I found '+hits.length+' matches for “'+act.target+'”. Say a number.'};
   }
   const hit = hits[selection?.index || 0];
@@ -2300,12 +2309,23 @@ function registerIpc() {
       const result = await restoreClipboard(item, clip.paste, epoch);
       return finishReply(result.text, {kind:'clipboard',ok:result.ok});
     }
+    const mapCommand = numberCommand(commandText);
+    if (mapCommand?.kind === 'hide') {
+      stopGuideSession('hide_numbers',true);
+      return finishReply('Numbers hidden.',{kind:'screen_action'});
+    }
+    if (mapCommand?.kind === 'show') {
+      if (store.get().examMode) return finishReply('Screen actions are paused in Exam Mode.',{ok:false});
+      const res = await actOnLabel({kind:'point',numbered:true});
+      return finishReply(res.text,{kind:'screen_action',ok:res.ok,extra:{needsChoice:!!res.needsChoice}});
+    }
     if (screenChoice) {
       const choice = screenChoice;
-      const number = choiceNumber(commandText);
+      const number = mapCommand?.number;
       stopGuideSession('choice', true);
       if (number && !store.get().examMode && Date.now() <= choice.until) {
-        const res = await actOnLabel(choice.act,{signature:choice.signature,index:number-1});
+        const kind = mapCommand.kind === 'select' ? choice.act.kind : mapCommand.kind;
+        const res = await actOnLabel({...choice.act,kind},{signature:choice.signature,index:number-1});
         return finishReply(res.text,{ok:res.ok,kind:'screen_action'});
       }
     }

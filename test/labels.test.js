@@ -72,3 +72,18 @@ test('merge keeps discovered shortcut targets and adds missing Store apps', () =
   assert.deepEqual(merged.map((a) => a.name).sort(), ['Music', 'calculator']);
   assert.equal(merged.find((a) => a.name === 'calculator').kind, 'shortcut');
 });
+
+test('number map filters private, duplicated and noninteractive controls in reading order',()=>{
+  const { numberedControls, numberCommand } = require('../src/labels');
+  const box={x:10,y:10,width:12,height:10,type:'Button',name:'Save'};
+  const controls=[{...box,x:32,name:'Share'},box,box,{...box,y:40,enabled:false},
+    {...box,y:20,isPassword:true},{...box,y:80,type:'Text'},{...box,y:120,offscreen:true}];
+  assert.deepEqual(numberedControls(controls).map(c=>c.name),['Save','Share']);
+  assert.deepEqual(numberedControls([{...box,text:'Save'},{...box,x:52,text:'...' }],true).map(c=>c.name),['Save']);
+  for (const s of ['show numbers','नंबर दिखाओ','numbers dikhao']) assert.equal(numberCommand(s)?.kind,'show');
+  for (const s of ['click 4','चार पर क्लिक करो','click number four']) assert.deepEqual(numberCommand(s),{kind:'click',number:4});
+  assert.equal(numberCommand('hide numbers').kind,'hide');
+  assert.equal(numberCommand('point at २').number,2);
+  assert.equal(numberCommand('open 2 tabs'),null);
+  assert.equal(numberCommand('click 4 then send'),null);
+});

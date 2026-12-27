@@ -1,4 +1,5 @@
 'use strict';
+const { scanSecrets } = require('./secrets');
 const { normalizeDigits } = require('./i18n');
 const { levenshtein } = require('./app-discovery');
 function label(text) {
@@ -42,7 +43,33 @@ function ocrMatches(target, words) {
 function choiceNumber(text) {
   const s = normalizeDigits(text).trim().toLowerCase().replace(/^(?:the |number |option |नंबर )/,'').replace(/(?: one| वाला)?[.!?।]*$/,'');
   if (/^[1-9]\d?$/.test(s)) return Number(s);
-  const names = ['one first ek pehla पहला एक','two second do doosra dusra दो दूसरा','three third teen teesra तीन तीसरा','four fourth chaar चार चौथा','five fifth paanch पांच पाँच'];
+  const names = ['one first ek pehla पहला एक','two second do doosra dusra दो दूसरा','three third teen teesra तीन तीसरा','four fourth chaar चार चौथा','five fifth paanch पांच पाँच','six sixth chhe छह छठा','seven seventh saat सात','eight eighth aath आठ','nine ninth nau नौ','ten tenth das दस'];
   return names.findIndex(row=>row.split(' ').includes(s))+1;
 }
-module.exports = { matchLabels, ocrMatches, parseTsv, choiceNumber };
+function numberedControls(items, ocr = false) {
+  const seen = new Set();
+  return items.map(c=>ocr ? {...c,name:c.text} : c).filter(c=>{
+    if (c.enabled===false || c.isPassword || c.offscreen || c.isOffscreen || !(c.width>0 && c.height>0)) return false;
+    if (!ocr && !/button|edit|link|menuitem|tabitem|combo|check|radio|listitem|treeitem/i.test(c.type)) return false;
+    if (!label(c.name) || !scanSecrets(c.name).clean || /password|passcode|पासवर्ड/i.test(c.name)) return false;
+    if (ocr && !/[\p{L}\p{N}][\p{L}\p{N}\p{M}]/u.test(c.name)) return false;
+    const key = c.x+','+c.y;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).sort((a,b)=>a.y-b.y || a.x-b.x);
+}
+
+function numberCommand(input) {
+  const s = normalizeDigits(input).trim().toLowerCase().replace(/[?!.।]+$/,'');
+  if (/^(?:show|display|hide|clear|remove)\s+(?:the\s+)?numbers?$/.test(s))
+    return {kind:/^(show|display)/.test(s)?'show':'hide'};
+  const toggle = /^(?:numbers?|नंबर|नम्बर|संख्याएँ)\s+(dikha[o]?|दिखाओ|दिखा|hata[o]?|हटाओ|छुपाओ)$/.exec(s);
+  if (toggle) return {kind:/^(?:dik|दि)/.test(toggle[1])?'show':'hide'};
+  const prefix = /^(click|tap|point(?: at| to)?|क्लिक)\s+(.+)$/.exec(s);
+  const suffix = /^(.+?)\s+(?:(?:par|पर)\s+)?(?:click|क्लिक)(?: karo| करो)?$/.exec(s);
+  const number = choiceNumber(prefix?.[2] || suffix?.[1] || s);
+  if (!number) return null;
+  return {kind:prefix || suffix ? (s.startsWith('point')?'point':'click') : 'select',number};
+}
+module.exports = { numberedControls, numberCommand, matchLabels, ocrMatches, parseTsv, choiceNumber };

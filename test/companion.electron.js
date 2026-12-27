@@ -125,7 +125,7 @@ async function run() {
   }
   if (process.argv.includes('--labels') || process.argv.includes('--screen-only')) {
     app.setAccessibilitySupportEnabled(true);
-    const surface = new BrowserWindow({width:660,height:380,webPreferences:{backgroundThrottling:false}});
+    const surface = new BrowserWindow({frame:false,width:660,height:380,webPreferences:{backgroundThrottling:false}});
     await surface.loadURL('data:text/html,'+encodeURIComponent('<title>Label Test</title><style>button{font:32px Arial;margin:32px}</style><button>Save</button><button>Save</button><button>Share</button>'));
     surface.setAlwaysOnTop(true);
     surface.focus();
@@ -181,6 +181,33 @@ async function run() {
     assert.equal(surface.getTitle(),'Share selected');
     assert.equal(await surface.webContents.executeJavaScript("window.hits"),1);
     assert.equal(click.data.verified,false);
+    const numbers = async command => {
+      surface.focus();
+      await sleep(400);
+      assert.ok(surface.isFocused());
+      const map = await ask(command);
+      console.log('number map',map.data?.text);
+      assert.ok(map.data?.needsChoice);
+      await sleep(500);
+      assert.equal(await marks.webContents.executeJavaScript("document.querySelectorAll('.choice').length"),3);
+    };
+    await numbers('show numbers');
+    assert.ok((await ask('hide numbers')).data?.ok);
+    await sleep(400);
+    assert.equal(marks.isVisible(),false);
+    await numbers('नंबर दिखाओ');
+    await surface.webContents.executeJavaScript("document.body.style.paddingTop='30px';true");
+    await sleep(500);
+    const moved = await ask('click 3');
+    console.log('moved selection',moved.data?.text);
+    assert.equal(moved.data?.ok,false);
+    assert.equal(await surface.webContents.executeJavaScript("window.hits"),1);
+    await numbers('numbers dikhao');
+    const numberedClick = await ask('click 3');
+    console.log('numbered click',numberedClick.data?.text);
+    assert.ok(numberedClick.data?.ok);
+    await sleep(300);
+    assert.equal(await surface.webContents.executeJavaScript("window.hits"),2);
     surface.close();
   }
   assert.equal(!!require.cache[require.resolve('../src/llm')],false);
