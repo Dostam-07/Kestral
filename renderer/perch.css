@@ -269,3 +269,15 @@ details.action summary { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The native window has the same six-pixel hit area. */
+.perch:not(.expanded) .notch-ear,
+.perch:not(.expanded) .notch > :not(.notch-mascot) { display: none; }
+.perch:not(.expanded) .notch {
+  width: 112px; height: 6px; padding: 0; border-radius: 0 0 6px 6px;
+  background: #232831; cursor: grab; touch-action: none;
+}
+.perch:not(.expanded) .notch:hover { background: #48a596; }
+.perch:not(.expanded) .notch:active { cursor: grabbing; }
+.perch:not(.expanded) .notch[data-kind="recording"] { background: #f4554d; }
+.perch:not(.expanded) .notch-mascot { left: 6px; width: 24px; height: 6px; border-radius: 3px; background: #5eead4; }

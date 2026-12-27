@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('perch', {
   getState: () => invoke('perch:get-state'),
   beaconUndock: (x, y) => invoke('beacon:undock-from-notch', { x, y }),
   beaconToggleFromNotch: () => invoke('beacon:toggle-from-notch'),
+  move: (x) => invoke('perch:move', x),
   expand: (tab) => invoke('perch:expand', tab),
   collapse: () => invoke('perch:collapse'),
   toggle: () => invoke('perch:toggle'),

@@ -887,24 +887,23 @@ function startVoiceFollow() {
 
 // ---------- Events & boot ----------
 function wire() {
-  $('pill').addEventListener('click', () => { window.perch.expand(state.activeTab); });
-  let lastPerchIgnore = true;
-  document.addEventListener('mousemove', (ev) => {
-    if (state.expanded) return;
-    const wrap = $('notch-wrap');
-    if (!wrap) return;
-    const r = wrap.getBoundingClientRect();
-    const inside = r.width > 0 && r.height > 0 && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
-    const ignore = !inside;
-    if (ignore !== lastPerchIgnore) {
-      lastPerchIgnore = ignore;
-      if (window.perch && typeof window.perch.setMouseIgnore === 'function') window.perch.setMouseIgnore(ignore).catch(() => {});
-    }
-  }, { passive: true });
-  document.addEventListener('mouseleave', () => {
-    if (state.expanded || lastPerchIgnore) return;
-    lastPerchIgnore = true;
-    if (window.perch && typeof window.perch.setMouseIgnore === 'function') window.perch.setMouseIgnore(true).catch(() => {});
+  const grip = $('pill');
+  let gripStart = null, moved = false;
+  grip.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    gripStart = { x: e.screenX, offset: innerWidth / 2 - e.clientX };
+    moved = false;
+    grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointercancel', () => { gripStart = null; });
+  grip.addEventListener('pointerup', e => {
+    if (!gripStart) return;
+    moved = Math.abs(e.screenX - gripStart.x) >= 4;
+    if (moved) window.perch.move(e.screenX + gripStart.offset);
+    gripStart = null;
+  });
+  grip.addEventListener('click', e => {
+    if (!moved || e.detail === 0) window.perch.expand(state.activeTab);
   });
   $('pill').addEventListener('pointerenter', () => { notchHovered = true; applyStatus(lastNotchStatus); });
   $('pill').addEventListener('pointerleave', () => { notchHovered = false; applyStatus(lastNotchStatus); });

@@ -608,10 +608,9 @@ function beaconBounds(corner = 'br') {
 }
 
 function beaconNotchRect() {
-  const disp = perchDisplay();
   const pb = perchWin && !perchWin.isDestroyed() ? perchWin.getBounds() : null;
   if (pb && !perchExpanded) return pb;
-  return { x: Math.round(disp.bounds.x + (disp.bounds.width - 240) / 2), y: Math.round(disp.bounds.y), width: 240, height: 44 };
+  return perchBounds(false);
 }
 
 function setBeaconDocked(docked, { x, y } = {}) {
@@ -758,9 +757,11 @@ function perchDisplay() {
 function perchBounds(expanded = perchExpanded) {
   const disp = perchDisplay();
   const area = disp.workArea;
-  const w = expanded ? Math.min(860, Math.max(620, Math.round(area.width * 0.62))) : 240;
-  const h = expanded ? Math.min(640, Math.max(420, area.height - 90)) : 44;
-  const x = Math.round(area.x + (area.width - w) / 2);
+  const w = expanded ? Math.min(860, Math.max(620, Math.round(area.width * 0.62))) : 112;
+  const h = expanded ? Math.min(640, Math.max(420, area.height - 90)) : 6;
+  const anchor = store?.get().perch?.anchorX;
+  const cx = Number.isFinite(anchor) ? anchor : area.x + area.width / 2;
+  const x = Math.round(Math.max(area.x, Math.min(cx - w / 2, area.x + area.width - w)));
   const y = Math.round(area.y);
   return { x, y, width: w, height: h };
 }
@@ -769,18 +770,25 @@ function sendToPerch(channel, value) {
   if (perchWin && !perchWin.isDestroyed()) perchWin.webContents.send(channel, value);
 }
 
+function clipPerchWindow() {
+  // Windows may enforce a 40-DIP minimum even on transparent frameless windows.
+  if (process.platform !== 'darwin') {
+    perchWin.setShape(perchExpanded ? [] : [{ x: 0, y: 0, width: 112, height: 6 }]);
+  }
+}
+
 function openPerch() {
   if (perchWin && !perchWin.isDestroyed()) return perchWin;
   const b = perchBounds();
   perchWin = new BrowserWindow({
-    ...b, frame: false, transparent: true, resizable: false, movable: false,
+    ...b, minHeight: 1, frame: false, transparent: true, resizable: false, movable: false,
     skipTaskbar: true, alwaysOnTop: true, hasShadow: false, focusable: true,
     show: false, fullscreenable: false, minimizable: false, maximizable: false,
     title: 'Kestrel Perch',
     webPreferences: { preload: path.join(__dirname, 'perch-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
   });
+  clipPerchWindow();
   perchWin.setAlwaysOnTop(true, 'screen-saver');
-  perchWin.setIgnoreMouseEvents(true, { forward: true });
   if (process.platform === 'darwin') { try { perchWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false }); } catch { /* optional */ } }
   lockWindowNavigation(perchWin);
   perchWin.loadFile(path.join(__dirname, '..', 'renderer', 'perch.html'));
@@ -823,8 +831,8 @@ function resizePerch(expanded) {
   if (!perchWin || perchWin.isDestroyed()) return;
   perchExpanded = !!expanded;
   perchWin.setBounds(perchBounds(perchExpanded));
-  if (perchExpanded) perchWin.setIgnoreMouseEvents(false);
-  else perchWin.setIgnoreMouseEvents(true, { forward: true });
+  clipPerchWindow();
+  perchWin.setIgnoreMouseEvents(false);
   sendToPerch('perch:state', { expanded: perchExpanded, visible: perchVisible, displayId: perchDisplay().id, platform: process.platform });
 }
 
@@ -2740,6 +2748,12 @@ function registerIpc() {
     platform: process.platform, status: perchStatus(), settings: store.publicSettings().perch,
     capabilities: { systemAudio: process.platform === 'win32', contentProtection: process.platform !== 'linux' }
   }));
+  handle('perch:move', (anchorX) => {
+    if (perchExpanded || !Number.isFinite(anchorX)) return false;
+    store.set({ perch: { anchorX: Math.round(anchorX) } });
+    resizePerch(false);
+    return perchBounds(false);
+  });
   handle('perch:expand', (tab) => { expandPerch(tab); return true; });
   handle('perch:collapse', () => { collapsePerch(); return true; });
   handle('perch:toggle', () => { togglePerchVisible(); return perchVisible; });

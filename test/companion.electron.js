@@ -30,6 +30,16 @@ async function run() {
   console.log('aiReady', (await js('window.beacon.status()')).data.aiReady, 'Perch bounds', perch.getBounds());
   const pj = s => perch.webContents.executeJavaScript('window.perch.'+s);
   if (process.argv.includes('--voice')) await dash.webContents.executeJavaScript("window.kestrel.settingsSet({voice:{language:'en',model:'base'}})");
+  const initial = perch.getBounds();
+  const gripHeight = () => perch.webContents.executeJavaScript("document.querySelector('#pill').getBoundingClientRect().height");
+  assert.equal(await gripHeight(),6);
+  await pj('move(' + (initial.x + 160) + ')');
+  assert.ok(perch.getBounds().x > initial.x);
+  await pj('expand("clipboard")');
+  assert.ok(perch.getBounds().height > 300);
+  await pj('collapse()');
+  await sleep(150);
+  assert.equal(await gripHeight(),6);
   dash.close();
   await sleep(300);
   assert.ok(dash.isDestroyed());
