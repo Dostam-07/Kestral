@@ -19,7 +19,7 @@ test('local voice settings persist model, language, optional PTT, resident worke
     const d = store.publicSettings();
     assert.equal(d.voice.enabled, true);
     assert.equal(d.voice.pttEnabled, true);
-    assert.equal(d.voice.model, 'tiny');
+    assert.equal(d.voice.model, require('../src/voice').recommendedModel(), 'default model follows the hardware');
     assert.equal(d.voice.language, 'auto');
     assert.equal(d.voice.resident, true);
     assert.equal(d.tts.preferGender, 'female');
