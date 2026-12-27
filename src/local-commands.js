@@ -47,7 +47,7 @@ function fixAsr(s) {
     if (ASR_EXACT[lower]) return ASR_EXACT[lower];
     const core = lower.replace(/['’]s$/, '');
     if (core !== lower && ASR_EXACT[core]) return ASR_EXACT[core] + "'s";
-    if (ASR_VOCAB.includes(lower)) return tok;
+    if (ASR_VOCAB.includes(lower) || (lower.endsWith('s') && ASR_VOCAB.includes(lower.slice(0,-1)))) return tok;
     let best = null, bestD = lower.length >= 8 ? 2 : 1;
     for (const w of ASR_VOCAB) {
       if (Math.abs(w.length - lower.length) > bestD) continue;

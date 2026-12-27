@@ -2295,8 +2295,16 @@ function registerIpc() {
     const kal = pendingKal, clip = clipChoice;
     pendingKal = clipChoice = null;
     if (kal && Date.now() < kal.until && kal.epoch === epoch) {
+      if (kal.awaitingText) {
+        if (/^(?:cancel|no|nahi|नहीं|रद्द)$/i.test(commandText)) return finishReply('No reminder set.');
+        const r = reminders.add(raw, kal.when, kal.recurrence);
+        return finishReply(tr('reminder.set', { time: reminderWhenText(r.fireAt), recurrence: r.recurrence || '' }));
+      }
       if (/^(?:tomorrow|aane wala kal|आने वाला कल)$/i.test(commandText)) {
-        if (!kal.text) return finishReply('What should I remind you about?');
+        if (!kal.text) {
+          pendingKal = {...kal,awaitingText:true,until:Date.now()+45000};
+          return finishReply('What should I remind you about?');
+        }
         const r = reminders.add(kal.text, kal.when, kal.recurrence);
         return finishReply(tr('reminder.set', { time: reminderWhenText(r.fireAt), recurrence: r.recurrence || '' }));
       }
@@ -2370,9 +2378,12 @@ function registerIpc() {
     if (remCmd) {
       if (remCmd.ambiguousKal) {
         pendingKal = {...remCmd,epoch,until:Date.now()+45000};
-        return finishReply(tr('reminder.kal_ambiguous', { text: remCmd.text }), { ok: false, extra: { needsConfirmation: true, ambiguousKal: true } });
+        return finishReply(tr('reminder.kal_ambiguous', { text: remCmd.text || remCmd.raw }), { ok: false, extra: { needsConfirmation: true, ambiguousKal: true } });
       }
-      if (!remCmd.text) return finishReply('What should I remind you about?');
+      if (!remCmd.text) {
+        if (remCmd.when) pendingKal = {...remCmd,epoch,awaitingText:true,until:Date.now()+45000};
+        return finishReply('What should I remind you about?');
+      }
       if (!remCmd.when) return finishReply("When should I remind you?", {ok:false});
       if (remCmd.when) {
         const r = reminders.add(remCmd.text, remCmd.when, remCmd.recurrence);

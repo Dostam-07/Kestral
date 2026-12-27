@@ -75,11 +75,11 @@ async function run() {
     assert.equal((await close).data.ok, false);
     assert.equal(card.inside, true);
     assert.equal(card.ignored, false);
-    for (const q of ['add todo test item','list todos','complete todo 1','5 km in m','कल सुबह 9 बजे याद दिलाना','tomorrow','list reminders','find app calculator','weather in Delhi','10 USD to INR']) {
+    for (const q of ['add todo test item','list todos','complete todo 1','5 km in m','कल सुबह 9 बजे याद दिलाना','tomorrow','पानी पीना','list reminders','find app calculator','weather in Delhi','10 USD to INR']) {
       const r = await ask(q);
       console.log(q,JSON.stringify(r).slice(0,220));
       if (q==='tomorrow') assert.equal(r.data.ok,true);
-      if (q==='list reminders') assert.match(r.data.text,/सुबह/);
+      if (q==='list reminders') assert.match(r.data.text,/पानी पीना/);
       if (process.argv.includes('--offline') && /weather|USD/.test(q)) assert.equal(r.data.ok,false);
     }
     if (process.argv.includes('--voice')) {

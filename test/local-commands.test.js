@@ -27,3 +27,11 @@ test('speech correction preserves pointing verbs and literal control names', () 
   const { clean } = require('../src/local-commands');
   for (const q of ['point at Save','point to Save','click Point','click Timerz','open Paint']) assert.equal(clean(q), q);
 });
+
+test('listing reminders, timers and alarms stays local even with speech correction',async()=>{
+  const reminders = {list:()=>[{text:'पानी पीना',fire_at:Date.now()+60000}]};
+  for (const noun of ['reminders','alarms','timers']) {
+    const reply = await localCommand('list '+noun,{reminders});
+    assert.match(reply?.text || '', /पानी पीना/);
+  }
+});
