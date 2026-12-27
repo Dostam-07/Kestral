@@ -237,6 +237,124 @@ async function stream({ provider, apiKey, model, system, turns, imageDataUrl, ma
   }
 }
 
+// ---- tool calling ---------------------------------------------------------
+// Neutral history entries: { role: 'user'|'assistant', text }, { role: 'assistant_tool', calls: [{ id, name, args }] }
+// and { role: 'tool', id, name, text } (the tool result sent back to the model).
+// Gemini rejects unknown JSON-schema keys, so only the portable subset is sent.
+function geminiSchema(schema) {
+  if (!schema || typeof schema !== 'object') return { type: 'string' };
+  const out = {};
+  if (schema.type) out.type = String(schema.type).toUpperCase();
+  if (schema.description) out.description = String(schema.description);
+  if (Array.isArray(schema.enum)) out.enum = schema.enum.map(String);
+  if (schema.items) out.items = geminiSchema(schema.items);
+  if (schema.properties) {
+    out.properties = {};
+    for (const [k, v] of Object.entries(schema.properties)) out.properties[k] = geminiSchema(v);
+  }
+  if (Array.isArray(schema.required)) out.required = schema.required;
+  return out;
+}
+
+function buildToolRequest(provider, opts) {
+  const { apiKey, model, system, history = [], tools = [], maxTokens = 900, baseURL, extra } = opts;
+  const kind = kindOf(provider);
+  if (!getSpec(provider) && !OLD_BASE[provider]) throw new Error('unknown provider: ' + provider);
+  const base = baseOf(provider, baseURL);
+  if (!base) throw new Error('no base URL configured for provider: ' + provider);
+  const params = (t) => t.parameters || { type: 'object', properties: {} };
+
+  if (kind === 'openai') {
+    const messages = [];
+    if (system) messages.push({ role: 'system', content: system });
+    for (const m of history) {
+      if (m.role === 'user') messages.push({ role: 'user', content: m.text });
+      else if (m.role === 'assistant') messages.push({ role: 'assistant', content: m.text || '' });
+      else if (m.role === 'assistant_tool') messages.push({ role: 'assistant', content: m.text || null, tool_calls: m.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args || {}) } })) });
+      else if (m.role === 'tool') messages.push({ role: 'tool', tool_call_id: m.id, content: String(m.text || '') });
+    }
+    const body = { model, messages, max_tokens: maxTokens, stream: false };
+    if (tools.length) {
+      body.tools = tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: params(t) } }));
+      body.tool_choice = 'auto';
+    }
+    if (provider === 'nvidia') Object.assign(body, extra || {}, { reasoning_effort: 'none' });
+    else if (extra) Object.assign(body, extra);
+    const headers = { 'content-type': 'application/json' };
+    if (apiKey) headers.authorization = 'Bearer ' + apiKey;
+    const spec = getSpec(provider);
+    if (spec && spec.headers) Object.assign(headers, spec.headers);
+    return { url: base + '/chat/completions', headers, body };
+  }
+
+  if (kind === 'anthropic') {
+    const messages = [];
+    for (const m of history) {
+      if (m.role === 'user') messages.push({ role: 'user', content: m.text });
+      else if (m.role === 'assistant') messages.push({ role: 'assistant', content: [{ type: 'text', text: m.text || '' }] });
+      else if (m.role === 'assistant_tool') messages.push({ role: 'assistant', content: m.calls.map((c) => ({ type: 'tool_use', id: c.id, name: c.name, input: c.args || {} })) });
+      else if (m.role === 'tool') messages.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: m.id, content: String(m.text || '') }] });
+    }
+    const body = { model, max_tokens: Math.max(maxTokens, 512), messages };
+    if (system) body.system = [{ type: 'text', text: String(system), cache_control: { type: 'ephemeral' } }];
+    if (tools.length) body.tools = tools.map((t) => ({ name: t.name, description: t.description, input_schema: params(t) }));
+    return { url: base + '/messages', headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body };
+  }
+
+  if (kind === 'gemini') {
+    const contents = [];
+    for (const m of history) {
+      if (m.role === 'user') contents.push({ role: 'user', parts: [{ text: m.text }] });
+      else if (m.role === 'assistant') contents.push({ role: 'model', parts: [{ text: m.text || '' }] });
+      else if (m.role === 'assistant_tool') contents.push({ role: 'model', parts: m.calls.map((c) => ({ functionCall: { name: c.name, args: c.args || {} } })) });
+      else if (m.role === 'tool') contents.push({ role: 'user', parts: [{ functionResponse: { name: m.name, response: { result: String(m.text || '') } } }] });
+    }
+    const body = { contents, generationConfig: { maxOutputTokens: Math.max(maxTokens, 512) } };
+    if (system) body.systemInstruction = { parts: [{ text: String(system) }] };
+    if (tools.length) body.tools = [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: geminiSchema(params(t)) })) }];
+    return { url: `${base}/models/${encodeURIComponent(model)}:generateContent`, headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey }, body };
+  }
+  throw new Error('unknown provider: ' + provider);
+}
+
+// Tool calls out of one provider response, in the neutral shape above.
+function parseToolResponse(provider, obj) {
+  const kind = kindOf(provider);
+  if (kind === 'anthropic') {
+    const blocks = Array.isArray(obj && obj.content) ? obj.content : [];
+    return {
+      text: blocks.filter((b) => b.type === 'text').map((b) => b.text).join(''),
+      calls: blocks.filter((b) => b.type === 'tool_use').map((b) => ({ id: b.id || ('toolu_' + Math.random().toString(36).slice(2)), name: b.name, args: b.input || {} }))
+    };
+  }
+  if (kind === 'gemini') {
+    const parts = (obj && obj.candidates && obj.candidates[0] && obj.candidates[0].content && obj.candidates[0].content.parts) || [];
+    return {
+      text: parts.filter((p) => typeof p.text === 'string').map((p) => p.text).join(''),
+      calls: parts.filter((p) => p.functionCall).map((p, i) => ({ id: 'gem_' + i + '_' + Math.random().toString(36).slice(2, 8), name: p.functionCall.name, args: p.functionCall.args || {} }))
+    };
+  }
+  const msg = (obj && obj.choices && obj.choices[0] && obj.choices[0].message) || {};
+  const calls = (Array.isArray(msg.tool_calls) ? msg.tool_calls : []).map((c) => {
+    let args = {};
+    try { args = JSON.parse((c.function && c.function.arguments) || '{}'); } catch { args = {}; }
+    return { id: c.id || ('call_' + Math.random().toString(36).slice(2)), name: c.function && c.function.name, args: args || {} };
+  });
+  return { text: typeof msg.content === 'string' ? msg.content : '', calls };
+}
+
+async function completeWithTools({ provider, apiKey, model, system, history, tools, maxTokens = 900, signal, baseURL, extra, fetchImpl = fetch }) {
+  const req = buildToolRequest(provider, { apiKey, model, system, history, tools, maxTokens, baseURL, extra });
+  const res = await fetchImpl(req.url, { method: 'POST', redirect: 'manual', headers: req.headers, body: JSON.stringify(req.body), signal });
+  if (res.status >= 300 && res.status < 400) throw errorFor(provider, res.status, 'Refused HTTP redirect from provider endpoint');
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.text()).slice(0, 300); } catch { /* body not readable */ }
+    throw errorFor(provider, res.status, detail);
+  }
+  return parseToolResponse(provider, await res.json());
+}
+
 function extractComplete(kind, obj) {
   if (kind === 'anthropic') return (obj.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
   if (kind === 'gemini') {
@@ -314,4 +432,4 @@ function createLLM({ settings, fetchImpl, provider, model: modelOverride, apiKey
   };
 }
 
-module.exports = { buildRequest, parseSseLine, stream, complete, createLLM, createHealth, streamWithFailover, stripDataUrl, kindOf, configFor, usageFrom, OLD_BASE };
+module.exports = { buildRequest, parseSseLine, stream, complete, createLLM, createHealth, streamWithFailover, stripDataUrl, kindOf, configFor, usageFrom, OLD_BASE, buildToolRequest, parseToolResponse, completeWithTools, geminiSchema };

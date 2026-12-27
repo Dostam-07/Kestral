@@ -368,8 +368,43 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
     return answer;
   }
 
+  // One routed tool-calling turn (non-streaming). Returns { text, calls }.
+  async function toolCall({ system, history: msgs = [], tools = [], signal, maxTokens = 900 }) {
+    const settings = store.get();
+    const lastUser = [...msgs].reverse().find((m) => m.role === 'user');
+    const routed = computeRoute(settings, (lastUser && lastUser.text) || '');
+    if (routed.error) throw new Error(routed.error);
+    const p = routed.pool.find((x) => x.id === routed.provider);
+    if (!p) throw new Error('No configured model is available for tool calling.');
+    const keys = p.cfg.apiKeys && p.cfg.apiKeys.length ? p.cfg.apiKeys : [p.cfg.apiKey];
+    let lastErr;
+    for (let i = 0; i < keys.length; i++) {
+      try {
+        return await require('./llm').completeWithTools({ provider: routed.provider, apiKey: keys[i], model: routed.model, system, history: msgs, tools, maxTokens, signal });
+      } catch (e) { lastErr = e; if (e && e.status === 401 && i < keys.length - 1) continue; throw e; }
+    }
+    throw lastErr;
+  }
+
+  // Structured-output fallback for models that do not accept tool definitions.
+  async function completeJson({ system, prompt, signal, maxTokens = 700 }) {
+    const settings = store.get();
+    const routed = computeRoute(settings, prompt || '');
+    if (routed.error) throw new Error(routed.error);
+    const p = routed.pool.find((x) => x.id === routed.provider);
+    if (!p) throw new Error('No configured model is available.');
+    const keys = p.cfg.apiKeys && p.cfg.apiKeys.length ? p.cfg.apiKeys : [p.cfg.apiKey];
+    let lastErr;
+    for (let i = 0; i < keys.length; i++) {
+      const llm = createLLM({ settings, fetchImpl, provider: routed.provider, model: routed.model, apiKey: keys[i] });
+      try { return await llm.complete({ system, turns: [{ role: 'user', text: prompt }], maxTokens, json: true, signal }); }
+      catch (e) { lastErr = e; if (e && e.status === 401 && i < keys.length - 1) continue; throw e; }
+    }
+    throw lastErr || new Error('The model did not answer.');
+  }
+
   function newSession(title = '') { sessionId = db.startSession('typed', title); return sessionId; }
-  return { ask, history, newSession, currentSession: () => ensureSession(), providerList, computeRoute, summarizeWithModel, buildSystemPrompt };
+  return { ask, toolCall, completeJson, history, newSession, currentSession: () => ensureSession(), providerList, computeRoute, summarizeWithModel, buildSystemPrompt };
 }
 
 module.exports = { createChat, buildSystemPrompt, currentDateTimeContext, SYSTEM_PROMPT, SYSTEM_PROMPTS };

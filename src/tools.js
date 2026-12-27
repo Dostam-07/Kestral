@@ -120,10 +120,62 @@ const TOOL_SET_REMINDER = {
   }
 };
 
+// Tool: open_url - Open a web address in the default browser
+const TOOL_OPEN_URL = {
+  name: 'open_url',
+  description: 'Open a web address in the default browser. Use https:// URLs.',
+  parameters: {
+    type: 'object',
+    properties: { url: { type: 'string', description: 'The full web address to open' } },
+    required: ['url'],
+    additionalProperties: false
+  }
+};
+
+// Tool: search_web - Open web search results for a query
+const TOOL_SEARCH_WEB = {
+  name: 'search_web',
+  description: 'Search the web for a query and open the result page in the default browser.',
+  parameters: {
+    type: 'object',
+    properties: { query: { type: 'string', description: 'What to search for' } },
+    required: ['query'],
+    additionalProperties: false
+  }
+};
+
+// Tool: click_text - Click a visible button or link matched by its label
+const TOOL_CLICK_TEXT = {
+  name: 'click_text',
+  description: 'Click a button, link or control on screen whose visible label matches the text. If several match, the user is asked to choose.',
+  parameters: {
+    type: 'object',
+    properties: { label: { type: 'string', description: 'Visible label of the control to click' } },
+    required: ['label'],
+    additionalProperties: false
+  }
+};
+
+// Tool: type_text - Type literal text into the focused field
+const TOOL_TYPE_TEXT = {
+  name: 'type_text',
+  description: 'Type literal text into the focused field of the current app or browser.',
+  parameters: {
+    type: 'object',
+    properties: { text: { type: 'string', description: 'The text to type' } },
+    required: ['text'],
+    additionalProperties: false
+  }
+};
+
 // Map tool names to their definitions
 const TOOL_DEFINITIONS = {
   look_at_screen: TOOL_LOOK_AT_SCREEN,
   open_app: TOOL_OPEN_APP,
+  open_url: TOOL_OPEN_URL,
+  search_web: TOOL_SEARCH_WEB,
+  click_text: TOOL_CLICK_TEXT,
+  type_text: TOOL_TYPE_TEXT,
   get_time: TOOL_GET_TIME,
   create_reminder: TOOL_CREATE_REMINDER,
   get_clipboard: TOOL_GET_CLIPBOARD,
@@ -147,8 +199,14 @@ function isToolAvailable(toolName) {
   return toolName in TOOL_DEFINITIONS;
 }
 
+// Compact list for model tool definitions (no extra fields).
+function getAgentToolList() {
+  return getAllToolDefinitions().map((t) => ({ name: t.name, description: t.description, parameters: t.parameters }));
+}
+
 module.exports = {
   TOOL_DEFINITIONS,
+  getAgentToolList,
   getAllToolDefinitions,
   getToolDefinition,
   isToolAvailable,

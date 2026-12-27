@@ -49,7 +49,12 @@ const { validateProvider, discoverModels } = require('./validation');
 const { MODES } = require('./selection');
 const { parseCommand, parseSendCommand, executeCommand, isHighRiskApp, isKillSwitchPhrase } = require('./commands');
 const { routeTypedIntent, routeVoiceIntent, executeIntent, splitClauses, INTENTS, POLICY, CAREFUL, SUPPORTED } = require('./intents');
-const { TOOL_DEFINITIONS, getAllToolDefinitions, getToolDefinition, isToolAvailable } = require('./tools');
+const { TOOL_DEFINITIONS, getAllToolDefinitions, getAgentToolList, getToolDefinition, isToolAvailable } = require('./tools');
+const { runToolLoop } = require('./tool-loop');
+// Tools offered to the model. Every call goes through the same executor and
+// permission policy as typed commands (see runAgentTool).
+const AGENT_TOOL_NAMES = new Set(['open_app', 'open_url', 'search_web', 'click_text', 'type_text', 'look_at_screen', 'get_time', 'create_reminder', 'set_reminder', 'get_clipboard', 'take_screenshot']);
+const AGENT_TOOLS = getAgentToolList().filter((t) => AGENT_TOOL_NAMES.has(t.name));
 const { createWorkflows } = require('./workflows');
 const { createCatalog } = require('./discovery');
 const { createUsage } = require('./usage');
@@ -183,10 +188,13 @@ let generalTools = null;
 let appController = null;
 let computerUse = null;
 let realtimeVoice = null;
+let agentToolRunner = null;
 function liveClient() {
   return realtimeVoice ??= require('./realtime-voice').createRealtimeVoice({
     getSettings: () => store.get(),
     getCatalog: () => catalog,
+    tools: AGENT_TOOLS,
+    onToolCall: (name, args) => agentToolRunner ? agentToolRunner(name, args) : Promise.resolve({ ok: false, message: 'Tools are not ready yet.' }),
     onEvent: (ev) => broadcast('realtime:event', ev),
     onAudioChunk: (chunk) => broadcast('realtime:audio', chunk),
     onTranscript: (tr) => {
@@ -2100,6 +2108,86 @@ function registerIpc() {
     }
   };
 
+  // Executes one model tool call through the same executor, permission policy and
+  // verification as typed commands, and returns a compact result for the model.
+  async function runAgentTool(name, args = {}, { signal = null } = {}) {
+    const a = args || {};
+    const msg = (r, fallback) => String((r && (r.message || r.error)) || fallback || '');
+    const okOf = (r) => !!(r && r.ok !== false);
+    try {
+      if (name === 'open_app') {
+        const appName = String(a.app || a.appName || a.name || '').trim();
+        if (!appName) return { ok: false, message: 'No app name was given.' };
+        const r = await system.openApp(appName);
+        return { ok: okOf(r), message: msg(r, okOf(r) ? 'Opened ' + appName + '.' : 'Could not open ' + appName + '.') };
+      }
+      if (name === 'open_url') {
+        const url = String(a.url || '').trim();
+        if (!/^https?:\/\//i.test(url)) return { ok: false, message: 'Only http/https URLs can be opened.' };
+        const r = await system.openUrl(url);
+        return { ok: okOf(r), message: msg(r, okOf(r) ? 'Opened ' + url + '.' : 'Could not open ' + url + '.') };
+      }
+      if (name === 'search_web') {
+        const q = String(a.query || a.text || '').trim();
+        if (!q) return { ok: false, message: 'What should I search for?' };
+        const r = await system.openUrl('https://www.google.com/search?q=' + encodeURIComponent(q));
+        return { ok: okOf(r), message: okOf(r) ? 'Opened web search results for "' + q + '".' : msg(r, 'Could not open the browser.') };
+      }
+      if (name === 'look_at_screen') {
+        const ocr = await runScreenOcrFull({ copy: false });
+        if (!ocr.ok) return { ok: false, message: ocr.error || 'Could not read the screen.' };
+        return { ok: true, message: (ocr.text || '').slice(0, 3000) || 'The screen shows no readable text.' };
+      }
+      if (name === 'click_text') {
+        const label = String(a.label || a.text || a.target || '').trim();
+        if (!label) return { ok: false, message: 'No label was given to click.' };
+        const r = await system.clickControl(label, { signal });
+        return { ok: okOf(r), message: msg(r, okOf(r) ? 'Clicked "' + label + '".' : 'Could not click "' + label + '".'), needsChoice: !!(r && r.needsChoice) };
+      }
+      if (name === 'type_text') {
+        const text = String(a.text || '');
+        if (!text) return { ok: false, message: 'No text was given to type.' };
+        const r = await system.typeText(text, { signal });
+        return { ok: okOf(r), message: msg(r, okOf(r) ? 'Typed ' + text.length + ' characters.' : 'Could not type the text.') };
+      }
+      if (name === 'get_time') {
+        const d = new Date();
+        return { ok: true, message: d.toLocaleString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) };
+      }
+      if (name === 'create_reminder' || name === 'set_reminder') {
+        const message = String(a.message || a.text || '').trim();
+        let when = null;
+        if (Number.isFinite(Number(a.minutesFromNow))) when = new Date(Date.now() + Number(a.minutesFromNow) * 60000);
+        else if (a.atTime) {
+          const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(String(a.atTime).trim());
+          if (m) {
+            let h = Number(m[1]); const min = Number(m[2] || 0); const ap = (m[3] || '').toLowerCase();
+            if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+            when = new Date(); when.setHours(h, min, 0, 0);
+            if (when.getTime() <= Date.now()) when.setDate(when.getDate() + 1);
+          }
+        } else if (a.when) when = parseWhen(String(a.when), new Date());
+        if (!message) return { ok: false, message: 'What should the reminder say?' };
+        if (!when) return { ok: false, message: 'When should I remind you?' };
+        const r = reminders.add(message, when);
+        return { ok: true, message: 'Reminder set for ' + formatReminderWhen(r.fireAt) + ': ' + message };
+      }
+      if (name === 'get_clipboard') {
+        const text = String(await readClip() || '');
+        return { ok: true, message: text.slice(0, 2000) || 'The clipboard is empty.' };
+      }
+      if (name === 'take_screenshot') {
+        const file = await system.screenshot();
+        return { ok: !!file, message: file ? 'Screenshot saved to ' + file + '.' : 'Screenshot failed.' };
+      }
+      return { ok: false, message: 'Unknown tool: ' + name };
+    } catch (e) {
+      return { ok: false, message: String((e && e.message) || e) };
+    }
+  }
+
+  agentToolRunner = runAgentTool;
+
   // Chat send + cancel
   handle('chat:cancel', (streamId) => {
     const key = String(streamId || '');
@@ -2598,6 +2686,39 @@ function registerIpc() {
       if (ctrl.signal.aborted || epoch !== actionStopEpoch) return finishReply('Stopped.');
       // Let the model choose tools for free-form action requests (not fixed patterns).
       if (reqKind === 'task' && /\b(?:click|press|type|scroll|open|close|reopen|switch|focus|search|find|go\s+back|launch|start|move|drag|select|fill|enter)\b/i.test(raw)) {
+        // Native tool calling first: each call runs through runAgentTool (same
+        // executor, permission policy and verification), then the model answers.
+        try {
+          const loop = await runToolLoop({
+            text: raw,
+            system: (spec && spec.instructions ? spec.instructions + '\n' : '')
+              + 'You are Kestrel on the user computer. Use the tools to actually perform the request, one step at a time. '
+              + 'Check each tool result (ok/message) before continuing; if a step fails, say so plainly. '
+              + 'Open the first search result by reading the screen with look_at_screen and clicking its label with click_text. '
+              + 'Tools that send a message or close a browser go through the user permission prompt. '
+              + 'Finish with one short sentence describing what was actually done.',
+            tools: AGENT_TOOLS,
+            toolCall: (args) => chat.toolCall(args),
+            completeJson: (args) => chat.completeJson(args),
+            execute: (name, args, opts) => runAgentTool(name, args, opts),
+            signal: ctrl.signal,
+            maxSteps: 6,
+            onStep: (s) => broadcast('planner:progress', { step: s.name, ok: s.ok, message: s.message })
+          });
+          if (loop.ok && loop.steps.length) {
+            const summary = loop.steps.map((s) => (s.ok ? s.message : 'Failed: ' + s.message)).filter(Boolean);
+            const msg = loop.text || summary.join('\n') || 'Done.';
+            lastChatReplyText = msg;
+            broadcast('llm:done', { streamId, text: msg, kind: 'task', ok: loop.steps.every((s) => s.ok) });
+            if (isVoice && msg && store.get().tts?.enabled !== false) {
+              if (alwaysOn) alwaysOn.onReplyStarted();
+              speakLocalized(msg).finally(() => { if (alwaysOn) alwaysOn.onReplyFinished(); }).catch(() => {});
+            } else if (alwaysOn) {
+              alwaysOn.onReplyFinished();
+            }
+            return { kind: 'task', ok: loop.steps.every((s) => s.ok), text: msg, steps: loop.steps };
+          }
+        } catch { /* no native tools / model unavailable: fall through to the planner */ }
         try {
           const planPrompt = buildPlannerPrompt({ specialist: spec, userText: raw, toolNames: [...new Set([...(spec.tools || []), 'actions'])] });
           const planRaw = await chat.ask(planPrompt, { signal: ctrl.signal, promptMode: 'concise', maxTokens: 700, isolated: true });

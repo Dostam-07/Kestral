@@ -54,7 +54,8 @@ function selectRealtimeProvider(settings = {}, preferred = 'auto') {
   return { provider: 'local-whisper', sampleRate: 16000, key: '', fallback: true, reason: 'No cloud voice key configured; using offline local Whisper.' };
 }
 
-function buildGeminiSetup({ model = GEMINI_LIVE_MODEL, voice = 'Aoede', systemPrompt = '' } = {}) {
+function buildGeminiSetup({ model = GEMINI_LIVE_MODEL, voice = 'Aoede', systemPrompt = '', tools = [] } = {}) {
+  const decls = (tools || []).map((t) => ({ name: t.name, description: t.description, parameters: t.parameters || { type: 'object', properties: {} } }));
   return {
     setup: {
       model: model.startsWith('models/') ? model : 'models/' + model,
@@ -62,7 +63,8 @@ function buildGeminiSetup({ model = GEMINI_LIVE_MODEL, voice = 'Aoede', systemPr
         responseModalities: ['AUDIO'],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice || 'Aoede' } } }
       },
-      ...(systemPrompt ? { systemInstruction: { parts: [{ text: String(systemPrompt) }] } } : {})
+      ...(systemPrompt ? { systemInstruction: { parts: [{ text: String(systemPrompt) }] } } : {}),
+      ...(decls.length ? { tools: [{ functionDeclarations: decls }] } : {})
     }
   };
 }
@@ -75,7 +77,8 @@ function buildGeminiAudioChunk(base64Pcm, sampleRate = 16000) {
   };
 }
 
-function buildOpenAISessionUpdate({ voice = 'alloy', systemPrompt = '' } = {}) {
+function buildOpenAISessionUpdate({ voice = 'alloy', systemPrompt = '', tools = [] } = {}) {
+  const defs = (tools || []).map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.parameters || { type: 'object', properties: {} } }));
   return {
     type: 'session.update',
     session: {
@@ -86,7 +89,8 @@ function buildOpenAISessionUpdate({ voice = 'alloy', systemPrompt = '' } = {}) {
       output_audio_format: 'pcm16',
       // [VERIFY] OpenAI Realtime session schema for user transcript events
       input_audio_transcription: { model: 'whisper-1' },
-      turn_detection: { type: 'server_vad', threshold: 0.5, silence_duration_ms: 600 }
+      turn_detection: { type: 'server_vad', threshold: 0.5, silence_duration_ms: 600 },
+      ...(defs.length ? { tools: defs, tool_choice: 'auto' } : {})
     }
   };
 }
@@ -120,6 +124,8 @@ function createRealtimeVoice({
   onAudioChunk = () => {},
   onTranscript = () => {},
   onFallback = () => {},
+  onToolCall = null,
+  tools = [],
   timeoutMs = 10000
 } = {}) {
   let ws = null;
@@ -158,10 +164,34 @@ function createRealtimeVoice({
     return { ok: true, provider: 'local-whisper', sampleRate: 16000, fallback: true, reason };
   }
 
-  function handleIncoming(raw) {
+  async function handleIncoming(raw) {
     let msg;
     try { msg = JSON.parse(typeof raw === 'string' ? raw : Buffer.from(raw).toString('utf8')); }
     catch { return; }
+
+    // Model tool calls from the live voice session run through the same onToolCall
+    // executor as text tool calls (permission policy and verification included).
+    if (activeProvider === 'gemini-live' && msg.toolCall && Array.isArray(msg.toolCall.functionCalls) && onToolCall && ws) {
+      const responses = [];
+      for (const fc of msg.toolCall.functionCalls) {
+        let out;
+        try { out = await onToolCall(fc.name, fc.args || {}); } catch (e) { out = { ok: false, message: String((e && e.message) || e) }; }
+        responses.push({ id: fc.id, name: fc.name, response: { result: out } });
+      }
+      try { ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); } catch { /* socket closed */ }
+      return;
+    }
+    if (activeProvider === 'openai-realtime' && msg.type === 'response.function_call_arguments.done' && onToolCall && ws) {
+      let args = {};
+      try { args = JSON.parse(msg.arguments || '{}'); } catch { args = {}; }
+      let out;
+      try { out = await onToolCall(msg.name || '', args); } catch (e) { out = { ok: false, message: String((e && e.message) || e) }; }
+      try {
+        ws.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: msg.call_id, output: JSON.stringify(out) } }));
+        ws.send(JSON.stringify({ type: 'response.create' }));
+      } catch { /* socket closed */ }
+      return;
+    }
 
     if (activeProvider === 'gemini-live') {
       if (msg.setupComplete) { emit('ready'); return; }
@@ -262,8 +292,8 @@ function createRealtimeVoice({
         if (settled) return;
         state = 'connected';
         try {
-          if (isGemini) socket.send(JSON.stringify(buildGeminiSetup({ model: liveModel, voice: voice || 'Aoede', systemPrompt })));
-          else socket.send(JSON.stringify(buildOpenAISessionUpdate({ voice: voice || 'alloy', systemPrompt })));
+          if (isGemini) socket.send(JSON.stringify(buildGeminiSetup({ model: liveModel, voice: voice || 'Aoede', systemPrompt, tools })));
+          else socket.send(JSON.stringify(buildOpenAISessionUpdate({ voice: voice || 'alloy', systemPrompt, tools })));
         } catch (e) {
           lastError = scrubKey(e.message, activeKey);
           return failToLocal('Failed sending session setup: ' + lastError);
