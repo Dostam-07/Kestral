@@ -100,6 +100,7 @@ $('pad-enabled').onchange=e=>setPad(e.target.checked);
 setPad();
 
 call(window.perch.emblem()).then(value=>$('emblem').value=value);
+window.perch.on('beacon:emblem',value=>$('emblem').value=value);
 $('emblem').onchange=()=>call(window.perch.emblem($('emblem').value));
 let noiseContext=null;
 function stopNoise(){

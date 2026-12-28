@@ -2,17 +2,17 @@
 // First-run onboarding tour state and step definitions.
 
 const TOUR_STEPS = [
-  { id: 'welcome', title: 'Local-first privacy', body: 'Your chats, memory, reminders, tasks, and indexed files stay on this computer. There is no account gate, no telemetry, and no forced cloud.' },
-  { id: 'name', title: 'What should I call you?', body: 'Optional: share a name so answers and morning plans feel personal. Stored locally in your encrypted settings.' },
-  { id: 'provider', title: 'Connect an AI provider', body: 'Bring your own key (Gemini, Anthropic, OpenAI, NVIDIA, OpenRouter) or run locally with Ollama, LM Studio, llama.cpp, or vLLM. Keys are encrypted at rest and checked before saving.' },
-  { id: 'voice', title: 'Voice & shortcuts', body: 'Use local speech-to-text (faster-whisper) and OS text-to-speech. Press your global shortcut for quick ask, push-to-talk, or screen guidance.' },
-  { id: 'safety', title: 'Consent & kill switch', body: 'Automation asks permission before every single action, blocks password fields and secret text, and stops immediately with the panic shortcut (Ctrl/Cmd+Shift+Escape).' }
+  { id: 'guide', title: 'Choose your guide', body: 'Pick the companion that will point things out on your screen. You can change it anytime in Settings → Guide.' },
+  { id: 'name', title: 'What should I call you?', body: 'Add a name for personal replies or leave this blank.' },
+  { id: 'voice', title: 'Talk or type', body: 'Open the companion from any app. Hold the microphone to talk, or type a request. You can set up on-device recognition under Settings → Voice.' },
+  { id: 'provider', title: 'Start with local commands', body: 'Try “circle Share” or “aaj ka plan batao”. For open questions, connect a local or hosted model in Settings → Connections.' },
+  { id: 'safety', title: 'Stay in control', body: 'Kestrel asks before closing a browser or sending a message or email. Other supported actions run immediately. Use Guide only to point without acting, or Stop all to interrupt.' }
 ];
 
 function createTour({ store }) {
   function status() {
     const s = store.get();
-    return { completed: !!s.tourCompleted, userName: s.userName || '', steps: TOUR_STEPS };
+    return { guideStyle:s.guideStyle==='stick'?'stick':'rope', completed: !!s.tourCompleted, userName: s.userName || '', steps: TOUR_STEPS };
   }
 
   function complete({ userName = '' } = {}) {

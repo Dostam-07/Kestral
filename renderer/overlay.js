@@ -17,6 +17,11 @@ const listenDot = document.getElementById('listen-dot');
 const listenText = document.getElementById('listen-text');
 const specChip = document.getElementById('spec-chip');
 const muteBtn = document.getElementById('mute-btn');
+const quickWakeMute=document.getElementById('quick-wake-mute');
+quickWakeMute.onclick=async()=>{
+  const answer=await beacon.alwaysOnMute(!aoMuted);
+  if(answer.ok) updateListenUI(answer.data.status);
+};
 const listenPill = document.getElementById('listen-pill');
 const orbHint = document.getElementById('orb-hint');
 const quickCloseBtn = document.getElementById('quick-close');
@@ -212,9 +217,9 @@ let state = 'idle';
 let aoState = 'off';
 let aoEnabled = false;
 let aoMuted = false;
-const bird = new Image();
-bird.src = '../assets/brand/flight.svg';
-let emblem='falcon';
+const originalMark = new Image();
+originalMark.src = '../assets/brand/mark.svg';
+let emblem='guide';
 beacon.on('beacon:emblem',value=>emblem=value);
 beacon.emblem().then(r=>{if(r.ok) emblem=r.data;});
 let guideStyle = 'rope';
@@ -252,12 +257,12 @@ function draw() {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(breath, breath);
-  if(emblem==='falcon' && bird.naturalWidth){
+  if(emblem==='falcon' && originalMark.naturalWidth){
     ctx.beginPath();
     ctx.arc(0,0,34,0,Math.PI*2);
-    ctx.fillStyle='#f2edff';
+    ctx.fillStyle='#191847';
     ctx.fill();
-    ctx.drawImage(bird,-28,-27,58,58);
+    ctx.drawImage(originalMark,-31,-32,62,62);
   } else if(emblem==='night'){
     ctx.fillStyle='#f4d789';
     ctx.fill(new Path2D('M5 -24 A24 24 0 1 0 23 11 A25 25 0 0 1 5 -24 M15 -19 L17 -12 L24 -10 L17 -8 L15 -1 L13 -8 L6 -10 L13 -12 Z'));
@@ -636,6 +641,10 @@ function updateListenUI(st) {
   aoMuted = !!st.muted;
   if (listenDot) listenDot.className = 'listen-dot ' + aoState;
   if (listenText) listenText.textContent = STATE_LABELS[aoState] || aoState;
+  quickWakeMute.classList.toggle('hidden',!aoEnabled);
+  quickWakeMute.setAttribute('aria-pressed',String(aoMuted));
+  quickWakeMute.title=(aoMuted?'Unmute':'Mute')+' hands-free listening';
+  quickWakeMute.setAttribute('aria-label',quickWakeMute.title);
   if (muteBtn) {
     muteBtn.textContent = aoMuted ? 'Unmute' : 'Mute';
     muteBtn.classList.toggle('muted', aoMuted);

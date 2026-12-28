@@ -1639,7 +1639,10 @@ function registerIpc() {
       const style = normalizeGuideStyle(store.get().guideStyle);
       if (activeGuide) activeGuide.style = style;
       sendToMarks('marks:style', { style });
-      sendToBeacon('guide:style', { style });
+      // Choosing a guide also restores the matching companion after an emblem override.
+      personal.write('emblem','guide');
+      broadcast('beacon:emblem','guide');
+      broadcast('guide:style', { style });
     }
     if (patch && patch.uiLanguage !== undefined && uiLang() !== prevUiLang) {
       const clean = uiLang();
@@ -3338,10 +3341,10 @@ function registerIpc() {
     return {providers,mode:settings.modelMode||'auto',vision:v.capabilities?.vision && !v.error ? v.model : '',speech:!!(await voiceStatus()).modelDir,cost:usageLedger.summary().total};
   });
   handle('personal:emblem',choice=>{
-    if(!choice) return personal.read('emblem','falcon');
+    if(!choice) return personal.read('emblem','guide');
     if(!['guide','falcon','night'].includes(choice)) throw Error('Choose a supported emblem.');
     personal.write('emblem',choice);
-    sendToBeacon('beacon:emblem',choice);
+    broadcast('beacon:emblem',choice);
     return choice;
   });
   handle('camera:frame',async({frame,question,ai=false}={})=>{

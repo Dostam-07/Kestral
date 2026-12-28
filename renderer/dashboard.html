@@ -11,7 +11,7 @@
 <body>
 <aside class="rail">
   <div class="brand">
-    <img src="../assets/brand/flight.svg" alt="" width="36" height="36"/>
+    <img src="../assets/brand/mark.svg" alt="" width="36" height="36"/>
     <h1>Kestrel</h1>
     <small class="version sr-only">v<span id="app-version"></span></small>
   </div>
@@ -74,7 +74,7 @@
     </header>
     <div class="workspace">
       <div class="welcome">
-        <img src="../assets/brand/horizon.svg" alt="" />
+        <img class="home-mark" src="../assets/brand/mark.svg" alt="" />
         <h2 data-i18n="home.title">What can I help you do?</h2>
       </div>
       <div id="messages" class="messages" aria-live="polite"></div>
@@ -443,28 +443,28 @@
       <p class="muted">Choose how Kestrel points to a target button on screen. Only one style is active at a time. Press Esc or choose Clear marks in the companion to dismiss a pointer.</p>
       <div class="style-picker" role="radiogroup" aria-label="Guide style">
         <button type="button" class="style-option active" data-guide-style="rope" role="radio" aria-checked="true">
-          <span class="style-swatch swatch-rope" aria-hidden="true"></span>
+          <canvas width="120" height="120" class="style-emblem" data-emblem="rope" aria-hidden="true"></canvas>
           <span>
             <strong data-i18n="settings.guide_rope">Rope</strong>
             <small class="muted" data-i18n="settings.guide_rope_desc">Coral figure-eight knot that uncoils to the target</small>
           </span>
         </button>
         <button type="button" class="style-option" data-guide-style="stick" role="radio" aria-checked="false">
-          <span class="style-swatch swatch-stick" aria-hidden="true"></span>
+          <canvas width="120" height="120" class="style-emblem" data-emblem="stick" aria-hidden="true"></canvas>
           <span>
-            <strong data-i18n="settings.guide_stick">Stick Figure</strong>
+            <strong data-i18n="settings.guide_stick">Person</strong>
             <small class="muted" data-i18n="settings.guide_stick_desc">Playful character whose arm stretches to point</small>
           </span>
         </button>
       </div>
       <div class="row-inline wrap pad-top">
         <button id="guide-preview-btn" class="primary" type="button" data-i18n="settings.guide_preview">Preview guide</button>
-        <button id="guide-move-btn" class="quiet" type="button" data-i18n="settings.guide_move">Move target CTA</button>
+        <button id="guide-move-btn" class="quiet" type="button" data-i18n="settings.guide_move">Move target</button>
         <button id="guide-retract-btn" class="quiet" type="button" data-i18n="settings.guide_retract">Retract</button>
         <span id="guide-style-status" class="muted" role="status"></span>
       </div>
       <div id="guide-demo-stage" class="guide-demo-stage">
-        <button id="guide-demo-cta" type="button" class="quiet guide-demo-cta" data-i18n="settings.guide_sample_cta">Sample CTA</button>
+        <button id="guide-demo-cta" type="button" class="quiet guide-demo-cta" data-i18n="settings.guide_sample_cta">Share</button>
       </div>
     </div>
 
@@ -611,15 +611,27 @@
 <!-- ONBOARDING TOUR MODAL -->
 <div id="tour-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
   <div class="modal-card">
-    <h3 id="tour-title">Welcome to Kestrel</h3>
+    <div class="tour-brand"><img src="../assets/brand/mark.svg" alt="" width="30" height="30"> Kestrel <span id="tour-step-ind"></span></div>
+    <h3 id="tour-title" tabindex="-1">Welcome to Kestrel</h3>
     <p id="tour-body"></p>
+    <div id="guide-choice">
+      <div class="tour-stage">
+        <canvas id="tour-preview" aria-label="Preview of the selected guide pointing to Share" width="960" height="320"></canvas>
+        <button id="tour-replay" type="button" aria-label="Replay guide animation" title="Replay preview">↻</button>
+      </div>
+      <div class="guide-choices" role="group" aria-label="Companion guide">
+        <button type="button" data-choice="rope" aria-pressed="true"><canvas class="style-emblem" data-emblem="rope" width="120" height="120" aria-hidden="true"></canvas><span>Rope<small>Circles the target</small></span></button>
+        <button type="button" data-choice="stick" aria-pressed="false"><canvas class="style-emblem" data-emblem="stick" width="120" height="120" aria-hidden="true"></canvas><span>Person<small>Points with a hand</small></span></button>
+      </div>
+    </div>
+    <p id="tour-error" role="alert"></p>
     <div id="tour-name-wrap" class="hidden">
-      <input id="tour-name" type="text" placeholder="Your name (optional)" />
+      <input aria-label="Your name" id="tour-name" type="text" placeholder="Your name (optional)" />
     </div>
     <div class="row-inline between pad-top">
       <button id="tour-skip" type="button" class="quiet">Skip</button>
       <div class="row-inline">
-        <span id="tour-step-ind" class="muted"></span>
+        <button id="tour-back" class="quiet" type="button">Back</button>
         <button id="tour-next" type="button" class="primary">Next</button>
       </div>
     </div>
@@ -628,6 +640,8 @@
 
 <script src="answer-source.js"></script>
 <script src="live-voice.js"></script>
+<script src="guide-rope.js"></script>
+<script src="guide-stick.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>

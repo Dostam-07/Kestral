@@ -1176,35 +1176,85 @@ $('consent-allow').addEventListener('click', () => { if (currentConsentId) kestr
 $('consent-deny').addEventListener('click', () => { if (currentConsentId) kestrel.consentRespond(currentConsentId, false); });
 
 // --- onboarding tour modal ---
-let tourState = null;
-let tourIdx = 0;
+let tourState = null, tourIdx = 0, selectedGuide='rope', previewFrame=0, returnFocus;
+const guideArt={rope:window.GuideRope,stick:window.GuideStick};
+for(const tile of document.querySelectorAll('canvas[data-emblem]')){
+  guideArt[tile.dataset.emblem].drawEmblem(tile.getContext('2d'),60,60,100);
+}
+
+function previewGuide(style) {
+  selectedGuide=style;
+  for(const item of document.querySelectorAll('[data-choice]')) item.setAttribute('aria-pressed',item.dataset.choice===style);
+  cancelAnimationFrame(previewFrame);
+  const ctx=$('tour-preview').getContext('2d');
+  const target={x:332,y:60,width:104,height:42};
+  const start=performance.now(), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function paint(time){
+    const progress=reduced?1:Math.min(1,Math.max(0,(time-start)/1100));
+    ctx.setTransform(2,0,0,2,0,0);
+    ctx.clearRect(0,0,480,160);
+    ctx.fillStyle='#faf9ff';
+    ctx.beginPath();ctx.roundRect(target.x,target.y,target.width,target.height,8);ctx.fill();
+    ctx.fillStyle='#201940';ctx.font='600 16px "Segoe UI",system-ui';ctx.textAlign='center';
+    ctx.fillText('Share',384,87);
+    guideArt[style].draw(ctx,{active:true,origin:{x:78,y:82},anchor:{x:332,y:81},target,progress,timeMs:time});
+    if(progress<1) previewFrame=requestAnimationFrame(paint);
+  }
+  previewFrame=requestAnimationFrame(paint);
+}
+document.querySelectorAll('[data-choice]').forEach(item=>item.onclick=()=>previewGuide(item.dataset.choice));
+$('tour-replay').onclick=()=>previewGuide(selectedGuide);
 function renderTourStep() {
-  if (!tourState) return;
-  const step = tourState.steps[tourIdx];
-  $('tour-title').textContent = step.title;
-  $('tour-body').textContent = step.body;
-  $('tour-name-wrap').classList.toggle('hidden', step.id !== 'name');
-  $('tour-step-ind').textContent = (tourIdx + 1) + ' / ' + tourState.steps.length;
-  $('tour-next').textContent = tourIdx === tourState.steps.length - 1 ? 'Get started' : 'Next';
+  const step=tourState.steps[tourIdx];
+  $('tour-title').textContent=step.title;
+  $('tour-body').textContent=step.body;
+  $('tour-error').textContent='';
+  $('tour-name-wrap').classList.toggle('hidden',step.id!=='name');
+  $('guide-choice').hidden=step.id!=='guide';
+  $('tour-back').hidden=tourIdx===0;
+  $('tour-step-ind').textContent=(tourIdx+1)+' of '+tourState.steps.length;
+  $('tour-next').textContent=tourIdx===tourState.steps.length-1?'Get started':'Next';
+  cancelAnimationFrame(previewFrame);
+  if(step.id==='guide') previewGuide(selectedGuide);
+  (step.id==='name'?$('tour-name'):$('tour-title')).focus();
 }
 async function openTour(force) {
-  tourState = await unwrap(kestrel.tourStatus());
-  if (!force && tourState.completed) return;
-  tourIdx = 0;
-  $('tour-name').value = tourState.userName || '';
-  renderTourStep();
+  const status=await unwrap(kestrel.tourStatus());
+  if (!force && status.completed) return;
+  returnFocus=document.activeElement;
+  tourState=status;
+  tourIdx=0;
+  selectedGuide=status.guideStyle;
+  $('tour-name').value=status.userName||'';
   $('tour-modal').classList.remove('hidden');
+  renderTourStep();
 }
-$('tour-next').addEventListener('click', async () => {
-  if (tourIdx < tourState.steps.length - 1) { tourIdx++; renderTourStep(); return; }
-  await unwrap(kestrel.tourComplete({ userName: $('tour-name').value.trim() }));
+async function finishTour(skip) {
+  await unwrap(kestrel.tourComplete(skip?{}:{userName:$('tour-name').value.trim()}));
+  cancelAnimationFrame(previewFrame);
   $('tour-modal').classList.add('hidden');
-});
-$('tour-skip').addEventListener('click', async () => {
-  await unwrap(kestrel.tourComplete({}));
-  $('tour-modal').classList.add('hidden');
-});
-$('replay-tour').addEventListener('click', async () => { await unwrap(kestrel.tourReset()); openTour(true); });
+  if(returnFocus?.isConnected && returnFocus!==document.body) returnFocus.focus();
+  else $('input').focus();
+}
+$('tour-next').onclick=async()=>{
+  if($('tour-next').disabled) return;
+  $('tour-next').disabled=true;
+  try {
+    if(tourIdx===0) await unwrap(kestrel.settingsSet({guideStyle:selectedGuide}));
+    if(tourIdx===tourState.steps.length-1) await finishTour(false);
+    else {tourIdx++;renderTourStep();}
+  } catch(error){$('tour-error').textContent=error.message;}
+  finally {$('tour-next').disabled=false;}
+};
+$('tour-back').onclick=()=>{if(tourIdx>0){tourIdx--;renderTourStep();}};
+$('tour-skip').onclick=()=>finishTour(true).catch(error=>$('tour-error').textContent=error.message);
+$('replay-tour').onclick=()=>openTour(true);
+$('tour-modal').onkeydown=e=>{
+  if(e.key!=='Tab') return;
+  const controls=[...$('tour-modal').querySelectorAll('button,input')].filter(el=>!el.disabled&&el.getClientRects().length);
+  if(e.shiftKey && (e.target===controls[0]||e.target===$('tour-title'))){e.preventDefault();controls.at(-1).focus();}
+  else if(!e.shiftKey && e.target===controls.at(-1)){e.preventDefault();controls[0].focus();}
+};
 
 // --- guide style selector (Rope vs Stick Figure, single active style) ---
 let currentGuideStyle = 'rope';
@@ -1228,7 +1278,7 @@ function demoCtaScreenRect() {
     y: Math.round(window.screenY + (window.outerHeight - window.innerHeight) + r.top),
     width: Math.max(40, Math.round(r.width)),
     height: Math.max(30, Math.round(r.height)),
-    label: 'Sample CTA',
+    label: $('guide-demo-cta').textContent,
     screenCoords: true
   };
 }
@@ -1239,7 +1289,7 @@ document.querySelectorAll('[data-guide-style]').forEach((b) => {
     setActiveGuideStyleUI(next);
     try {
       await unwrap(kestrel.settingsSet({ guideStyle: next }));
-      say('guide-style-status', 'Active guide style: ' + (next === 'stick' ? 'Stick Figure' : 'Rope') + '.');
+      say('guide-style-status', 'Active guide style: ' + (next === 'stick' ? 'Person' : 'Rope') + '.');
     } catch (err) {
       say('guide-style-status', err.message);
     }
@@ -1252,7 +1302,7 @@ $('guide-preview-btn').addEventListener('click', async (ev) => {
     const target = demoCtaScreenRect();
     await unwrap(kestrel.guideShow({ target, ttlMs: 25000, watchClicks: true }));
     guideActiveFlag = true;
-    say('guide-style-status', 'Showing ' + (currentGuideStyle === 'stick' ? 'Stick Figure' : 'Rope') + ' guide. Move target, click anywhere, or press Esc.');
+    say('guide-style-status', 'Showing ' + (currentGuideStyle === 'stick' ? 'Person' : 'Rope') + ' guide. Move target, click anywhere, or press Esc.');
   } catch (err) { say('guide-style-status', err.message); }
 });
 
@@ -1591,7 +1641,7 @@ if (analyzeDrop) {
     const aoSt = await unwrap(kestrel.alwaysOnStatus());
     if ($('mw-os-note') && aoSt && aoSt.mouseWiggle) $('mw-os-note').textContent = aoSt.mouseWiggle.note || '';
   } catch { /* ignore */ }
-  if (!$('messages').children.length) $('input').focus();
+  if (!$('messages').children.length && $('tour-modal').classList.contains('hidden')) $('input').focus();
 })();
 
 const panels=[...document.querySelectorAll('#view-settings > .card')];
@@ -1608,6 +1658,7 @@ for(const name of new Set(panels.map(card=>card.dataset.category))){
 }
 selectSettings('language');
 $('home-help').onclick=()=>openTour(true);
+openTour(false).catch(error=>say('chat-status',error.message));
 $('home-privacy').onclick=()=>{show('settings');selectSettings('privacy');};
 $('open-perch').onclick=()=>kestrel.openPerch('today');
 $('quick-open').onclick=()=>kestrel.quickAsk();

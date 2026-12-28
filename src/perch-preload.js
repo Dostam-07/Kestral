@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const CHANNELS = ['perch:state', 'perch:tab', 'perch:clipboard-changed', 'perch:meeting', 'perch:meeting-visual', 'perch:timer', 'perch:agent', 'perch:status', 'perch:alert', 'perch:region-rect', 'perch:key-expiry', 'perch:db-status', 'perch:voice-status', 'perch:beacon-docked', 'locale:changed', 'settings:changed', 'kill:triggered', 'guide:changed', 'consent:event'];
+const CHANNELS = ['perch:state', 'perch:tab', 'perch:clipboard-changed', 'perch:meeting', 'perch:meeting-visual', 'perch:timer', 'perch:agent', 'perch:status', 'perch:alert', 'perch:region-rect', 'perch:key-expiry', 'perch:db-status', 'perch:voice-status', 'perch:beacon-docked', 'locale:changed', 'settings:changed', 'kill:triggered', 'guide:changed', 'beacon:emblem', 'consent:event'];
 
 const invoke = (ch, ...args) => ipcRenderer.invoke(ch, ...args);
 

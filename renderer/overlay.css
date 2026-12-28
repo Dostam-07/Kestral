@@ -303,3 +303,6 @@ body[data-vside="down"] #listen-pill { top: 14px; }
 #quick-guide:hover,#quick-guide[aria-pressed=true] {color:#211640;background:var(--accent)}
 #quick-clear:not(.hidden) + #dock-to,.corner-row:has(.foot-ctl:enabled) #dock-to {display:none}
 .corner-row:has(.foot-ctl:enabled):has(#quick-clear:not(.hidden)) #quick-guide {display:none}
+#quick-wake-mute[aria-pressed=false] .mute-slash {display:none}
+#quick-wake-mute[aria-pressed=true] {color:#ffb9c3;background:#502937}
+.ask-head-left .live-state-pill {min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}

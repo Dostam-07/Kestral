@@ -41,6 +41,8 @@ async function run() {
   const pjs = (s) => perch.webContents.executeJavaScript(s);
   const bjs = (s) => orb.webContents.executeJavaScript(s);
 
+  await djs("document.getElementById('tour-skip').click();true");
+  await sleep(300);
   // 1. Dashboard navigation: every view opens and shows its section.
   const views = await djs("[...document.querySelectorAll('nav button[data-view]')].map(b => b.dataset.view)");
   const navFails = [];

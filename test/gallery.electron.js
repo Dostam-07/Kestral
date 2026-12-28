@@ -60,6 +60,52 @@ async function run(){
   }
   dash.setContentSize(1120,700);
   dash.show();await sleep(700);
+  await wait(d,"!$('tour-modal').classList.contains('hidden') && !$('guide-choice').hidden");
+  await wait(b,"guideStyle==='rope' && emblem==='guide'");
+  const choose=style=>d("document.querySelector('[data-choice="+style+"]').click();true");
+  const next=()=>d("$('tour-next').click();true");
+  await sleep(1200);
+  const bounds=await d("(()=>{const r=document.querySelector('#tour-modal .modal-card').getBoundingClientRect();return {x:Math.floor(r.x)-10,y:Math.floor(r.y)-10,width:Math.ceil(r.width)+20,height:Math.ceil(r.height)+20}})()");
+  const preview=movie(dash,'guides',bounds);
+  await preview.hold(5);
+  for(const style of ['stick','rope']){
+    await choose(style);
+    for(let i=0;i<9;i++) await preview.hold();
+    await preview.hold(5);
+  }
+  if(!process.argv.includes('--publish-media')) fs.writeFileSync(path.join(out,'tour.png'),await capture(dash));
+  await choose('stick');
+  await next();
+  await wait(b,"guideStyle==='stick' && emblem==='guide'");
+  await wait(d,"!$('tour-name-wrap').classList.contains('hidden')");
+  await d("$('tour-back').click();true");
+  assert.ok(await d("document.querySelector('[data-choice=stick]').getAttribute('aria-pressed')==='true'"));
+  await next();
+  await wait(d,"!$('tour-name-wrap').classList.contains('hidden')");
+  for (const id of ['voice','provider','safety']){
+    await next();
+    await wait(d,"tourState.steps[tourIdx].id==="+JSON.stringify(id));
+  }
+  await next();
+  await wait(d,"$('tour-modal').classList.contains('hidden')");
+  const loaded=new Promise(resolve=>dash.webContents.once('did-finish-load',resolve));
+  dash.webContents.reload();
+  await loaded;
+  await sleep(750);
+  assert.ok(await d("$('tour-modal').classList.contains('hidden')"));
+  await d("$('home-help').click();true");
+  await wait(d,"!$('tour-modal').classList.contains('hidden') && document.querySelector('[data-choice=stick]').getAttribute('aria-pressed')==='true'");
+  await choose('rope');
+  await d("$('tour-skip').click();true");
+  await wait(d,"$('tour-modal').classList.contains('hidden')");
+  assert.ok(await b("guideStyle==='stick'"));
+  await p("call(window.perch.emblem('night'))");
+  await d("document.querySelector('[data-view=settings]').click();selectSettings('guideStyle');document.querySelector('[data-guide-style=rope]').click();true");
+  await wait(b,"guideStyle==='rope' && emblem==='guide'");
+  await wait(p,"$('emblem').value==='guide'");
+  console.log('First-run rope, person, Next, Back, finish, reload, skip and live companion reset passed');
+  preview.save();
+  await d("document.querySelector('[data-view=chat]').click();$('input').focus();true");
   fs.writeFileSync(path.join(out,'home.png'),await capture(dash));
   await d("document.querySelector('[data-view=settings]').click();true");
   assert.equal(await d("document.querySelectorAll('#settings-tabs button').length"),6);
@@ -142,6 +188,12 @@ async function run(){
   await p("window.perch.collapse()");
   await b("openAsk();true");
   await sleep(500);
+  await wait(b,"!quickWakeMute.classList.contains('hidden')");
+  for(const muted of [true,false]){
+    await b('quickWakeMute.click();true');
+    await wait(b,'aoMuted==='+muted);
+    assert.equal(await b("beacon.alwaysOnStatus().then(r=>r.data.muted)"),muted);
+  }
   await b("send('45 minutes in seconds')");
   await wait(b,"document.querySelector('#mini-thread [data-answer-source=local]')?.textContent.includes('2700')");
   assert.ok(await b("document.getElementById('live-transcript').classList.contains('hidden')"));
