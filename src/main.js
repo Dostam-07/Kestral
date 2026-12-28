@@ -291,10 +291,12 @@ function normalizeEchoWords(s) {
 }
 
 // Drop incoming voice transcripts that echo Kestrel's own recent TTS output over speakers.
-function isAssistantEcho(transcript, nowMs = Date.now()) {
-  if (!lastAssistantSpoken || nowMs - lastAssistantSpokenAt > 16000) return false;
+function isAssistantEcho(transcript, nowMs = Date.now(), opts = {}) {
+  const speakingState = alwaysOn && alwaysOn.getStatus().state;
+  const speaking = speakingState === 'speaking' || speakingState === 'greeting';
+  if (!lastAssistantSpoken || (!speaking && nowMs - lastAssistantSpokenAt > 16000)) return false;
   const inWords = normalizeEchoWords(transcript);
-  if (inWords.length < 3) return false;
+  if (inWords.length < (opts.minWords === undefined ? 3 : opts.minWords)) return false;
   const refWords = new Set(normalizeEchoWords(lastAssistantSpoken));
   let hits = 0;
   for (const w of inWords) if (refWords.has(w)) hits++;
@@ -2190,10 +2192,18 @@ function registerIpc() {
       triggerKillSwitch('stop_command');
       return { action: 'stopped', transcript: r.text, detectedLang: r.language, audioAllowedOut: false };
     }
-    if (generation !== actionStopEpoch || payload.stopOnly) return { action: 'ignored', reason:'interrupted', audioAllowedOut:false };
+    if (generation !== actionStopEpoch) return { action: 'ignored', reason:'interrupted', audioAllowedOut:false };
     // Drop speaker echo before alwaysOn transitions state to thinking/conversing.
-    if (isAssistantEcho(r.text)) {
+    // During playback, stop-only audio may match short echo words, so use minWords 1.
+    if (isAssistantEcho(r.text, Date.now(), { minWords: payload.stopOnly ? 1 : 3 })) {
       return { action: 'ignored', reason: 'assistant_echo', transcript: r.text, audioAllowedOut: false };
+    }
+    // Audio captured while Kestrel speaks can only interrupt, never run as a command or approval.
+    if (payload.stopOnly) {
+      const stopped = alwaysOn.interrupt('barge_in');
+      return stopped
+        ? { action: 'interrupted', reason: 'barge_in', transcript: r.text, detectedLang: r.language, audioAllowedOut: false }
+        : { action: 'ignored', reason: 'not_speaking', transcript: r.text, detectedLang: r.language, audioAllowedOut: false };
     }
     // A typed request can leave the wake engine idle. Only a decision is
     // eligible in this state, and only for the same request as at audio ingress.
