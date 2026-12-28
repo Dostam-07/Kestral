@@ -136,7 +136,10 @@ function resolveInstalledAppName(query) {
 }
 let perchRegionWin = null;
 let perchCrypto = null;
-let personal,meetingLibrary,spokenShortcuts;
+let personal,meetingLibrary,spokenShortcuts,undoPlan;
+let guidance={only:false,outline:false};
+const guideNotice='Guide only is on. Ask me to point to a label or read the screen. Change this in Perch → Tools.';
+const guidedBlock=new Set(['hands:execute','appcontrol:run','appcontrol:resume','computeruse:run','task:plan-run','tasks:run','workflows:run','workflows:resume']);
 let perchStore = null;
 let perchClipboard = null;
 let perchShelf = null;
@@ -446,7 +449,7 @@ function startGuideSession({ display, target, choices, origin, matchControl = nu
     if (activeGuide.trackTimer.unref) activeGuide.trackTimer.unref();
   }
 
-  const sendShow = () => activeGuide === session && !session.retracting && sendToMarks('marks:show', { style, choices, target: localTarget, origin: resolvedOrigin, ttlMs });
+  const sendShow = () => activeGuide === session && !session.retracting && sendToMarks('marks:show', { outline:guidance.outline, style, choices, target: localTarget, origin: resolvedOrigin, ttlMs });
   if (mw.webContents.isLoading()) mw.webContents.once('did-finish-load', sendShow);
   else sendShow();
 
@@ -474,7 +477,7 @@ function triggerKillSwitch(reason = 'kill_switch') {
   try { appController && appController.stop('kill_switch'); } catch { /* ignore */ }
   try { computerUse && computerUse.cancel('kill_switch'); } catch { /* ignore */ }
   try { realtimeVoice && realtimeVoice.disconnect('kill_switch'); } catch { /* ignore */ }
-  try { if (perchMeetings && perchMeetings.state().recording) { perchMeetings.setPaused(true); perchMeetings.stop().catch(() => {}); } } catch { /* ignore */ }
+  try { if (reason!=='guide_only' && perchMeetings && perchMeetings.state().recording) { perchMeetings.setPaused(true); perchMeetings.stop().catch(() => {}); } } catch { /* ignore */ }
   try { stopGuideSession('kill_switch', true); } catch { /* ignore */ }
   if (db) db.logActivity('kill_switch', 'Kill switch triggered: ' + reason);
   broadcast('kill:triggered', { reason, at: Date.now() });
@@ -1433,7 +1436,7 @@ async function actOnLabel(act, selection = null) {
   }
   const hit = hits[selection?.index || 0];
   const target = {...hit,screenCoords:true};
-  if (act.kind === 'point') {
+  if (act.kind === 'point' || guidance.only) {
     startGuideSession({display,target,matchControl:hits.length === 1 && hit.control ? {...hit.control,hwnd:foreground.hwnd} : null});
     return {ok:true,text:'Pointing at “'+hit.label+'” ('+source+').'};
   }
@@ -1450,6 +1453,7 @@ async function runScreenAction(act = {}) {
   if (s.examMode) throw new Error('Screen actions are paused while Study Lock / Exam Mode is enabled.');
   if (!act || !act.kind) return { ok: false, text: 'No screen action specified.' };
 
+  if(guidance.only && (!['point','click','ocr'].includes(act.kind)||act.copy)) return {ok:false,text:guideNotice};
   if (act.kind === 'scroll') {
     const res = await hands.execute({ op: 'mouse.scroll', deltaY: Number(act.deltaY) || -360 });
     return { ok: !!res.ok, text: res.ok ? ('Scrolled ' + (act.direction || 'down') + '.') : (res.error || 'Scroll failed.'), action: act };
@@ -1482,6 +1486,7 @@ function liveProviderInfo() {
 
 function registerIpc() {
   const handle = (ch, fn) => ipcMain.handle(ch, async (_e, ...args) => {
+    if(guidance.only&&guidedBlock.has(ch)) return {ok:false,error:guideNotice};
     try { return { ok: true, data: await fn(...args) }; }
     catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
   });
@@ -2279,6 +2284,7 @@ function registerIpc() {
     }
     // Half-sentence voice input (final: false): only early intents (open_app/open_site
     // at >= 0.8) may fire; everything else waits silently for the finished clause.
+    if(guidance.only && !isFinal) return {kind:'intent',executed:false,text:''};
     if (isVoice && !isFinal) {
       const early = routeVoiceIntent(raw, { final: false, openMic: isOpenMic, appResolver: resolveInstalledAppName });
       lastIntent = early;
@@ -2311,6 +2317,28 @@ function registerIpc() {
       }
     }
     // Reserve explicit literal payloads before ASR correction, reminder parsing or model routing.
+    if (/^(undo (?:last )?(?:reschedule|plan change)|पिछली योजना वापस)$/i.test(raw)) {
+      const last=undoPlan;
+      if(!last || JSON.stringify(tasks.get(last.id)?.plan)!==last.after || tasks.get(last.id)?.status==='completed') return finishReply('No unchanged plan to restore.',{ok:false});
+      tasks.updatePlan({id:last.id,...last.before});
+      undoPlan=null;
+      return finishReply('Restored the previous task schedule.');
+    }
+    if(guidance.only && !numberCommand(clean(raw))) {
+      const action=parseScreenAction(clean(raw));
+      if(action && ['click','point','ocr'].includes(action.kind) && !action.copy) {
+        const result=await runScreenAction(action);
+        return finishReply(result.text,{ok:result.ok,kind:'screen_action'});
+      }
+      const answer=await localCommand(raw,{utilitiesOnly:true,network:false});
+      if(answer) return finishReply(answer.text,{ok:answer.ok});
+      const q=findScreenQuestion(raw);
+      if(q && modelReady()) {
+        const g=await runScreenGuidance({question:q});
+        return finishReply(g.answer,{kind:'ai'});
+      }
+      return finishReply(guideNotice,{ok:false});
+    }
     const dictated = literalDictation(raw);
     if (dictated) {
       pendingKal = clipChoice = null;
@@ -2391,6 +2419,7 @@ function registerIpc() {
         return finishReply(res.text,{ok:res.ok,kind:'screen_action'});
       }
     }
+    if(guidance.only) return finishReply(guideNotice,{ok:false});
     try {
       const local = await localCommand(raw, {
         reminders, tasks, workflows, runRoutine: intentRuntime.runRoutine, media: perchMedia,
@@ -2978,7 +3007,12 @@ function registerIpc() {
   handle('workflows:cancel', () => { if (activeRun) { activeRun.controller.abort(); return true; } return false; });
 
   // Tasks supervisor
-  handle('planner:update',payload=>tasks.updatePlan(payload));
+  handle('planner:update',payload=>{
+    const before=payload.id && tasks.get(payload.id)?.plan;
+    const updated=tasks.updatePlan(payload);
+    if(payload.id) undoPlan={id:payload.id,before:before||{},after:JSON.stringify(updated.plan)};
+    return updated;
+  });
   handle('planner:done',id=>{
     const task=tasks.get(id);
     if(task?.goal!=='todo' || task.steps.some(s=>s.kind!=='note')) throw Error('Select a plain to-do.');
@@ -3176,6 +3210,18 @@ function registerIpc() {
   });
 
   // File shelf
+  handle('personal:guide',data=>{
+    if(!data) return guidance;
+    const wasOn=guidance.only;
+    guidance=personal.write('guide',{only:!!data.only,outline:!!data.outline});
+    if(guidance.only && !wasOn) {
+      const killed=hands.isKilled();
+      triggerKillSwitch('guide_only');
+      pendingKal=clipChoice=null;
+      if(!killed) hands.resetKillSwitch();
+    }
+    return guidance;
+  });
   handle('personal:teach',data=>spokenShortcuts.save(data));
   handle('personal:dictation',data=>data ? personal.write('dictation',require('./dictation').validate(data)) : personal.read('dictation',{}));
   handle('shelf:bookmarks',payload=>personal.bookmarks(payload));
@@ -3741,6 +3787,7 @@ async function initCore() {
   perchCrypto = createPerchCrypto({ userData, safeStorage });
   personal=require('./personal').createPersonal(db,perchCrypto);
   perchStore = createPerchStore({ db, crypt: perchCrypto });
+  guidance=personal.read('guide',guidance);
   spokenShortcuts=require('./shortcuts').createShortcuts(personal,workflows);
   meetingLibrary=require('./meeting-library').createLibrary(perchStore,personal);
   const getForegroundApp = async () => {

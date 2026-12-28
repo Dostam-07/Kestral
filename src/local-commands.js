@@ -190,6 +190,7 @@ async function localCommand(text, ctx = {}) {
       if (rate?.quote === to && rate.base === from && Number.isFinite(rate.rate)) return (+m[1]*rate.rate).toFixed(2)+' '+to+' ('+rate.date+')';
     }, ctx);
   }
+  if(ctx.utilitiesOnly) return null;
   m = /^(?:what(?:'s| is) (?:the )?)?(?:weather|temperature|mausam|मौसम)(?: in| for| at)? (.+?)$|^(.+?) (?:ka |का )?(?:weather|mausam|मौसम)(?: batao| बताओ| kaisa hai| कैसा है)?$/.exec(s);
   if (m) {
     const city = m[1] || m[2];

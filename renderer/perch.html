@@ -302,6 +302,15 @@
 
     <!-- TOOLS -->
     <section id="tab-tools" class="tab-panel hidden" role="tabpanel" aria-label="Quick tools">
+      <details class="card"><summary>Guidance and undo</summary>
+        <form id="guidance">
+          <label><input type="checkbox" name="only"> Guide only</label>
+          <p>The assistant points instead of clicking. Dictation, automation and workflow runs pause. Your direct controls in Perch still work.</p>
+          <label><input type="checkbox" name="outline"> Draw a frame around the target</label>
+          <p>Press Esc to dismiss guidance or say “stop” to take over. Say “undo reschedule” to restore the last unchanged task schedule in this session.</p>
+          <button type="submit">Apply guidance</button> <output aria-live="polite"></output>
+        </form>
+      </details>
       <details class="card"><summary>Teach a shortcut</summary>
         <form id="teach">
           <label>New workflow name <input name="name" required></label>

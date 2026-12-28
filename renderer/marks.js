@@ -78,6 +78,7 @@ function defaultOriginFor(target) {
   return { x: placeLeft ? 110 : w - 110, y: Math.max(130, h - 120) };
 }
 
+let outline=false;
 function drawFrame() {
   rafId = null;
   const now = performance.now();
@@ -115,6 +116,13 @@ function drawFrame() {
     smoothTarget.label = rawTarget.label;
   }
 
+  if(outline && progress>0.8) {
+    ctx.save();
+    ctx.strokeStyle='#17cca5';
+    ctx.lineWidth=3;
+    ctx.strokeRect(smoothTarget.x-4,smoothTarget.y-4,smoothTarget.width+8,smoothTarget.height+8);
+    ctx.restore();
+  }
   const renderer = RENDERERS[activeStyle] || RENDERERS.rope;
   if (renderer) {
     renderer.draw(ctx, {
@@ -188,6 +196,7 @@ marksApi.on('marks:style', (payload) => {
 marksApi.on('marks:show', (payload) => {
   if (!payload) return;
   clearChoices();
+  outline=!!payload.outline;
   (payload.choices || []).forEach((box,i) => {
     const tag = document.createElement('div');
     tag.className = 'choice';

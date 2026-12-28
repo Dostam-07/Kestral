@@ -21,3 +21,5 @@ function bindPersonal(id,load,save) {
 bindPersonal('dictation-settings',()=>call(window.perch.dictation()),data=>call(window.perch.dictation(data)));
 
 bindPersonal('teach',async()=>({}),data=>call(window.perch.teach(data)));
+
+bindPersonal('guidance',()=>call(window.perch.guide()),data=>call(window.perch.guide(data)));

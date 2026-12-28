@@ -7,6 +7,7 @@ const invoke = (ch, ...args) => ipcRenderer.invoke(ch, ...args);
 
 contextBridge.exposeInMainWorld('perch', {
   platform: process.platform,
+  guide:data=>invoke('personal:guide',data),
   teach:data=>invoke('personal:teach',data),
   dictation:data=>invoke('personal:dictation',data),
   getState: () => invoke('perch:get-state'),

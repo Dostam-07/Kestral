@@ -395,6 +395,17 @@ async function run() {
     surface.focus();
     for (let i=0; i<30 && !surface.isFocused(); i++) await sleep(100);
     assert.ok(surface.isFocused(), 'No click attempted outside the fixture');
+    if(process.argv.includes('--guide')) {
+      const guide=only=>perch.webContents.executeJavaScript('window.perch.guide({only:'+only+',outline:true})');
+      assert.ok((await guide(true)).ok);
+      const pointed=await ask('click Share');
+      assert.match(pointed.data?.text,/Pointing/);
+      assert.equal(await surface.webContents.executeJavaScript("window.hits||0"),0);
+      assert.match((await ask('dictate literal')).data?.text,/Guide only/);
+      assert.equal((await ask('8 plus 3')).data?.text,'11');
+      assert.ok((await guide(false)).ok);
+      console.log('Guide-only click and typing blocked, arithmetic available');
+    }
     const click = await ask('click Share');
     console.log('single click',click.data?.text,surface.getTitle());
     await sleep(300);

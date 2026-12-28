@@ -21,6 +21,17 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--undo')) {
+    const entry=await p("call(window.perch.planUpdate({title:'Check schedule',due:'2030-05-01'}))");
+    await p("call(window.perch.planUpdate({id:"+JSON.stringify(entry.id)+",due:'2030-05-07'}))");
+    const due=async()=> (await dash('tasksList()')).find(t=>t.id===entry.id).plan.due;
+    assert.equal(await due(),'2030-05-07');
+    assert.equal((await ask('undo reschedule')).ok,true);
+    assert.equal(await due(),'2030-05-01');
+    assert.equal((await ask('undo reschedule')).ok,false);
+    console.log('Single reversible schedule undo passed');
+    return;
+  }
   if(process.argv.includes('--shortcut')) {
     const teach=data=>p('window.perch.teach('+JSON.stringify(data)+')');
     assert.equal((await teach({name:'test',alias:'demo',examples:'send test'})).ok,false);
