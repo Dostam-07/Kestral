@@ -61,7 +61,7 @@ function createLibrary(store,personal) {
       return id;
     });
   }
-  return {get,tag,revise,backup,restore,forget:id=>personal.write(key(id),{}),
+  return {get,tag,revise,backup,restore,
     list:()=>store.listMeetings(500).map(m=>({...m,...personal.read(key(m.id),{})}))};
 }
 module.exports={createLibrary};

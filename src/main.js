@@ -3507,7 +3507,7 @@ function registerIpc() {
   handle('meetings:list', () => perchMeetings.list());
   handle('meetings:get', (id) => ({...meetingLibrary.get(id),...perchMeetings.get(id)}));
   handle('meetings:approve-action', ({ meetingId, index } = {}) => perchMeetings.approveAction(meetingId, index));
-  handle('meetings:remove', (id) => {meetingLibrary.forget(id);return perchMeetings.remove(id);});
+  handle('meetings:remove', (id) => {resources.stop();return perchMeetings.remove(id);});
   handle('meetings:export', async ({ meetingId } = {}) => {
     const md = perchMeetings.exportMarkdown(meetingId);
     const r = await dialog.showSaveDialog(perchWin || dashboard || undefined, { title: 'Export meeting notes', defaultPath: 'meeting-notes.md', filters: [{ name: 'Markdown', extensions: ['md'] }] });
@@ -3663,9 +3663,12 @@ function registerIpc() {
     if (!ok.allowed) return { deleted: false };
     const w = String(what || 'all');
     if (w === 'all' || w === 'clipboard') perchStore.clearClipboard();
-    if (w === 'all' || w === 'meetings') { for (const m of perchStore.listMeetings(1000)) perchStore.removeMeeting(m.id); }
+    if (w === 'all' || w === 'meetings') {
+      resources.stop();
+      for(const m of perchStore.listMeetings(-1)) perchMeetings.remove(m.id);
+    }
     if (w === 'all' || w === 'scripts') { for (const s of perchStore.listScripts()) perchStore.removeScript(s.id); }
-    if (w === 'all' || w === 'shelf') { for (const s of perchStore.listShelfItems()) perchStore.removeShelfItem(s.id); }
+    if (w === 'all' || w === 'shelf') { personal.write('bookmarks',[]); for (const s of perchStore.listShelfItems()) perchStore.removeShelfItem(s.id); }
     if (w === 'all' || w === 'calendar') { for (const f of perchStore.listCalendarFeeds({ includeUrl: false })) perchStore.removeCalendarFeed(f.id); }
     if (w === 'all' || w === 'agents') { for (const e of perchStore.listAgentEvents(1000)) perchStore.setAgentEventStatus(e.id, 'deleted'); }
     return { deleted: true };

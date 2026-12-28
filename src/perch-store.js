@@ -403,6 +403,7 @@ function createPerchStore({ db, crypt }) {
   }
 
   function removeMeeting(id) {
+    db.run('DELETE FROM app_meta WHERE key=?',['personal.meeting.'+Number(id)]);
     db.run('DELETE FROM meeting_notes WHERE id = ?', [Number(id)]);
     try { db.run('DELETE FROM meeting_meta WHERE meeting_id = ?', [Number(id)]); } catch { /* ignore */ }
     try { db.run('DELETE FROM meeting_speakers WHERE meeting_id = ?', [Number(id)]); } catch { /* ignore */ }

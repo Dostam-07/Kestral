@@ -235,6 +235,8 @@ app.whenReady().then(async()=>{
     await sleep(400);
     assert.match(await p("$('meeting-list').textContent"),/8s · Launch Thursday/);
     assert.equal(await p('document.activeElement.dataset.line'),'0');
+    assert.equal((await ipc("dataDelete('meetings')")).deleted,true);
+    assert.deepEqual(await ipc('library()'),[]);
     console.log('Folder, versions, restore as copy, transcript search and jump passed');
     return;
   }

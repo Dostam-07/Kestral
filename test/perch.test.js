@@ -363,3 +363,13 @@ test('restart recovers encrypted history and fires a missed reminder once', () =
   assert.deepEqual(future.map(r=>r.text).sort(),['overdue','upcoming']);
   reopened.close();
 });
+
+test('meeting deletion also removes encrypted previous revisions and tags',()=>{
+  const {db,crypt,store}=setup();
+  const personal=require('../src/personal').createPersonal(db,crypt);
+  const id=store.createMeeting({title:'Private'});
+  personal.write('meeting.'+id,{versions:[{text:'Old notes'}],folder:'Private'});
+  store.removeMeeting(id);
+  assert.equal(personal.read('meeting.'+id,null),null);
+  db.close();
+});
