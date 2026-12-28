@@ -1,4 +1,10 @@
 'use strict';
+const {scanSecrets} = require('./secrets');
+function requireSafeContext(...values) {
+  if (values.some(v=>!scanSecrets(typeof v === 'string' ? v : JSON.stringify(v)).clean)) {
+    throw new Error('Possible secret detected. Remove it before requesting model analysis.');
+  }
+}
 // Chat orchestration: settings + model catalog + task routing + context
 // management (extractive + optional model-written rolling summary) +
 // streaming failover + usage tracking + abort/cancel support.
@@ -172,6 +178,7 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
     const p = routed.pool.find((x) => x.id === routed.provider);
     if (!p) return null;
     const excerpt = uncovered.map((m) => (m.role === 'user' ? 'User: ' : 'Assistant: ') + String(m.content || '').slice(0, 400)).join('\n');
+    if (!scanSecrets(body + '\n' + excerpt).clean) return;
     const prompt = (body ? 'Previous summary:\n' + body + '\n\nNew messages to fold in:\n' : 'Conversation messages:\n') + excerpt;
     try {
       const llm = createLLM({ settings, fetchImpl, provider: routed.provider, model: routed.model, apiKey: p.cfg.apiKeys[0] || p.cfg.apiKey });
@@ -254,6 +261,7 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
       blocks.push('User request: ' + text);
       userPayload = blocks.join('\n\n');
     }
+    requireSafeContext(system, userPayload, ctx.messages);
     const turns = [...ctx.messages.map((m) => ({ role: m.role, text: m.content })), { role: 'user', text: userPayload }];
     if (!noStore) db.addMessage(sid, 'user', storedText || text);
 
@@ -371,6 +379,7 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
   // One routed tool-calling turn (non-streaming). Returns { text, calls }.
   async function toolCall({ system, history: msgs = [], tools = [], signal, maxTokens = 900 }) {
     const settings = store.get();
+    requireSafeContext(system,msgs);
     const lastUser = [...msgs].reverse().find((m) => m.role === 'user');
     const routed = computeRoute(settings, (lastUser && lastUser.text) || '');
     if (routed.error) throw new Error(routed.error);
@@ -389,6 +398,7 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
   // Structured-output fallback for models that do not accept tool definitions.
   async function completeJson({ system, prompt, signal, maxTokens = 700 }) {
     const settings = store.get();
+    requireSafeContext(system,prompt);
     const routed = computeRoute(settings, prompt || '');
     if (routed.error) throw new Error(routed.error);
     const p = routed.pool.find((x) => x.id === routed.provider);

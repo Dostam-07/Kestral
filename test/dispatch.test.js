@@ -14,3 +14,9 @@ test('unchanged screen and inaccessible input never cause duplicate actions',asy
   assert.equal(click.verified,false);
   assert.equal(text.verified,false);
 });
+
+test('sensitive window titles and credentials in screen context stay private',()=>{
+  const {checkSensitiveScreen}=require('../src/sensitive');
+  for(const evidence of [{windows:[{title:'InPrivate'}]}, {ocrText:'AIza'+'a'.repeat(36)},
+    {controls:[{name:'sk-'+'b'.repeat(40)}]}]) assert.equal(checkSensitiveScreen(evidence).sensitive,true);
+});

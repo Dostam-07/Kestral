@@ -1229,6 +1229,14 @@ function handleConsentEvent(e) {
   }
 }
 
+function protectScreenContext(windows,controls=[],ocrText='') {
+  if (!windows?.ok || !windows.foreground) throw new Error('Cannot verify the active window. Screen analysis stayed off.');
+  if (checkSensitiveScreen({...windows,controls,ocrText}).sensitive) {
+    db.logActivity('screen_guard','Private screen blocked','');
+    throw new Error('Private window or sensitive content detected. Screen analysis stayed off.');
+  }
+}
+
 async function runScreenGuidance(payload = {}) {
   const epoch = actionStopEpoch;
   const assertCurrent = () => { if (epoch !== actionStopEpoch) throw new Error('Stopped.'); };
@@ -1256,6 +1264,7 @@ async function runScreenGuidance(payload = {}) {
     assertCurrent();
     beaconBubble('Inspecting screen...', { streaming: true });
     windows = capture.windows;
+    protectScreenContext(windows);
     if (windows.ok && windows.foreground) controls = await getControls({ adapter: platformAdapter, hwnd: 0, max: 140 });
     else controls = { ok: false, error: windows.ok ? 'No foreground window reported.' : (windows.error || 'Window layout unavailable.'), controls: [] };
 
@@ -1267,11 +1276,7 @@ async function runScreenGuidance(payload = {}) {
       if (o && o.ok) { ocrText = o.text || ''; ocrEngine = o.engine || ''; }
     }
 
-    // Follow single permission policy (log sensitive check, do not block unless send/close-browser).
-    const guard = s.sensitiveGuard !== false ? checkSensitiveScreen({ foreground: windows.foreground, windows: windows.windows, controls: controls.controls, ocrText }) : { sensitive: false, reasons: [] };
-    if (guard.sensitive) {
-      db.logActivity('screen_guard', 'Sensitive screen noted (action logged)', guard.reasons.join('; '));
-    }
+    protectScreenContext(windows,controls.controls,ocrText);
 
     const duplicate = isDuplicateFrame(lastFrameHash, capture.hash);
     lastFrameHash = capture.hash;
@@ -1363,6 +1368,7 @@ async function runScreenOcrFull(payload = {}) {
     const o = await platformAdapter.runOcr(capture.file, { timeoutMs: 12000 });
     if (!o || !o.ok) return { ok: false, text: '', error: (o && o.error) || 'OCR failed.' };
     const text = String(o.text || '').trim();
+    if (payload.forModel) protectScreenContext(capture.windows,[],text);
     if (payload.copy && text) {
       const scan = secrets.scanSecrets(text);
       if (!scan.clean) return { ok: false, text, refused: true, error: 'Refused to copy screen text: detected ' + scan.findings.map((f) => f.label).join(', ') };
@@ -2179,7 +2185,7 @@ function registerIpc() {
         return { ok: okOf(r), message: okOf(r) ? 'Opened web search results for "' + q + '".' : msg(r, 'Could not open the browser.') };
       }
       if (name === 'look_at_screen') {
-        const ocr = await runScreenOcrFull({ copy: false });
+        const ocr = await runScreenOcrFull({ copy: false,forModel:true });
         if (!ocr.ok) return { ok: false, message: ocr.error || 'Could not read the screen.' };
         if (!secrets.scanSecrets(ocr.text || '').clean) return {ok:false,refused:true,message:'The screen may contain a secret.'};
         return { ok: true, message: (ocr.text || '').slice(0, 3000) || 'The screen shows no readable text.' };
@@ -3357,6 +3363,7 @@ function registerIpc() {
   handle('tools:select-ask', async ({ rect, mode } = {}) => {
     const ocr = await runRegionOcr(rect, { includeImage: true });
     const ocrText = ocr && ocr.ok ? String(ocr.text || '').trim() : '';
+    protectScreenContext(await getWindows({adapter:platformAdapter}),[],ocrText);
     const hasImage = !!(ocr && ocr.imageDataUrl);
     if (!ocrText && !hasImage) throw new Error((ocr && ocr.error) || 'Could not read text or capture image from that region.');
     const taskLead = mode === 'translate'

@@ -62,6 +62,16 @@ async function run(){
   assert.ok(probe.data?.inferenceVerified);
   const saved=await setup('providersSave');
   assert.ok(saved.ok && saved.data?.ok!==false);
+  const privateWindow=new BrowserWindow({frame:false,width:500,height:300,alwaysOnTop:true});
+  await privateWindow.loadURL('data:text/html,<title>InPrivate</title><div>Private test window</div>');
+  privateWindow.show();privateWindow.focus();await sleep(400);
+  assert.ok(privateWindow.isFocused());
+  const beforePrivate=calls;
+  const blocked=await dashboard.webContents.executeJavaScript("window.kestrel.screenGuidance({question:'What is visible?',ocr:false})");
+  console.log('private screen',blocked.error);
+  assert.match(blocked.error,/private window/i);
+  assert.equal(calls,beforePrivate);
+  privateWindow.destroy();
   dashboard.close(); await sleep(400);
   assert.ok(dashboard.isDestroyed());
   const send=text=>orb.webContents.executeJavaScript('send('+JSON.stringify(text)+').then(()=>({badge:miniThread.lastElementChild.dataset.answerSource,text:miniThread.lastElementChild.textContent}))');
