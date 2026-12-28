@@ -137,8 +137,9 @@ async function loadDisplays() {
     const list = await call(window.perch.displays());
     const sel = $('display-select');
     clear(sel);
-    for (const d of list) {
-      const opt = el('option', { value: String(d.id), text: d.label + (d.primary ? ' (primary)' : '') });
+    for (const [index, d] of list.entries()) {
+      const label = d.primary ? 'Main display' : 'Display ' + (index + 1);
+      const opt = el('option', { value: String(d.id), text: label, title: d.label });
       if (String(d.id) === String(state.displayId)) opt.selected = true;
       sel.appendChild(opt);
     }

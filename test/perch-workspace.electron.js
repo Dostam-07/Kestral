@@ -87,6 +87,13 @@ app.whenReady().then(async()=>{
     await sleep(950);
     assert.equal(await run('marks',"document.querySelector('.caption').textContent"),'click Send');
     assert.equal(await count(),0);
+    assert.ok(await run('overlay',"!clearButton.classList.contains('hidden')"));
+    await run('overlay',"clearButton.click();true");
+    await sleep(300);
+    assert.ok(await run('overlay',"clearButton.classList.contains('hidden')"));
+    assert.equal((await ask('click it')).ok,false);
+    await focus();
+    assert.ok((await ask('underline Share')).ok);
     await ask('clear marks');
     assert.equal((await ask('click it')).ok,false);
     await focus();

@@ -33,6 +33,9 @@ function show(view) {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
+  const section=document.querySelector('nav button.active')?.closest('details');
+  if(section) section.open=true;
+  document.querySelector('main').scrollTop=0;
   if (view === 'tasks') loadTasks();
   if (view === 'workflows') loadWorkflows();
   if (view === 'reminders') loadReminders();
@@ -60,6 +63,13 @@ function applyLocale(dict, lang) {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (LOCALE[key] !== undefined) el.textContent = LOCALE[key];
+  });
+  document.querySelectorAll('.rail button, .rail summary, .compose-actions button').forEach(el => {
+    const label = el.querySelector('span')?.textContent.trim();
+    if (label) {
+      el.setAttribute('aria-label', label);
+      if (el.closest('.rail')) el.title = label;
+    }
   });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
     const key = el.getAttribute('data-i18n-placeholder');
@@ -95,14 +105,15 @@ async function loadHistory() {
 }
 async function sendChat(rawText, extra = {}) {
   const text = String(rawText || '').trim();
-  if (!text) return;
-  addMessage(text, 'user');
+  if (!text || activeStreamId!==null) return;
+  addMessage(/^(?:dictate|type|लिखो|टाइप)\s/i.test(text)?'Dictation':text, 'user');
   const replyEl = addMessage('', 'assistant');
   const id = ++streamId;
   activeStreamId = id;
   $('chat-status').textContent = 'Working...';
   $('chat-stop').classList.remove('hidden');
   $('input').disabled = true;
+  $('chat-send').disabled=true;
   let got = false;
   const offToken = kestrel.on('llm:token', (d) => { if (d && d.streamId === id) { replyEl.textContent += d.delta; got = true; } });
   const offRoute = kestrel.on('llm:route', (d) => {
@@ -128,6 +139,7 @@ async function sendChat(rawText, extra = {}) {
     activeStreamId = null;
     $('chat-stop').classList.add('hidden');
     $('input').disabled = false;
+    $('chat-send').disabled=false;
     $('input').focus();
   }
 }
@@ -157,7 +169,7 @@ $('screen-guide').addEventListener('click', async () => {
   try {
     const r = await unwrap(kestrel.screenGuidance({ question: q }));
     addMessage(r.question, 'user');
-    addMessage(r.answer, 'assistant');
+    addMessage(r.answer, 'assistant', r.model || r.provider ? 'AI' : 'local');
     const parts = [];
     if (r.window && r.window.title) parts.push(r.window.title.slice(0, 42));
     if (r.controls) parts.push((r.controls.count || 0) + ' controls');
@@ -972,7 +984,7 @@ async function loadProviderView() {
   setActiveGuideStyleUI(s.guideStyle === 'stick' ? 'stick' : 'rope');
   const info = await unwrap(kestrel.providersList());
   const ready = info.some((p) => p.healthy);
-  $('ai-state').textContent = ready ? ('AI ready: ' + info.filter((p) => p.healthy).map((p) => p.id).join(', ')) : 'No ready provider';
+  $('ai-state').textContent = ready ? ('AI · ' + info.filter((p) => p.healthy).map((p) => p.id).join(', ')) : tr('home.local','Local commands ready');
   $('ai-state').className = 'badge ' + (ready ? 'on' : 'off');
   const entries = Object.entries(s.providers || {});
   $('pv-list').replaceChildren(...(entries.length ? entries.map(([id, p]) => {
@@ -1077,6 +1089,7 @@ function renderKeyExpiry(report) {
 if ($('key-expiry-manage')) {
   $('key-expiry-manage').addEventListener('click', () => {
     show('settings');
+    selectSettings('providers');
     if ($('pv-provider')) $('pv-provider').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 }
@@ -1541,7 +1554,35 @@ if (analyzeDrop) {
 // --- boot ---
 (async function boot() {
   try { const loc = await unwrap(kestrel.localeGet()); if (loc && loc.dict) applyLocale(loc.dict, loc.lang); } catch { /* ignore */ }
-  try { const st = await unwrap(kestrel.status()); $('app-version').textContent = st.version; } catch { /* ignore */ }
+  try {
+    const st = await unwrap(kestrel.status());
+    $('app-version').textContent = st.version;
+    const select=$('assist-key');
+    const display=key=>key.replace('CommandOrControl',st.platform==='darwin'?'⌘':'Ctrl').replace('Return','↵').replaceAll('+',' ');
+    for(const chord of ['Return','Shift+Return','Alt+K','Shift+J']){
+      const key='CommandOrControl+'+chord;
+      select.add(new Option(display(key),key));
+    }
+    function renderShortcut(key){
+      if(key && ![...select.options].some(o=>o.value===key)) select.add(new Option(display(key),key));
+      select.value=key;
+      $('ask-key').hidden=!key;
+      $('ask-key').textContent=display(key);
+      $('assist-note').textContent=key?'Press again to hide the companion.':'No shortcut registered. Choose an available key.';
+    }
+    let active=st.assistShortcut||'';
+    renderShortcut(active);
+    select.onchange=async()=>{
+      select.disabled=true;
+      try {
+        active=await unwrap(kestrel.companionShortcut(select.value));
+        renderShortcut(active);
+      } catch(error){
+        select.value=active;
+        $('assist-note').textContent=error.message;
+      } finally { select.disabled=false; }
+    };
+  } catch { /* status is optional */ }
   await loadCatalog();
   fillProviderEditor();
   await Promise.all([loadHistory(), loadReminders(), loadMemory(), loadProviderView(), loadTtsVoices()]);
@@ -1550,5 +1591,50 @@ if (analyzeDrop) {
     const aoSt = await unwrap(kestrel.alwaysOnStatus());
     if ($('mw-os-note') && aoSt && aoSt.mouseWiggle) $('mw-os-note').textContent = aoSt.mouseWiggle.note || '';
   } catch { /* ignore */ }
-  await openTour(false);
+  if (!$('messages').children.length) $('input').focus();
 })();
+
+const panels=[...document.querySelectorAll('#view-settings > .card')];
+function selectSettings(name){
+  panels.forEach(card=>card.hidden=card.dataset.category!==name);
+  for(const tab of $('settings-tabs').children) tab.setAttribute('aria-pressed',tab.dataset.section===name);
+  document.querySelector('main').scrollTop=0;
+}
+for(const name of new Set(panels.map(card=>card.dataset.category))){
+  const tab=btn(name,()=>selectSettings(name));
+  tab.dataset.section=name;
+  tab.dataset.i18n='home.'+name;
+  $('settings-tabs').append(tab);
+}
+selectSettings('language');
+$('home-help').onclick=()=>openTour(true);
+$('home-privacy').onclick=()=>{show('settings');selectSettings('privacy');};
+$('open-perch').onclick=()=>kestrel.openPerch('today');
+$('quick-open').onclick=()=>kestrel.quickAsk();
+$('attach-file').onclick=()=>{show('analyze');$('analyze-file').click();};
+$('suggest-plan').onclick=()=>sendChat(tr('home.brief','Daily brief'));
+$('suggest-meeting').onclick=()=>kestrel.openPerch('meetings');
+$('suggest-remind').onclick=()=>{
+  show('reminders');
+  $('view-reminders').querySelector('input')?.focus();
+};
+$('voice-open').onclick=()=>{
+  const open=$('voice-drawer').hidden;
+  $('voice-drawer').hidden=!open;
+  $('voice-open').setAttribute('aria-expanded',open);
+};
+function showGuideMode(prefs){
+  $('guide-mode').setAttribute('aria-pressed',prefs.only);
+}
+kestrel.on('guide:changed',showGuideMode);
+$('guide-mode').onclick=async()=>{
+  try{
+    const prefs=await unwrap(kestrel.toggleGuide());
+    say('chat-status',prefs.only?'Guide only · I’ll point without clicking.':'Actions enabled.');
+  }catch(e){say('chat-status',e.message);}
+};
+unwrap(kestrel.guideMode()).then(showGuideMode).catch(e=>say('chat-status',e.message));
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('tour-modal').classList.contains('hidden')) $('tour-skip').click();
+  if(e.key==='Escape'&&!$('voice-drawer').hidden) $('voice-open').click();
+});

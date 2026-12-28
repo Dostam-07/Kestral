@@ -1080,7 +1080,7 @@ function validAccelerator(v, fallback) {
   return fallback;
 }
 
-let activePanic = '', activePtt = '', dictationKey = '';
+let activeAssist = '', activePanic = '', activePtt = '', dictationKey = '';
 let padKeys=[];
 function registerShortcuts() {
   globalShortcut.unregisterAll();
@@ -1093,8 +1093,9 @@ function registerShortcuts() {
   activePanic = bind(validAccelerator(s.panic,'CommandOrControl+Shift+Escape'),
     'CommandOrControl+Alt+Shift+F12', () => triggerKillSwitch('hotkey'));
   activePtt = '';
+  activeAssist=validAccelerator(s.assist, 'CommandOrControl+Return');
   const results = {
-    assist: reg(validAccelerator(s.assist, 'CommandOrControl+Return'), () => showQuickAsk(true)),
+    assist: reg(activeAssist, () => showQuickAsk(true)),
     perch: reg(validAccelerator(s.perch, 'CommandOrControl+Alt+Space'), () => { if (perchExpanded) collapsePerch(); else expandPerch('today'); }),
     ptt: pttOn && !!(activePtt = bind(validAccelerator(s.ptt, 'CommandOrControl+Shift+Space'), 'CommandOrControl+Alt+Shift+F11', () => toggleVoiceFromHotkey())),
     wake: reg(validAccelerator(s.wake, 'CommandOrControl+Shift+D'), () => {
@@ -1114,6 +1115,7 @@ function registerShortcuts() {
     toggle: reg(validAccelerator(s.toggle, 'CommandOrControl+Shift+K'), () => toggleBeacon()),
     panic: !!activePanic
   };
+  if(!results.assist) activeAssist='';
   dictationKey = 'CommandOrControl+Alt+Shift+D';
   if (!pttOn || !reg(dictationKey, () => toggleVoiceFromHotkey(true))) dictationKey = '';
   padKeys=[];
@@ -1550,8 +1552,19 @@ function registerIpc() {
   });
 
   // App lifecycle, kill switch, autostart
+  handle('companion:shortcut', key => {
+    if(!/^CommandOrControl\+(?:(?:Alt|Shift)\+)?(?:Return|[A-Z])$/.test(key)) throw Error('Choose a supported shortcut.');
+    if(key===activeAssist) return key;
+    // Register before retiring the previous key so a conflict leaves it working.
+    if(!globalShortcut.register(key,()=>showQuickAsk(true))) throw Error('Shortcut already in use. Choose another.');
+    try { store.set({shortcuts:{assist:key}}); }
+    catch(error){ globalShortcut.unregister(key); throw error; }
+    if(activeAssist) globalShortcut.unregister(activeAssist);
+    activeAssist=key;
+    return key;
+  });
   handle('app:status', () => ({
-    version: app.getVersion(), platform: process.platform,
+    version: app.getVersion(), platform: process.platform, assistShortcut: activeAssist,
     provider: store.get().provider, aiReady: modelReady(),
     modelMode: store.get().modelMode || 'auto', providers: liveProviderInfo(),
     capabilities: platformAdapter.capabilities(),
@@ -1915,7 +1928,7 @@ function registerIpc() {
     return { ...res, analysis, spoken: analysis.split(/\r?\n\r?\n/)[0].slice(0, 280) };
   });
   handle('screen:last', () => lastGuidance);
-  handle('screen:clear-marks', () => { stopGuideSession('clear', true); return true; });
+  handle('screen:clear-marks', () => { activeWalkthrough=null; stopGuideSession('clear', true); return true; });
   handle('guide:show', (payload) => {
     const p = payload || {};
     const disp = (p.displayId && screen.getAllDisplays().find((d) => String(d.id) === String(p.displayId))) || screen.getPrimaryDisplay();
@@ -3286,7 +3299,7 @@ function registerIpc() {
     return {providers,mode:settings.modelMode||'auto',vision:v.capabilities?.vision && !v.error ? v.model : '',speech:!!(await voiceStatus()).modelDir,cost:usageLedger.summary().total};
   });
   handle('personal:emblem',choice=>{
-    if(!choice) return personal.read('emblem','guide');
+    if(!choice) return personal.read('emblem','falcon');
     if(!['guide','falcon','night'].includes(choice)) throw Error('Choose a supported emblem.');
     personal.write('emblem',choice);
     sendToBeacon('beacon:emblem',choice);
@@ -3329,7 +3342,7 @@ function registerIpc() {
     }
     return {enabled:!!store.get().shortcuts?.pad,keys:padKeys};
   });
-  handle('personal:guide',data=>{
+  function setGuidance(data){
     if(!data) return guidance;
     const wasOn=guidance.only;
     guidance=personal.write('guide',{only:!!data.only,outline:!!data.outline,pace:['slow','fast'].includes(data.pace)?data.pace:'normal'});
@@ -3339,8 +3352,11 @@ function registerIpc() {
       pendingKal=clipChoice=null;
       if(!killed) hands.resetKillSwitch();
     }
+    broadcast('guide:changed',guidance);
     return guidance;
-  });
+  }
+  handle('personal:guide',setGuidance);
+  handle('guide:toggle',()=>setGuidance({...guidance,only:!guidance.only}));
   handle('personal:teach',data=>spokenShortcuts.save(data));
   handle('personal:dictation',data=>data ? personal.write('dictation',require('./dictation').validate(data)) : personal.read('dictation',{}));
   handle('shelf:bookmarks',payload=>personal.bookmarks(payload));

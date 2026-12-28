@@ -6,7 +6,7 @@ const EVENT_CHANNELS = [
   'beacon:open-ask', 'workflow:event',
   'voice:toggle', 'voice:state', 'voice:install-done',
   'consent:event', 'task:event', 'proactive:event',
-  'focus:event', 'kill:triggered', 'tts:state', 'guide:state', 'guide:style', 'locale:changed',
+  'focus:event', 'kill:triggered', 'guide:changed', 'tts:state', 'guide:state', 'guide:style', 'locale:changed',
   'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'appcontrol:progress', 'computeruse:event',
   'realtime:event', 'realtime:audio', 'realtime:transcript', 'keys:expiry-report'
 ];
@@ -190,7 +190,9 @@ contextBridge.exposeInMainWorld('kestrel', {
   tourReset: () => ipcRenderer.invoke('tour:reset'),
 
   // Floating overlay
+  companionShortcut:key=>ipcRenderer.invoke('companion:shortcut',key),
   quickAsk:()=>ipcRenderer.invoke('beacon:ask'),
+  toggleGuide:()=>ipcRenderer.invoke('guide:toggle'),
   guideMode:value=>ipcRenderer.invoke('personal:guide',value),
   openPerch:tab=>ipcRenderer.invoke('perch:expand',tab),
   beaconToggle: () => ipcRenderer.invoke('beacon:toggle'),

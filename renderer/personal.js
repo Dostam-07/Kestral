@@ -24,6 +24,10 @@ bindPersonal('teach',async()=>({}),data=>call(window.perch.teach(data)));
 
 bindPersonal('guidance',()=>call(window.perch.guide()),data=>call(window.perch.guide(data)));
 
+window.perch.on('guide:changed',prefs=>{
+  document.getElementById('guidance').elements.namedItem('only').checked=prefs.only;
+});
+
 bindPersonal('privacy',()=>call(window.perch.privacy()),data=>call(window.perch.privacy(data)));
 $('privacy-panel').ontoggle=async()=>{
   if(!$('privacy-panel').open) return;

@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark;
-  --bg: #0c1211;
-  --bg-elev: #101918;
-  --bg-card: #141f1e;
-  --border: #223230;
-  --text: #e7f1ee;
-  --muted: #8ea8a2;
-  --accent: #2dd4bf;
-  --accent-strong: #5eead4;
+  --bg: #141324;
+  --bg-elev: #171629;
+  --bg-card: #222136;
+  --border: #403d58;
+  --text: #f5f4ff;
+  --muted: #b7b4ce;
+  --accent: #b9acff;
+  --accent-strong: #d2c8ff;
   --danger: #f87171;
   --warn: #f59e0b;
   --radius: 14px;
@@ -108,12 +108,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
   width: 20px; height: 20px; border-radius: 50%; flex: none;
   background: radial-gradient(circle at 38% 35%, #ea7b73 0%, #d84f48 58%, #7f2420 100%);
-  border: 1.5px solid rgba(94, 234, 212, 0.78);
+  border: 1.5px solid rgba(190, 170, 255, 0.78);
   box-shadow: 0 0 8px rgba(45, 212, 191, 0.45);
   cursor: grab; z-index: 2;
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
-.notch-mascot:hover { transform: translateY(-50%) scale(1.1); box-shadow: 0 0 12px rgba(94, 234, 212, 0.75); }
+.notch-mascot:hover { transform: translateY(-50%) scale(1.1); box-shadow: 0 0 12px rgba(190, 170, 255, 0.75); }
 .notch-mascot:active { cursor: grabbing; transform: translateY(-50%) scale(0.94); }
 .notch[data-beacon-docked="true"] { position: relative; width: 216px; }
 .notch[data-face="voice"] .notch-status { color: #ff5fa2; }
@@ -121,7 +121,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .notch[data-face="keys"] .notch-status { color: #f87171; }
 .notch[data-face="keys"][data-key-sev="ok"] .notch-status { color: #34d399; }
 .notch[data-face="keys"][data-key-sev="warn"] .notch-status { color: #f59e0b; }
-.notch[data-face="prompter"] .notch-status { color: #e7f1ee; font-weight: 600; font-size: 11.5px; }
+.notch[data-face="prompter"] .notch-status { color: #f5f4ff; font-weight: 600; font-size: 11.5px; }
 .notch[data-face="voice"],
 .notch[data-face="recovery"],
 .notch[data-face="keys"],
@@ -170,7 +170,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 
 .panel {
   width: 100%; max-height: calc(100vh - 6px); overflow: auto;
-  background: #000000;
+  background: var(--bg);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-top: none;
   border-radius: 0 0 20px 20px;
@@ -187,13 +187,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .head-status { color: var(--muted); font-size: 12px; }
 .head-right { display: flex; align-items: center; gap: 6px; }
 select, input, textarea, button { font: inherit; color: var(--text); }
-select, input[type="text"], input[type="url"], input[type="search"], input[type="number"], textarea {
+select, input[type="date"], input[type="text"], input[type="url"], input[type="search"], input[type="number"], textarea {
   background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm);
   padding: 5px 8px; min-width: 0;
 }
 input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
 button { cursor: pointer; border-radius: var(--radius-sm); padding: 6px 11px; border: 1px solid transparent; background: var(--bg-card); }
-button.primary { background: var(--accent); color: #06201b; font-weight: 700; border-color: var(--accent); }
+button.primary { background: var(--accent); color: #231448; font-weight: 700; border-color: var(--accent); }
 button.primary:hover { background: var(--accent-strong); }
 button.ghost { background: transparent; border-color: var(--border); color: var(--text); }
 button.ghost:hover { border-color: var(--accent); }
@@ -280,7 +280,7 @@ details.action summary { cursor: pointer; }
 .perch:not(.expanded) .notch:hover { background: #48a596; }
 .perch:not(.expanded) .notch:active { cursor: grabbing; }
 .perch:not(.expanded) .notch[data-kind="recording"] { background: #f4554d; }
-.perch:not(.expanded) .notch-mascot { left: 6px; width: 24px; height: 6px; border-radius: 3px; background: #5eead4; }
+.perch:not(.expanded) .notch-mascot { left: 6px; width: 24px; height: 6px; border-radius: 3px; background: #d2c8ff; }
 
 #pill[data-capture="active"] { box-shadow:inset 0 -4px #ff505c; }
 #pill[data-capture="paused"] { box-shadow:inset 0 -4px #ffba4a; }
@@ -297,3 +297,24 @@ details.action summary { cursor: pointer; }
 #tab-tools details p, #camera-panel p {font-size:12px;color:var(--muted);line-height:1.5}
 #tab-tools output {overflow-wrap:anywhere;font-size:12px}
 #tab-tools [hidden]{display:none!important}
+
+.panel {padding:14px 16px 16px}
+.head-left strong {font-size:16px}
+.panel :is(input,textarea)::placeholder {color:var(--muted)}
+.panel .card {padding:13px}
+.panel h3 {font-size:14px}
+.panel .card-head {margin-bottom:10px}
+.panel summary {cursor:pointer;padding:6px 0;color:var(--accent-strong)}
+.today-grid {gap:12px}
+#planner-card {grid-column:1;grid-row:1 / span 2}
+#plan-form {gap:2px}
+#plan-form .row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#plan-form .row > * {width:100%}
+#today-tasks .card {background:var(--bg-elev);gap:4px}
+#today-tasks .row {margin:0}
+#tab-today :is(.stack,p):empty {display:none}
+@media(max-width:620px){
+  .grid.two.today-grid {grid-template-columns:minmax(0,1fr)}
+  #planner-card {grid-row:1}
+  .panel-head,.head-right {flex-wrap:wrap}
+}

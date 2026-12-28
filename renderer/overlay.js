@@ -212,7 +212,9 @@ let state = 'idle';
 let aoState = 'off';
 let aoEnabled = false;
 let aoMuted = false;
-let emblem='guide';
+const bird = new Image();
+bird.src = '../assets/brand/flight.svg';
+let emblem='falcon';
 beacon.on('beacon:emblem',value=>emblem=value);
 beacon.emblem().then(r=>{if(r.ok) emblem=r.data;});
 let guideStyle = 'rope';
@@ -229,13 +231,13 @@ function draw() {
   const energy = state === 'listening' ? 1.8 : state === 'thinking' ? 2.4 : 0.9;
   const pulse = Math.sin(t * 0.05 * energy);
 
-  // Outer spruce-slate badge circle
+  // Companion badge
   ctx.beginPath();
   ctx.arc(cx, cy, 48, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(12, 20, 19, 0.92)';
+  ctx.fillStyle = 'rgba(30, 26, 52, 0.98)';
   ctx.fill();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = state === 'listening' ? '#f87171' : 'rgba(94, 234, 212, 0.55)';
+  ctx.strokeStyle = state === 'listening' ? '#f87171' : 'rgba(184, 161, 255, 0.9)';
   ctx.stroke();
 
   // Breathing geometric ring
@@ -250,12 +252,12 @@ function draw() {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(breath, breath);
-  if(emblem==='falcon'){
-    ctx.fillStyle='#86edd6';
-    ctx.fill(new Path2D('M-29 -17 L-7 -10 L1 -16 L10 -15 L17 -9 L8 -8 L27 -19 L20 1 L6 9 L-4 24 L-7 8 L-22 1 Z'));
-    ctx.fillStyle='#154940';
-    ctx.fill(new Path2D('M-29 -17 L-5 -5 L-7 8 L-22 1 Z M27 -19 L4 0 L6 9 L20 1 Z'));
-    ctx.fillRect(5,-13,3,3);
+  if(emblem==='falcon' && bird.naturalWidth){
+    ctx.beginPath();
+    ctx.arc(0,0,34,0,Math.PI*2);
+    ctx.fillStyle='#f2edff';
+    ctx.fill();
+    ctx.drawImage(bird,-28,-27,58,58);
   } else if(emblem==='night'){
     ctx.fillStyle='#f4d789';
     ctx.fill(new Path2D('M5 -24 A24 24 0 1 0 23 11 A25 25 0 0 1 5 -24 M15 -19 L17 -12 L24 -10 L17 -8 L15 -1 L13 -8 L6 -10 L13 -12 Z'));
@@ -293,7 +295,6 @@ function showBubble(text, source = 'local') {
 function openAsk() {
   quickAsk.classList.remove('hidden');
   springTargetAsk = 1;
-  setState('listening');
   setMouseIgnore(false);
   schedulePhysics();
   syncOrbHint();
@@ -471,8 +472,22 @@ if (quickCloseBtn) quickCloseBtn.addEventListener('click', () => { closeAsk(); b
 document.getElementById('open-dash').addEventListener('click', () => beacon.openDashboard());
 document.getElementById('kill-btn').addEventListener('click', () => beacon.killSwitch('beacon'));
 document.getElementById('task-stop').addEventListener('click', () => beacon.killSwitch('task_pill'));
-document.querySelectorAll('[data-corner]').forEach((b) => {
-  b.addEventListener('click', () => beacon.setCorner(b.dataset.corner));
+const clearButton=document.getElementById('quick-clear');
+beacon.on('guide:state',({active})=>clearButton.classList.toggle('hidden',!active));
+clearButton.onclick=()=>beacon.clearMarks();
+const guideButton=document.getElementById('quick-guide');
+function updateGuide(prefs){
+  guideButton.setAttribute('aria-pressed',!!prefs.only);
+}
+beacon.on('guide:changed',updateGuide);
+beacon.guideMode().then(r=>{if(r.ok) updateGuide(r.data);});
+guideButton.onclick=async()=>{
+  const result=await beacon.toggleGuide();
+  if(!result.ok) appendMini('assistant',result.error);
+};
+document.getElementById('dock-to').addEventListener('change', event => {
+  beacon.setCorner(event.target.value);
+  event.target.value = '';
 });
 
 // Hold-to-talk voice capture in Beacon overlay quick-ask (uses the exact same
@@ -589,7 +604,7 @@ beacon.on('task:event', (e) => {
   }
 });
 beacon.on('voice:toggle', data => voiceEntry || openingMic ? stopOverlayVoice(false) : startOverlayVoice(!!data?.dictate));
-beacon.on('kill:triggered', () => {
+beacon.on('kill:triggered', event => {
   vadQueue = [];
   vadSpeechChunks = [];
   vadSpeaking = false;
@@ -597,7 +612,7 @@ beacon.on('kill:triggered', () => {
   if (activeStreamId) beacon.chatCancel(activeStreamId);
   taskPill.classList.add('hidden');
   setState('idle');
-  showBubble('Stopped.');
+  showBubble(event?.reason==='guide_only' ? 'Guide only' : 'Stopped.');
 });
 
 beacon.on('guide:style', (d) => {

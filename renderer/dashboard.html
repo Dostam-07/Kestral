@@ -6,45 +6,48 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' blob:" />
 <title>Kestrel</title>
 <link rel="stylesheet" href="dashboard.css" />
+<link rel="stylesheet" href="workspace.css" />
 </head>
 <body>
 <aside class="rail">
   <div class="brand">
-    <img src="../assets/brand/lockup.svg" alt="Kestrel" class="brand-lockup lockup-light" width="164" height="52" />
-    <img src="../assets/brand/lockup-dark.svg" alt="Kestrel" class="brand-lockup lockup-dark" width="164" height="52" />
-    <h1 class="sr-only">Kestrel</h1>
+    <img src="../assets/brand/flight.svg" alt="" width="36" height="36"/>
+    <h1>Kestrel</h1>
+    <small class="version sr-only">v<span id="app-version"></span></small>
   </div>
-  <small class="version">Local-first v<span id="app-version"></span></small>
   <nav aria-label="Main navigation">
-    <span class="nav-group">Workspace</span>
     <button type="button" data-view="chat" class="active"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-i18n="nav.chat">Chat</span></button>
+    <span class="nav-group" data-i18n="home.workspace">Workspace</span>
     <button type="button" data-view="tasks"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span data-i18n="nav.tasks">Tasks</span></button>
-    <button type="button" data-view="workflows"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M6 9v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9M12 14v1"/></svg><span data-i18n="nav.workflows">Workflows</span></button>
     <button type="button" data-view="reminders"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span data-i18n="nav.reminders">Reminders</span></button>
-
-    <span class="nav-group">Knowledge</span>
+    <button type="button" data-view="workflows"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M6 9v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9M12 14v1"/></svg><span data-i18n="nav.workflows">Workflows</span></button>
+    <button type="button" data-view="analyze"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg><span>Analyze</span></button>
+    <button type="button" data-view="daily"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span data-i18n="nav.daily">Plan &amp; Focus</span></button>
+    <details class="nav-stack">
+      <summary><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M3 5h6l2 3h10v12H3Z"/></svg><span data-i18n="home.library">Library</span></summary>
+    <button type="button" data-view="saved"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span data-i18n="nav.saved">Saved</span></button>
     <button type="button" data-view="memory"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 0-4 4v1a3 3 0 0 0-2 5.24A4 4 0 0 0 8 20h1a3 3 0 0 0 6 0h1a4 4 0 0 0 2-7.76A3 3 0 0 0 16 7V6a4 4 0 0 0-4-4z"/></svg><span data-i18n="nav.memory">Memory</span></button>
     <button type="button" data-view="recall"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span data-i18n="nav.recall">Recall Vault</span></button>
     <button type="button" data-view="folders"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span data-i18n="nav.folders">Folders</span></button>
-    <button type="button" data-view="saved"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span data-i18n="nav.saved">Saved</span></button>
     <button type="button" data-view="map"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"/></svg><span data-i18n="nav.map">Map</span></button>
-
-    <span class="nav-group">Daily</span>
-    <button type="button" data-view="daily"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span data-i18n="nav.daily">Plan &amp; Focus</span></button>
-    <button type="button" data-view="coach"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg><span data-i18n="nav.coach">Coach</span></button>
+    </details>
+    <details class="nav-stack">
+      <summary><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M3 5h7v6H3zm11 0h7v6h-7zM3 15h7v6H3zm11 0h7v6h-7z"/></svg><span data-i18n="home.more">More tools</span></summary>
     <button type="button" data-view="overview"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span data-i18n="nav.overview">Overview</span></button>
-
-    <span class="nav-group">System</span>
-    <button type="button" data-view="settings"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-i18n="nav.settings">Settings</span></button>
+    <button type="button" data-view="coach"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg><span data-i18n="nav.coach">Coach</span></button>
     <button type="button" data-view="activity"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span data-i18n="nav.activity">Activity</span></button>
     <button type="button" data-view="permissions"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Permissions</span></button>
-    <button type="button" data-view="analyze"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg><span>Analyze</span></button>
     <button type="button" data-view="feedback"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span data-i18n="nav.feedback">Feedback</span></button>
+    </details>
   </nav>
   <div class="rail-foot">
-    <span id="ai-state" class="badge" data-i18n="rail.checking">Checking...</span>
-    <span id="exam-badge" class="badge warn hidden" data-i18n="rail.exam_on">Privacy Lock ON</span>
-    <button type="button" id="rail-kill" class="danger-btn" data-i18n="rail.kill">Stop All (Kill Switch)</button>
+    <button id="open-perch" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M3 4h18v16H3zm0 5h18M9 4v5"/></svg><span data-i18n="home.perch">Open Perch</span></button>
+    <nav aria-label="Preferences">
+    <button type="button" data-view="settings"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-i18n="nav.settings">Settings</span></button>
+    </nav>
+    <span id="ai-state" class="badge" role="status">Checking…</span>
+    <span id="exam-badge" class="badge warn hidden" data-i18n="rail.exam_on">Privacy Lock</span>
+    <button type="button" id="rail-kill" class="danger-btn"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M6 6h12v12H6z"/></svg><span data-i18n="rail.kill">Stop all</span></button>
   </div>
 </aside>
 
@@ -61,17 +64,22 @@
   </div>
   <!-- CHAT -->
   <section id="view-chat" class="view active">
-    <header>
-      <h2 data-i18n="chat.title">Chat</h2>
+    <header class="home-head">
+      <button id="quick-open" type="button" title="Open companion"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M3 5h18v14H3zM13 11h8v8h-8z"/></svg><span data-i18n="home.quick">Companion</span><kbd id="ask-key" hidden></kbd></button>
       <div class="row-inline">
         <span id="specialist-badge" class="badge">General</span>
-        <button id="screen-guide" class="quiet" type="button" data-i18n="chat.inspect_screen">Inspect screen</button>
-        <button id="screen-ocr" class="quiet" type="button">Read text</button>
         <button id="tts-stop" class="quiet hidden" type="button" data-i18n="chat.stop_speech">Stop speech</button>
-        <button id="new-session" class="quiet" type="button" data-i18n="chat.new_session">New session</button>
+        <button id="new-session" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="chat.new_session">New chat</span></button>
       </div>
     </header>
-    <div id="live-voice-card" class="card live-voice-card">
+    <div class="workspace">
+      <div class="welcome">
+        <img src="../assets/brand/horizon.svg" alt="" />
+        <h2 data-i18n="home.title">What can I help you do?</h2>
+      </div>
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <div id="voice-drawer" hidden>
+    <div id="live-voice-card" class="card live-voice-card" aria-label="Voice session">
       <div class="row-inline between wrap">
         <div class="row-inline wrap">
           <strong>Live Voice</strong>
@@ -88,16 +96,31 @@
       <p id="lv-reason" class="muted lv-reason" role="status"></p>
       <div id="lv-transcript" class="lv-transcript hidden" aria-live="polite"></div>
     </div>
-    <div id="messages" class="messages" aria-live="polite"></div>
-    <form id="composer" class="composer">
-      <input id="input" type="text" placeholder="Ask Kestrel, remind me in 10 min, open https://example.com, screenshot..." data-i18n-placeholder="chat.placeholder" autocomplete="off" />
-      <button id="ptt" type="button" class="quiet" data-i18n="chat.hold_to_talk">Hold to talk</button>
-      <button id="chat-stop" type="button" class="danger-btn hidden" data-i18n="chat.stop">Stop</button>
-      <button id="chat-send" type="submit" class="primary" data-i18n="chat.send">Send</button>
-    </form>
-    <p id="voice-state" class="muted" role="status" data-kind="idle"></p>
-    <p id="chat-status" class="muted" role="status"></p>
-    <p class="muted hint">Shortcuts: <code>open &lt;url|app&gt;</code>, <code>search &lt;query&gt;</code>, <code>point at &lt;button&gt;</code>, <code>click &lt;button&gt;</code>, <code>press ctrl+s</code>, <code>scroll down</code>, <code>read screen text</code>, <code>stop</code>. These work without an API key. Weather, exchange rates and web search need internet. Only closing a browser or sending a message or email asks first.</p>
+
+      </div>
+      <form id="composer" class="composer">
+        <input id="input" type="text" aria-label="Message Kestrel" placeholder="Ask a question or give a command…" data-i18n-placeholder="chat.placeholder" autocomplete="off"/>
+        <div class="compose-actions">
+          <button type="button" id="attach-file" title="Analyze a file" aria-label="Analyze a file"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="m21 10-10 10a6 6 0 0 1-8-8L14 2a4 4 0 1 1 6 6L9 18a2 2 0 0 1-3-3l10-9"/></svg></button>
+          <button id="screen-guide" type="button" title="Ask about the screen"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm4 17h8m-4-3v3"/></svg><span data-i18n="chat.inspect_screen">Ask screen</span></button>
+          <button type="button" id="guide-mode" aria-pressed="false" title="Point without acting"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg><span data-i18n="home.guide">Guide only</span></button>
+          <div class="spacer"></div>
+          <button id="ptt" type="button" title="Hold to talk" aria-label="Hold to talk"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M9 5a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/></svg></button>
+          <button id="voice-open" type="button" aria-controls="voice-drawer" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M3 11v2m4-6v10m5-14v18m5-14v10m4-6v2"/></svg><span data-i18n="home.voice">Voice</span></button>
+          <button id="chat-stop" type="button" class="danger-btn hidden" data-i18n="chat.stop">Stop</button>
+          <button id="chat-send" type="submit" class="primary" title="Send" aria-label="Send"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+        </div>
+      </form>
+      <p id="voice-state" class="muted" role="status" data-kind="idle"></p>
+      <p id="chat-status" class="muted" role="status"></p>
+    <div class="suggestions" aria-label="Quick actions">
+      <button id="screen-ocr" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4m4-7h10M7 13h7"/></svg><span data-i18n="home.read">Read screen</span></button>
+      <button id="suggest-plan" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M4 5h16v16H4zM8 3v5m8-5v5M4 11h16m-12 5 2 2 5-5"/></svg><span data-i18n="home.plan">Plan my day</span></button>
+      <button id="suggest-remind" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 5-2 8h16c0-3-2-3-2-8ZM10 20q2 2 4 0"/></svg><span data-i18n="home.remind">Set a reminder</span></button>
+      <button id="suggest-meeting" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="M3 11v2m4-6v10m5-14v18m5-14v10m4-6v2"/></svg><span data-i18n="home.meet">Meeting notes</span></button>
+    </div>
+    </div>
+    <footer class="home-footer"><button id="home-help" type="button" data-i18n="home.help">How to use Kestrel</button><span>·</span><button id="home-privacy" type="button" data-i18n="home.privacy">Privacy &amp; models</button></footer>
   </section>
 
   <!-- TASKS -->
@@ -321,7 +344,8 @@
   <!-- SETTINGS -->
   <section id="view-settings" class="view">
     <header><h2 data-i18n="settings.title">Settings</h2><button id="replay-tour" class="quiet" type="button" data-i18n="settings.replay_tour">Replay tour</button></header>
-    <div class="card">
+    <div id="settings-tabs" class="setting-tabs" aria-label="Settings categories"></div>
+    <div class="card" data-category="language">
       <h3 data-i18n="settings.language_card">Language</h3>
       <label class="field"><span data-i18n="settings.ui_language">Interface language</span>
         <select id="s-ui-lang">
@@ -341,8 +365,8 @@
       <p id="lang-status" class="muted" role="status"></p>
     </div>
 
-    <div class="card">
-      <h3>Local Voice (Mic, Whisper STT &amp; TTS)</h3>
+    <div class="card" data-category="voice">
+      <h3>Speech &amp; microphone</h3>
       <p class="muted">Audio stays strictly on this computer using local <code>faster-whisper</code> (multilingual models only) and OS text-to-speech.</p>
       <label class="field"><span>Enable local voice</span><input id="v-enabled" type="checkbox" checked /></label>
       <label class="field"><span>Optional push-to-talk</span><input id="v-ptt-enabled" type="checkbox" checked /><small class="muted">Hotkey: <code id="v-ptt-key">Checking…</code></small></label>
@@ -383,8 +407,8 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>Activation &amp; Always-On Conversation</h3>
+    <div class="card" data-category="voice">
+      <h3>Hands-free activation</h3>
       <p class="muted">Three triggers (plus hotkey <code>Ctrl+Shift+D</code>): voice <strong>"Hey Kestrel"</strong> (on-device only; never wakes on "Kestrel" alone), global <strong>mouse wiggle</strong>, or <strong>nudge</strong> (click/drag-wiggle the Kestrel character). Greets you by name if set, otherwise "At your service, master.", once per session. Mute hotkey: <code>Ctrl+Shift+M</code>.</p>
       <label class="field"><span>Enable voice wake ("Hey Kestrel")</span><input id="ao-enabled" type="checkbox" /></label>
       <label class="field"><span>Mute microphone</span><input id="ao-mute" type="checkbox" /></label>
@@ -405,9 +429,14 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-category="guideStyle">
+      <h3>Companion</h3>
+      <label class="field"><span>Open from any app</span>
+        <select id="assist-key" aria-describedby="assist-note"></select>
+      </label>
+      <p class="muted" id="assist-note" role="status"></p>
       <h3 data-i18n="settings.guide_style">Guide Style</h3>
-      <p class="muted">Choose how Kestrel points to a target button on screen. Only one style is active at a time. Guides stretch from home to the CTA, follow it if it moves, retract on click or Esc, and never block clicks.</p>
+      <p class="muted">Choose how Kestrel points to a target button on screen. Only one style is active at a time. Press Esc or choose Clear marks in the companion to dismiss a pointer.</p>
       <div class="style-picker" role="radiogroup" aria-label="Guide style">
         <button type="button" class="style-option active" data-guide-style="rope" role="radio" aria-checked="true">
           <span class="style-swatch swatch-rope" aria-hidden="true"></span>
@@ -435,7 +464,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-category="privacy">
       <h3>AI Routing &amp; Safety</h3>
       <label class="field"><span>Active provider</span><select id="provider"></select></label>
       <label class="field"><span>Selection mode</span>
@@ -463,7 +492,7 @@
       <div class="row-inline"><button id="save-mode" class="primary" type="button" data-i18n="settings.save">Save settings</button><span id="mode-status" class="muted" role="status"></span></div>
     </div>
 
-    <div class="card">
+    <div class="card" data-category="providers">
       <h3>Provider Keys &amp; Endpoints</h3>
       <p class="muted">Standard providers use their built-in endpoint automatically (key-only). Base URL appears only for FreeLLMAPI and Custom OpenAI-compatible. Leave Preferred model blank to auto-select the best model within time and token budgets.</p>
       <label class="field"><span>Provider</span><select id="pv-provider"></select></label>
@@ -490,10 +519,10 @@
       <ul id="pv-models-list" class="list"></ul>
     </div>
 
-    <div class="card"><h3>Configured providers</h3><ul id="pv-list" class="list"></ul></div>
+    <div class="card" data-category="providers"><h3>Configured providers</h3><ul id="pv-list" class="list"></ul></div>
 
-    <div class="card">
-      <h3>Diagnostics, Voice, DB &amp; Eval</h3>
+    <div class="card" data-category="diagnostics">
+      <h3>System diagnostics</h3>
       <div class="row-inline wrap">
         <button id="diag-refresh" class="quiet" type="button">Refresh health</button>
         <button id="diag-hw" class="quiet" type="button">Detect hardware</button>

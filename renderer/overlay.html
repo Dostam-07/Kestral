@@ -31,7 +31,7 @@
       <span id="live-state" class="live-state-pill">Idle</span>
     </div>
     <div class="ask-head-actions">
-      <button id="live-toggle" type="button" class="mini-toggle live-pill">Live</button>
+      <button id="live-toggle" title="Toggle live voice" type="button" class="mini-toggle live-pill">Live</button>
       <button id="open-dash" type="button" class="head-btn" title="Open Dashboard" aria-label="Open Dashboard">Open</button>
       <button id="quick-close" type="button" class="head-btn close-icon" aria-label="Close quick ask" title="Close (Esc)">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
@@ -44,8 +44,8 @@
   <div id="mini-thread" class="hidden"></div>
   <div id="live-transcript" class="live-transcript hidden" aria-live="polite"></div>
   <div class="ask-row">
-    <input id="quick-input" type="text" placeholder="Ask Kestrel..." spellcheck="false" autocomplete="off" />
-    <button id="quick-mic" type="button" class="icon-btn mic-btn" aria-label="Hold to talk" title="Hold to talk (Esc cancels)">
+    <input id="quick-input" type="text" aria-label="Ask Kestrel" placeholder="Ask Kestrel…" spellcheck="false" autocomplete="off" />
+    <button id="quick-mic" type="button" class="icon-btn mic-btn" aria-label="Hold to talk" title="Hold to talk or press Ctrl+D (Esc cancels)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
         <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
@@ -55,17 +55,20 @@
     <button id="quick-send" type="button" class="primary">Ask</button>
   </div>
   <div class="corner-row">
-    <div class="dock-group" role="group" aria-label="Dock position">
-      <button type="button" data-corner="tl" title="Dock top left">TL</button>
-      <button type="button" data-corner="tr" title="Dock top right">TR</button>
-      <button type="button" data-corner="bl" title="Dock bottom left">BL</button>
-      <button type="button" data-corner="br" title="Dock bottom right">BR</button>
-      <button type="button" data-corner="island" title="Dock top center">Top</button>
-    </div>
+    <button id="quick-clear" class="head-btn hidden" type="button">Clear marks</button>
+    <select id="dock-to" aria-label="Move companion" title="Move companion">
+      <option disabled selected value="">Move to…</option>
+      <option value="tl">Top left</option>
+      <option value="tr">Top right</option>
+      <option value="bl">Bottom left</option>
+      <option value="br">Bottom right</option>
+      <option value="island">Top center</option>
+    </select>
+    <button id="quick-guide" type="button" aria-pressed="false" title="Point without acting">Guide only</button>
     <div class="foot-actions">
       <button id="live-mute" type="button" class="mini-toggle foot-ctl" disabled>Mute</button>
       <button id="live-interrupt" type="button" class="mini-toggle foot-ctl" disabled>Stop</button>
-      <button type="button" id="kill-btn" class="danger-mini" title="Kill switch">Kill</button>
+      <button type="button" id="kill-btn" class="danger-mini" title="Stop Kestrel actions and voice">Stop all</button>
     </div>
   </div>
 </div>

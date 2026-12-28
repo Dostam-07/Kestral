@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const CHANNELS = [
   'llm:token', 'llm:done', 'llm:route', 'beacon:open-ask', 'beacon:layout', 'beacon:docked',
-  'beacon:bubble', 'beacon:corner', 'task:event', 'kill:triggered', 'voice:toggle', 'guide:style',
+  'beacon:bubble', 'beacon:corner', 'task:event', 'kill:triggered', 'guide:changed', 'guide:state', 'voice:toggle', 'guide:style',
   'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'settings:changed',
   'realtime:event', 'realtime:audio', 'realtime:transcript', 'keys:expiry-report', 'perch:meeting',
   'beacon:emblem','privacy:changed','consent:event'
@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld('beacon', {
   chatSend: (payload) => ipcRenderer.invoke('chat:send', payload),
   chatCancel: (streamId) => ipcRenderer.invoke('chat:cancel', streamId),
   settingsGet: () => ipcRenderer.invoke('settings:get'),
+  clearMarks:()=>ipcRenderer.invoke('screen:clear-marks'),
+  toggleGuide:()=>ipcRenderer.invoke('guide:toggle'),
+  guideMode:()=>ipcRenderer.invoke('personal:guide'),
   emblem:()=>ipcRenderer.invoke('personal:emblem'),
   status: () => ipcRenderer.invoke('app:status'),
   dictationTarget: () => ipcRenderer.invoke('voice:dictationTarget'),

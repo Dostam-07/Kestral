@@ -362,7 +362,8 @@
         stopCapture();
         active = false;
         state = 'idle';
-        reason = 'Stopped by kill switch.';
+        reason = '';
+        transcripts = [];
         emitState();
       })
     ];
