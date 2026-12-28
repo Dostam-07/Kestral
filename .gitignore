@@ -24,28 +24,18 @@ builder-effective-config.yaml
 .env.*
 !.env.example
 
-# Never commit analysis, extracted binaries, or reverse-engineering docs
-analysis/
+# Local profiles, editor state and private research
+.claude/
+.codex/
 .freebuff/
+analysis/
 analysis-shot-*.png
+*REVERSE_ENGINEERING*.md
 BINARY_ANALYSIS.md
-CHANGELOG.md
-DATA_FLOW.md
-DEPENDENCY_MAP.md
-DESIGN_SYSTEM.md
-EXISTING_PROJECT_AUDIT.md
-FEATURE_COMPARISON.md
-FEATURE_INVENTORY.md
-FEATURE_PARITY_MATRIX.md
-FUNCTIONAL_SPECIFICATION.md
-IMPLEMENTATION_PLAN.md
-INTEGRATION_PLAN.md
-KNOWN_LIMITATIONS.md
-OPENSKY_REVERSE_ENGINEERING.md
-PERFORMANCE_REPORT.md
-REVERSE_ENGINEERING_REPORT.md
-TECH_STACK.md
-TEST_REPORT.md
-UI_UX_SPECIFICATION.md
-AI_PROVIDER_ARCHITECTURE.md
-SECURITY_AND_PRIVACY.md
+*.recovery*
+*.key
+*.pem
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

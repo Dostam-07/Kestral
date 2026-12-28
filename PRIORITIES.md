@@ -1,5 +1,19 @@
 # Kestrel reference audit and build order
 
+## Desktop assistant update
+
+The comparison uses the public [Skydive controls](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) and [interaction overview](https://openai.com/index/meet-skydive/). The original eleven-product audit and implementation order follow below. The table records Kestrel behavior, including the limits of this Windows pass.
+
+| Priority | Interaction | Kestrel coverage |
+| --- | --- | --- |
+| P0 | Take over or stop | Stop all, speech cancellation, protected windows and action approvals remain in force. Guide only now stays synchronized across Assistant, Perch and companion. |
+| P1 | Open a compact assistant over another app | Toggle with Ctrl/Command + Enter. Settings → Guide offers alternate bindings, preserving the previous working one on conflict. Use Ctrl/Command + D in the companion for voice input. |
+| P1 | Point, then act | A named local target can be followed by “click it” within 20 seconds while still active. The original foreground window and control must survive revalidation. This uses desktop input. There is no independent OS cursor. |
+| P2 | Explain visually | User-named circles, boxes, underlines, notes, adjustable animation speed and Clear marks. Freehand interpretation and arbitrary live video annotation are outside this pass. |
+| P2 | Change direction mid-task | During a saved workflow, “instead, …”, “iske badle …” or “इसकी जगह …” cancels remaining steps and routes the replacement after the run exits. Pending approvals require a separate answer. Arbitrary edits to unfinished model plans are unsupported. |
+| P3 | Reduce visual complexity | Assistant opens directly. Library and More tools group secondary views. Voice controls and the tour open on demand. Perch prioritizes tasks, upcoming meetings and reminders. The academic planner was retired by request. |
+| P4 | Publish reproducible examples | Two screenshots and two GIFs recorded in isolated Electron renderers. See [README](README.md) and [test coverage](VERIFICATION.md). |
+
 ## Current pass
 
 The numbered audit below records the original comparison. Use this table for the subsequent implementation and Windows test status. A Windows pass means the cited scenario ran. See [feature results](VERIFICATION.md) for platform and credential limits.
@@ -88,7 +102,7 @@ The audit covers ten public default-branch file inventories, their READMEs, 51 s
 
 | Reference | Present in Kestrel | Partial or missing | Where to verify in Kestrel |
 | --- | --- | --- | --- |
-| [Nūs Companion](https://github.com/potlakai/nus-companion) | Floating assistant, voice/text screen questions, marks, steps, direct input, study, recall, diary, map | Faster target resolution, continuing a failed action, condition watches, device selection and contextual teaching need work | `renderer/overlay.js`, `src/screen.js`, `src/labels.js`, `src/study.js` |
+| [Nūs Companion](https://github.com/potlakai/nus-companion) | Floating assistant, voice/text screen questions, marks, steps, direct input, recall, diary, map | Faster target resolution, continuing a failed action, condition watches, device selection and contextual teaching need work | `renderer/overlay.js`, `src/screen.js`, `src/labels.js`, `src/annotations.js` |
 | [NotchOwl](https://www.notchowl.com/) | Top strip, tasks, calendar, alerts, notes, media, focus, keep awake, agent events | Daily and weekly task planning, projects, focus analytics, bookmark and screenshot UI, account sync and Apple ecosystem | `renderer/perch.js`, `src/perch-calendar.js`, `src/perch-media.js`, `src/tasks.js` |
 | [Yogurt](https://github.com/FrigadeHQ/yogurt) | Local transcription, notes, speaker edits, meeting search, meeting actions, exports | Native loopback robustness, live identity and language changes, automatic end handling, backup/import, folders, system dictation, MCP | `renderer/segments.js`, `src/perch-meetings.js`, `src/perch-store.js` |
 | [NotchPrompter](https://github.com/jpomykala/NotchPrompter) | Saved scripts, text size, speed, flip, selectable display, attempted capture protection | SpeechRecognition availability, audio-level pacing, font families, fine positioning and hotkeys | `renderer/perch.html`, `renderer/perch.js`, `src/main.js` |
