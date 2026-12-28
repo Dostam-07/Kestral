@@ -1,0 +1,16 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {createActionExecutor}=require('../src/action-executor');
+
+test('unchanged screen and inaccessible input never cause duplicate actions',async()=>{
+  let clicks=0, typed=0;
+  const executor=createActionExecutor({captureHash:async()=>'same',sleep:async()=>{},
+    platformAdapter:{getFocusedControl:async()=>({ok:true,value:''})},
+    hands:{execute:async()=>{typed++;return {ok:true};}}});
+  const click=await executor.clickControl('Share',{clickFn:async()=>{clicks++;return {ok:true};}});
+  const text=await executor.typeText('Hello');
+  assert.deepEqual([clicks,typed],[1,1]);
+  assert.equal(click.verified,false);
+  assert.equal(text.verified,false);
+});

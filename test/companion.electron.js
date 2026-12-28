@@ -108,6 +108,37 @@ async function run() {
   dash.close();
   await sleep(300);
   assert.ok(dash.isDestroyed());
+  if (process.argv.includes('--safety')) {
+    app.setAccessibilitySupportEnabled(true);
+    const win = new BrowserWindow({frame:false,width:480,height:260,alwaysOnTop:true});
+    await win.loadURL('data:text/html,'+encodeURIComponent('<title>Kestrel safety</title><button style="width:300px;height:140px" onclick="window.hits++">Share</button><script>window.hits=0</script>'));
+    win.show(); win.focus();
+    await sleep(600);
+    const adapter=require('../src/platform').createPlatformAdapter();
+    const consent=require('../src/consent').createConsentManager({});
+    const hands=require('../src/hands').createHands({adapter,consent});
+    const executor=require('../src/action-executor').createActionExecutor({platformAdapter:adapter,hands});
+    const count=()=>win.webContents.executeJavaScript('window.hits');
+    assert.ok(win.isFocused());
+    const one=await executor.clickControl('Share');
+    await sleep(250);
+    console.log('single dispatch',one.message || one.error,await count());
+    assert.equal(await count(),1);
+    assert.equal(one.verified,false);
+    const cover=new BrowserWindow({...win.getBounds(),frame:false,show:false,focusable:false,alwaysOnTop:true});
+    await cover.loadURL('data:text/html,<title>Cover</title><script>window.hits=0;document.onclick=()=>window.hits++</script>');
+    cover.setAlwaysOnTop(true,'screen-saver');
+    cover.showInactive();
+    await sleep(450);
+    assert.ok(win.isFocused());
+    const blocked=await executor.clickControl('Share');
+    console.log('covered',blocked.ok,blocked.error);
+    assert.equal(blocked.ok,false);
+    assert.equal(await count(),1);
+    assert.equal(await cover.webContents.executeJavaScript('window.hits'),0);
+    cover.destroy(); win.destroy();
+    return;
+  }
   if (process.argv.includes('--dictate')) {
     assert.ok(voice.dictationKey && shortcuts.isRegistered(voice.dictationKey));
     const field = new BrowserWindow({width:460,height:220,frame:false});

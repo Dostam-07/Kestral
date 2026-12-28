@@ -1,13 +1,12 @@
 'use strict';
-// Verified action executor: every action runs, checks what happened, retries once
-// a different way when the check fails, then reports the exact reason honestly.
+// Non-idempotent input is dispatched once. A screen change alone cannot prove success.
 // Permission policy is the single gate in src/consent.js (needsApproval):
 // ask ONLY before closing a browser or sending a message/email.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { matchInstalledApp } = require('./app-discovery');
-const { matchCtaControl } = require('./cta-match');
+const { matchLabels } = require('./labels');
 
 const BROWSER_PROC_RE = /\b(chrome|chromium|msedge|edge|firefox|brave|opera|vivaldi|arc|safari)\b/i;
 const MESSAGING_TITLE_RE = /\b(whatsapp|telegram|signal|messenger|slack|discord|teams|gmail|outlook|mail|thunderbird|messages|instagram|twitter|linkedin)\b/i;
@@ -481,7 +480,7 @@ function createActionExecutor({
   async function clickControl(target, { double = false, button = 'left', signal = null, clickFn = null } = {}) {
     const label = String(target || '').trim();
     if (!label) return { ok: false, verified: false, error: 'No button or control name was given.' };
-    const before = typeof captureHash === 'function' ? await captureHash().catch(() => null) : null;
+    const epoch = epochNow();
     const runAttempt = async () => {
       if (typeof clickFn === 'function') return clickFn({ target: label, double, button, signal });
       // Default path: find control via foreground controls and click center.
@@ -490,50 +489,35 @@ function createActionExecutor({
       if (!wins.ok) return { ok: false, verified: false, error: 'Could not read windows: ' + (wins.error || 'unavailable') };
       const ctrls = await platformAdapter.getControls({ hwnd: (wins.foreground && wins.foreground.hwnd) || 0, max: 140, timeoutMs: 12000 });
       if (!ctrls || !ctrls.ok) return { ok: false, verified: false, error: (ctrls && ctrls.error) || 'Could not read screen controls.' };
-      const match = matchCtaControl(label, ctrls.controls || []);
+      if (signal?.aborted || isStopped(epoch)) return STOPPED;
+      if (!wins.foreground) return {ok:false,error:'No foreground window.'};
+      const hits = matchLabels(label,ctrls.controls || []);
+      if (hits.length > 1) return {ok:false,needsChoice:true,error:'Multiple controls match. Please use show numbers.'};
+      const match = hits.length && {control:hits[0],exactLabel:hits[0].name};
       if (!match || !match.control) return { ok: false, verified: false, error: 'Could not find a control named "' + label + '" on screen.' };
       const c = match.control;
       const cx = Math.round(Number(c.x) + Number(c.width || 0) / 2);
       const cy = Math.round(Number(c.y) + Number(c.height || 0) / 2);
       const title = wins.foreground ? wins.foreground.title : '';
-      const res = await runHandsOp({ op: 'mouse.click', x: cx, y: cy, button: double ? 'left' : (button || 'left'), double: !!double }, { target: match.exactLabel || label, targetWindowTitle: title, signal });
+      const res = await runHandsOp({ op: 'mouse.click', x: cx, y: cy, button: double ? 'left' : (button || 'left'), double: !!double }, { target: match.exactLabel || label, targetHwnd:wins.foreground.hwnd, targetWindowTitle: title, signal });
       return { ...res, target: match.exactLabel || label, control: c };
     };
-    let first = await runAttempt();
-    if (!first || !first.ok) return { ok: false, verified: false, error: (first && (first.error || 'Click failed.')) || 'Click failed.' };
-    await sleep(300);
-    let changed = await screenChanged(before);
-    if (changed === true || changed === null) {
-      return { ok: true, verified: changed === true, target: first.target || label, source: first.source || 'control', message: 'Clicked "' + (first.target || label) + '"' + (changed === true ? ' (verified screen changed).' : ' (screen change not verifiable).') };
-    }
-    // Retry once a different way (re-read controls and click again).
-    await sleep(250);
-    const second = await runAttempt();
-    await sleep(350);
-    const changed2 = await screenChanged(before);
-    if (second && second.ok && changed2 === true) {
-      return { ok: true, verified: true, target: second.target || label, source: second.source || 'control', retried: true, message: 'Clicked "' + (second.target || label) + '" (verified screen changed after retry).' };
-    }
-    return { ok: false, verified: false, target: second && second.target || label, error: 'I clicked "' + label + '" twice, but the screen did not change.' };
+    if (signal?.aborted || isStopped(epoch)) return STOPPED;
+    const result = await runAttempt();
+    if (!result?.ok) return { ...result, ok:false, verified:false, error:result?.error || 'Click failed.' };
+    return { ...result, verified:false, target:result.target || label,
+      message:'Sent a click to “' + (result.target || label) + '”. I could not verify the outcome.' };
   }
 
-  async function typeText(text, { signal = null, preApproved = false } = {}) {
+  async function typeText(text, { signal = null } = {}) {
     const value = String(text || '');
-    if (!value) return { ok: false, verified: false, error: 'No text was given.' };
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const res = await runHandsOp(attempt === 1 ? { op: 'keys.text', text: value } : { op: 'keys.slow', text: value }, { signal, preApproved });
-      if (!res || !res.ok) return { ok: false, verified: false, error: (res && (res.error || 'Typing failed.')) || 'Typing failed.' };
-      await sleep(250);
-      const fc = platformAdapter && typeof platformAdapter.getFocusedControl === 'function' ? await platformAdapter.getFocusedControl().catch(() => null) : null;
-      if (fc && fc.ok && typeof fc.value === 'string' && fc.value.length) {
-        if (fc.value.includes(value.slice(0, Math.min(value.length, 24)))) return { ok: true, verified: true, message: 'Typed the text (verified in the focused field).' };
-        continue;
-      }
-      // No readable field value: report honestly that text was typed but couldn't be verified.
-      if (attempt === 2) return { ok: true, verified: false, message: 'Typed the text, but I could not verify it appeared because the focused field does not expose its text.' };
-      if (attempt === 1 && !fc) return { ok: true, verified: false, message: 'Typed the text, but I could not verify it appeared because the focused field is not readable.' };
-    }
-    return { ok: true, verified: false, message: 'Typed the text, but I could not verify it appeared.' };
+    if (!value) return { ok:false, verified:false, error:'No text was given.' };
+    const res = await runHandsOp({op:'keys.text',text:value},{signal});
+    if (!res?.ok) return {...res,ok:false,verified:false,error:res?.error || 'Typing failed.'};
+    await sleep(250);
+    const fc = await platformAdapter?.getFocusedControl?.().catch(()=>null);
+    if (fc?.ok && fc.value?.includes(value)) return {ok:true,verified:true,message:'The text is visible in the focused field.'};
+    return {ok:true,verified:false,message:'Sent text to the focused field. I could not verify the result.'};
   }
 
   async function switchWindow({ signal = null } = {}) {
