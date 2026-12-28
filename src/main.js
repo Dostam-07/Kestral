@@ -490,13 +490,13 @@ function triggerKillSwitch(reason = 'kill_switch') {
   try { hands && hands.kill(reason); } catch { /* ignore */ }
   try { consent && consent.cancelAll(reason); } catch { /* ignore */ }
   try { tasks && tasks.cancelAll(); } catch { /* ignore */ }
-  try { if (activeRun) activeRun.controller.abort(); } catch { /* ignore */ }
+  try { if (activeRun) activeRun.controller.abort(reason); } catch { /* ignore */ }
   for (const [, ctrl] of chatControllers.entries()) { try { ctrl.abort(); } catch { /* ignore */ } }
   chatControllers.clear();
   try { tts && tts.stop(); } catch { /* ignore */ }
   try { alwaysOn && alwaysOn.interrupt('kill_switch'); } catch { /* ignore */ }
   try { appController && appController.stop('kill_switch'); } catch { /* ignore */ }
-  try { computerUse && computerUse.cancel('kill_switch'); } catch { /* ignore */ }
+  try { if (computerUse?.isRunning()) computerUse.cancel(reason); } catch { /* ignore */ }
   try { realtimeVoice && realtimeVoice.disconnect('kill_switch'); } catch { /* ignore */ }
   try { if (reason!=='guide_only' && perchMeetings && perchMeetings.state().recording) { perchMeetings.setPaused(true); perchMeetings.stop().catch(() => {}); } } catch { /* ignore */ }
   try { stopGuideSession('kill_switch', true); } catch { /* ignore */ }

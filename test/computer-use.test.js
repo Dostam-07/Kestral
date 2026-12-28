@@ -131,3 +131,24 @@ test('computer-use loop supports immediate cancellation mid-run and refuses pass
   assert.equal(state2.clipboard, 'step1');
   assert.notEqual(state2.clipboard, 'step2');
 });
+
+test('only a hard interrupt latches the desktop lock during a running task', async () => {
+  for (const reason of ['redirect', 'stop_command', 'panic']) {
+    const controller = new AbortController();
+    const state = { hwnd: 1, title: 'Editor', process: 'notepad', clipboard: '', hash: 'h0', pw: false };
+    const adapter = makeMockAdapter(state);
+    const hands = createHands({
+      platform: 'win32', adapter,
+      consent: { request: async () => ({ allowed: true }), cancelAll: () => {} },
+      clipboardWrite: async text => { state.clipboard = text; controller.abort(reason); }
+    });
+    const loop = createComputerUseLoop({ hands, platformAdapter: adapter });
+    const result = await loop.run({
+      signal: controller.signal,
+      steps: ['one', 'two'].map(text => ({ op: { op: 'keys.copy', text } }))
+    });
+    assert.equal(result.cancelled, true, reason);
+    assert.equal(state.clipboard, 'one', reason);
+    assert.equal(hands.isKilled(), reason === 'panic', reason);
+  }
+});

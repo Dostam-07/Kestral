@@ -129,6 +129,10 @@ async function run() {
     console.log('after stop',state.data.status,state.data.results.length);
     assert.equal(state.data.status,'cancelled');
     assert.equal(state.data.results.length,0);
+    assert.equal((await js('window.beacon.status()')).data.killed,false,'spoken stop must leave future commands usable');
+    await js("window.beacon.killSwitch('panic')");
+    await ask('bas');
+    assert.equal((await js('window.beacon.status()')).data.killed,true,'speech must not clear panic');
     assert.equal((await ask('17 plus 5')).data.text,'22');
     return;
   }

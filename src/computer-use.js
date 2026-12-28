@@ -146,7 +146,10 @@ function createComputerUseLoop({
     trace = [];
     const localCtrl = new AbortController();
     activeCtrl = localCtrl;
-    const onExternalAbort = () => cancel('external_abort');
+    // A correction or spoken stop cancels this task without latching the panic switch.
+    const onExternalAbort = () => cancel(
+      signal.reason === 'redirect' || signal.reason === 'stop_command' ? 'stop_command' : 'external_abort'
+    );
     if (signal) {
       if (signal.aborted) { running = false; activeCtrl = null; return { ok: false, cancelled: true, error: 'Already cancelled.', trace: [] }; }
       signal.addEventListener('abort', onExternalAbort, { once: true });
