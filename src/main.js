@@ -136,7 +136,7 @@ function resolveInstalledAppName(query) {
 }
 let perchRegionWin = null;
 let perchCrypto = null;
-let personal;
+let personal,meetingLibrary;
 let perchStore = null;
 let perchClipboard = null;
 let perchShelf = null;
@@ -3229,7 +3229,7 @@ function registerIpc() {
   handle('meetings:pause', (paused) => { const p = perchMeetings.setPaused(!!paused); sendToPerch('perch:meeting', perchMeetings.state()); return { paused: p, state: perchMeetings.state() }; });
   handle('meetings:off-record', ({ minutes } = {}) => { const r = perchMeetings.offTheRecord(Number(minutes) || 1); sendToPerch('perch:meeting', perchMeetings.state()); return r; });
   handle('meetings:update-notes', (payload) => perchMeetings.updateLiveNotes(payload || {}));
-  handle('meetings:edit-line', ({ meetingId, lineIndex, text } = {}) => perchMeetings.editTranscriptLine(meetingId, lineIndex, text));
+  handle('meetings:edit-line', ({ meetingId, lineIndex, text } = {}) => meetingLibrary.revise({meetingId,lineIndex,text}));
   handle('meetings:rename-speaker', ({ meetingId, speakerKey, displayName } = {}) => perchMeetings.renameSpeaker(meetingId, speakerKey, displayName));
   handle('meetings:search', ({ meetingId, query } = {}) => perchMeetings.searchTranscript(meetingId, query));
   handle('meetings:templates', () => perchMeetings.templates());
@@ -3298,10 +3298,14 @@ function registerIpc() {
   });
   handle('meetings:stop', async ({ deleteAudio } = {}) => { const m = await perchMeetings.stop({ deleteAudio }); sendToPerch('perch:meeting', perchMeetings.state()); return m; });
   handle('meetings:cancel', () => { perchMeetings.cancel(); return perchMeetings.state(); });
+  handle('meetings:library',()=>meetingLibrary.list());
+  handle('meetings:tag',p=>meetingLibrary.tag(p));
+  handle('meetings:backup',()=>meetingLibrary.backup());
+  handle('meetings:restore',raw=>meetingLibrary.restore(raw));
   handle('meetings:list', () => perchMeetings.list());
-  handle('meetings:get', (id) => perchMeetings.get(id));
+  handle('meetings:get', (id) => ({...meetingLibrary.get(id),...perchMeetings.get(id)}));
   handle('meetings:approve-action', ({ meetingId, index } = {}) => perchMeetings.approveAction(meetingId, index));
-  handle('meetings:remove', (id) => perchMeetings.remove(id));
+  handle('meetings:remove', (id) => {meetingLibrary.forget(id);return perchMeetings.remove(id);});
   handle('meetings:export', async ({ meetingId } = {}) => {
     const md = perchMeetings.exportMarkdown(meetingId);
     const r = await dialog.showSaveDialog(perchWin || dashboard || undefined, { title: 'Export meeting notes', defaultPath: 'meeting-notes.md', filters: [{ name: 'Markdown', extensions: ['md'] }] });
@@ -3716,6 +3720,7 @@ async function initCore() {
   perchCrypto = createPerchCrypto({ userData, safeStorage });
   personal=require('./personal').createPersonal(db,perchCrypto);
   perchStore = createPerchStore({ db, crypt: perchCrypto });
+  meetingLibrary=require('./meeting-library').createLibrary(perchStore,personal);
   const getForegroundApp = async () => {
     try {
       const w = await platformAdapter.getWindows({ timeoutMs: 1200 });

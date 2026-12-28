@@ -240,6 +240,13 @@
         <div id="meeting-ask-result" class="small muted hidden"></div>
       </div>
 
+      <div class="card stack">
+        <h3>Meeting library</h3>
+        <input type="search" id="library-query" aria-label="Search meetings" placeholder="Search folders, attendees or transcripts">
+        <div class="row wrap"><button id="library-export" class="ghost small">Export notes JSON</button>
+          <label class="inline">Import a copy <input id="library-import" type="file" accept=".json" aria-label="Import notes backup"></label></div>
+        <small class="muted" id="library-note" role="status">Plain text backup includes transcripts. Audio, edit history and images stay here.</small>
+      </div>
       <ul id="meeting-list" class="list"></ul>
       <p id="meeting-empty" class="muted empty hidden" data-i18n="perch.meetings.empty">No meeting notes yet. Press Record before your next meeting.</p>
       <div id="meeting-detail" class="card hidden"></div>

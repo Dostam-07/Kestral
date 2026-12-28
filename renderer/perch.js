@@ -415,6 +415,23 @@ let finishSegments = [];
 let meetingStreams = [];
 const SEGMENT_MS = 12000;
 
+$('library-export').onclick=async()=>{
+  try {
+    const url=URL.createObjectURL(new Blob([await call(window.perch.backupNotes())],{type:'application/json'}));
+    const link=el('a',{download:'Kestrel-notes-'+dateKey()+'.json',href:url});
+    link.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
+  } catch(e) { $('library-note').textContent=e.message; }
+};
+$('library-import').onchange=async e=>{
+  try {
+    const file=e.target.files[0];if (!file) return;
+    if (file.size>16000000) throw Error('Backup exceeds 16 MB.');
+    const ids=await call(window.perch.restoreNotes(await file.text()));
+    $('library-note').textContent='Imported '+ids.length+' new notes. Originals kept.';
+    await loadMeetings();
+  } catch(e) { $('library-note').textContent=e.message; }
+  finally {e.target.value='';}
+};
 async function loadMeetings() {
   const st = await call(window.perch.meetingsState());
   setRecordingUi(!!st.recording, !!st.paused);
@@ -440,19 +457,27 @@ async function loadMeetings() {
     $('meeting-disk').textContent = 'Meetings disk: ' + usedMb + ' MB (' + freeGb + ')' + (du.lowDiskWarning ? ' - LOW DISK WARNING' : '');
     $('meeting-disk').classList.toggle('warn', !!du.lowDiskWarning);
   } catch { /* ignore */ }
-  const list = await call(window.perch.meetingsList());
+  const records=await call(window.perch.library());
+  $('library-query').oninput=()=>renderLibrary(records);
+  renderLibrary(records);
+}
+function renderLibrary(records) {
+  const q=$('library-query').value.trim().toLowerCase();
+  const match=t=>String(t||'').toLowerCase().includes(q);
+  const list=records.filter(m=>[m.title,m.folder,...m.attendees].some(match)||m.transcript.some(l=>match(l.text)));
   const ul = $('meeting-list');
   clear(ul);
   $('meeting-empty').classList.toggle('hidden', list.length > 0);
   for (const m of list) {
     const open = el('button', { type: 'button', class: 'ghost small', text: T('perch.meetings.open', 'Open') });
-    open.addEventListener('click', () => showMeeting(m.id));
+    const index=q?m.transcript.findIndex(l=>match(l.text)):-1;
+    open.addEventListener('click', () => showMeeting(m.id,index));
     const del = el('button', { type: 'button', class: 'ghost small', text: T('perch.delete', 'Delete') });
     del.addEventListener('click', async () => { await window.perch.meetingsRemove(m.id); loadMeetings(); });
     ul.appendChild(el('li', {}, [el('div', { class: 'item-row' }, [
       el('div', { class: 'item-main' }, [
         el('div', { class: 'item-title', text: m.title }),
-        el('div', { class: 'item-meta', text: new Date(m.startedAt).toLocaleString() + ' | ' + (m.template || 'standup') + ' | ' + m.status })
+        el('div', { class: 'item-meta', text:[m.folder,new Date(m.startedAt).toLocaleString(),m.status,index>=0?Math.floor((m.transcript[index].offsetMs||0)/1000)+'s · '+m.transcript[index].text.slice(0,100):''].filter(Boolean).join(' · ') })
       ]),
       el('div', { class: 'item-actions' }, [open, del])
     ])]));
@@ -632,7 +657,7 @@ async function cancelRecording() {
   clear($('meeting-live'));
 }
 
-async function showMeeting(id) {
+async function showMeeting(id,jump=-1) {
   const m = await call(window.perch.meetingsGet(id));
   if (!m) return;
   const box = $('meeting-detail');
@@ -644,6 +669,19 @@ async function showMeeting(id) {
   ]));
   box.appendChild(el('p', { class: 'small', text: m.summary || T('perch.meetings.no_summary', 'No summary') }));
 
+  const folder=el('input',{'aria-label':'Meeting folder',value:m.folder||'',placeholder:'Folder'});
+  const source=el('input',{'aria-label':'Source URL',type:'url',value:m.sourceUrl||'',placeholder:'Source URL'});
+  const meta=el('div',{class:'row wrap'},[folder,source,el('button',{class:'ghost small',text:'Save details',onclick:async()=>{
+    try {await call(window.perch.saveTags({id,folder:folder.value,sourceUrl:source.value}));await loadMeetings();await showMeeting(id);}
+    catch(e){$('library-note').textContent=e.message;}
+  }})]);
+  if (m.sourceUrl) meta.append(el('button',{class:'ghost small',text:'Open source',onclick:()=>window.perch.openUrl(m.sourceUrl)}));
+  box.append(meta,el('p',{class:'small muted',text:'Speaker labels are estimates from the audio track. '+(m.sourceApp||'Manual recording')}));
+  if (m.versions?.length) {
+    const versions=el('details',{},[el('summary',{text:'Previous transcript edits'})]);
+    for(const v of m.versions) versions.append(el('p',{text:'Line '+(v.lineIndex+1)+' · '+new Date(v.at).toLocaleString()+' · '+v.text}));
+    box.append(versions);
+  }
   if (m.attendees && m.attendees.length) {
     box.appendChild(el('p', { class: 'muted small', text: T('perch.meetings.attendees_label', 'Attendees') + ': ' + m.attendees.join(', ') }));
   }
@@ -737,7 +775,7 @@ async function showMeeting(id) {
     clear(body);
     lines.forEach((l, idx) => {
       const realIdx = (m.transcript || []).indexOf(l);
-      const row = el('div', { class: 'tx-line' });
+      const row = el('div', { class: 'tx-line',tabindex:'-1','data-line':realIdx });
       const labelSpan = el('span', { class: 'small', text: (l.speaker || 'Speaker') + ' [' + new Date(l.ts).toLocaleTimeString() + ']: ' + l.text });
       const editBtn = el('button', { type: 'button', class: 'ghost small', text: T('perch.meetings.edit', 'Edit') });
       editBtn.addEventListener('click', () => {
@@ -770,6 +808,10 @@ async function showMeeting(id) {
   tr.appendChild(sInp);
   tr.appendChild(body);
   box.appendChild(tr);
+  if(jump>=0) {
+    const target=body.querySelector('[data-line="'+jump+'"]');
+    target?.focus();target?.scrollIntoView({block:'center'});
+  }
 }
 
 // ---------- Media & system ----------

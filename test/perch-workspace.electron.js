@@ -21,6 +21,26 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if (process.argv.includes('--library')) {
+    await p("window.perch.expand('meetings')");
+    const ipc=code=>p('call(window.perch.'+code+')');
+    const {id}=await ipc("meetingsStart({title:'Project',attendees:['Priya'],transcript:[{text:'Old line',offsetMs:8100,ts:new Date().toISOString()}]})");
+    await ipc('meetingsStop({})');
+    await ipc("saveTags({id:"+id+",folder:'Work',sourceUrl:'https://example.org'})");
+    await ipc("meetingsEditLine({meetingId:"+id+",lineIndex:0,text:'Launch Thursday'})");
+    assert.equal((await ipc('meetingsGet('+id+')')).versions[0].text,'Old line');
+    const data=await ipc('backupNotes()');
+    const [copy]=await ipc('restoreNotes('+JSON.stringify(data)+')');
+    assert.notEqual(copy,id);
+    assert.equal((await ipc('meetingsGet('+copy+')')).folder,'Work');
+    await p("loadMeetings()");
+    await p("$('library-query').value='thursday';$('library-query').oninput();$('meeting-list').querySelector('button').click();true");
+    await sleep(400);
+    assert.match(await p("$('meeting-list').textContent"),/8s · Launch Thursday/);
+    assert.equal(await p('document.activeElement.dataset.line'),'0');
+    console.log('Folder, versions, restore as copy, transcript search and jump passed');
+    return;
+  }
   if (process.argv.includes('--tools')) {
     await p("window.perch.expand('shelf')");
     await sleep(500);
