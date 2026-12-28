@@ -2195,12 +2195,8 @@ function registerIpc() {
       const matches = exact ? [exact] : want ? all.filter((w) => String(w.name || '').toLowerCase().includes(want) || String(w.id || '').toLowerCase() === want) : all;
       if (!matches.length) return { ok: false, message: want ? 'No saved workflow matches "' + name + '".' : 'There are no saved workflows.' };
       if (matches.length > 1) return { ok: false, message: 'Multiple matches: ' + matches.slice(0, 5).map((w) => w.name).join(', ') + '.' };
-      const controller = new AbortController();
-      activeRun = { controller };
-      try {
-        const r = await workflows.run(matches[0].id, {}, runOptions());
-        return r && r.ok ? { ok: true, runId: r.runId, message: 'Ran workflow "' + matches[0].name + '".' } : { ok: false, runId: r && r.runId, message: 'Workflow stopped: ' + ((r && r.error) || 'stopped') };
-      } finally { activeRun = null; }
+      const r = await runWorkflow(opts=>workflows.run(matches[0].id, {}, opts));
+      return r && r.ok ? { ok: true, runId: r.runId, message: 'Ran workflow "' + matches[0].name + '".' } : { ok: false, runId: r && r.runId, message: 'Workflow stopped: ' + ((r && r.error) || 'stopped') };
     }
   };
 
@@ -2362,6 +2358,21 @@ function registerIpc() {
         if (alwaysOn) alwaysOn.onReplyFinished();
         return { kind: 'intent', source: 'voice', intent: addressee.intent, confidence: addressee.confidence, dropped: true, reason: addressee.reason, ok: true, executed: false, text: msg };
       }
+    }
+    // Only an explicit user correction can replace the active workflow. Never
+    // reinterpret dictation, partial speech, approval replies or workflow text.
+    const correction = isFinal && !dictationTarget && activeRun &&
+      /^(?:instead|change of plan|iske badle|इसकी जगह)[,:।]?\s+(.+)$/iu.exec(raw);
+    if(correction){
+      const run=activeRun;
+      if(run.controller.signal.aborted || pendingConsent.length || parseApprovalReply(correction[1])!==null)
+        return finishReply('Finish or cancel the pending action first.',{ok:false});
+      run.controller.abort();
+      const started=Date.now();
+      await run.finished;
+      if(epoch!==actionStopEpoch || activeRun || Date.now()-started>2000 || consent.listPending().length)
+        return finishReply('Workflow stopped. Please repeat the new command.',{ok:false});
+      return routeCommand({text:correction[1],streamId,source,final:true,openMic,realtime});
     }
     // Reserve explicit literal payloads before ASR correction, reminder parsing or model routing.
     if (/^(undo (?:last )?(?:reschedule|plan change)|पिछली योजना वापस)$/i.test(raw)) {
@@ -3050,29 +3061,28 @@ function registerIpc() {
 
   // Workflows: single permission policy (consent.js needsApproval) gates every
   // step inside hands/action-executor. No per-step confirmation prompt here.
-  const runOptions = () => {
-    const controller = new AbortController();
-    activeRun = { controller };
-    return {
-      signal: controller.signal,
-      authorize: (action) => consent.request({action, summary:'Workflow step · '+action, signal:controller.signal}),
-      events: (e) => broadcast('workflow:event', e)
-    };
-  };
+  async function runWorkflow(start) {
+    if(activeRun) throw Error('A workflow is already running. Cancel it first.');
+    const controller=new AbortController();
+    const {promise,resolve}=Promise.withResolvers();
+    activeRun={controller,finished:promise};
+    try {
+      return await start({
+        signal:controller.signal,
+        authorize:action=>consent.request({action,summary:'Workflow step · '+action,signal:controller.signal}),
+        events:e=>broadcast('workflow:event',e)
+      });
+    } finally {
+      activeRun=null;
+      resolve();
+    }
+  }
   handle('workflows:list', () => workflows.list());
   handle('workflows:save', (payload) => workflows.save(payload || {}));
   handle('workflows:delete', (id) => workflows.remove(String(id || '')));
   handle('workflows:state', (runId) => workflows.runState(String(runId || '')));
-  handle('workflows:run', async ({ id, inputs } = {}) => {
-    if (activeRun) throw new Error('A workflow is already running. Cancel it first.');
-    try { return await workflows.run(String(id || ''), inputs || {}, runOptions()); }
-    finally { activeRun = null; }
-  });
-  handle('workflows:resume', async (runId) => {
-    if (activeRun) throw new Error('A workflow is already running. Cancel it first.');
-    try { return await workflows.resume(String(runId || ''), runOptions()); }
-    finally { activeRun = null; }
-  });
+  handle('workflows:run', ({id,inputs}={})=>runWorkflow(opts=>workflows.run(String(id||''),inputs||{},opts)));
+  handle('workflows:resume', runId=>runWorkflow(opts=>workflows.resume(String(runId||''),opts)));
   handle('workflows:cancel', () => { if (activeRun) { activeRun.controller.abort(); return true; } return false; });
 
   // Tasks supervisor

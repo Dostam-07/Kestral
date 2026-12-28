@@ -108,6 +108,17 @@ async function run() {
   if (process.argv.includes('--stop-run')) {
     const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
     const wf=await call("workflowsSave({name:'Stop test',steps:[{op:'wait',ms:1800},{op:'wait',ms:20}]})");
+    for(const command of ['instead, 17 plus 5','iske badle 17 plus 5','इसकी जगह 17 plus 5']){
+      const prior=call('workflowsRun({id:'+JSON.stringify(wf.data.id)+'})');
+      await sleep(200);
+      const partial=await js("window.beacon.chatSend({text:'instead 100 plus 100',source:'voice',final:false})");
+      assert.ok(!partial.data.executed);
+      assert.equal((await ask(command)).data.text,'22');
+      const interrupted=await prior;
+      assert.ok(interrupted.data.cancelled);
+      assert.equal(interrupted.data.results.length,0);
+    }
+    console.log('All three workflow redirections passed');
     const run=call('workflowsRun({id:'+JSON.stringify(wf.data.id)+'})');
     await sleep(350);
     await ask('ruk jao');
