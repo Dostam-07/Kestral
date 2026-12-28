@@ -55,8 +55,8 @@ function validateOp(raw) {
 
 function summarizeOp(op) {
   switch (op.op) {
-    case 'keys.text': return 'Type text (' + op.text.length + ' chars): "' + op.text.slice(0, 80) + (op.text.length > 80 ? '...' : '') + '"';
-    case 'keys.slow': return 'Slow-type text (' + op.text.length + ' chars): "' + op.text.slice(0, 80) + (op.text.length > 80 ? '...' : '') + '"';
+    case 'keys.text': return 'Type text (' + op.text.length + ' chars)';
+    case 'keys.slow': return 'Slow-type text (' + op.text.length + ' chars)';
     case 'keys.copy': return 'Copy to clipboard (' + op.text.length + ' chars)';
     case 'keys.press': return 'Press key: ' + op.key;
     case 'keys.chord': return 'Press shortcut: ' + op.keys.join('+');

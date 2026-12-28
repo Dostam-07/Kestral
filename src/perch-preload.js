@@ -7,6 +7,7 @@ const invoke = (ch, ...args) => ipcRenderer.invoke(ch, ...args);
 
 contextBridge.exposeInMainWorld('perch', {
   platform: process.platform,
+  dictation:data=>invoke('personal:dictation',data),
   getState: () => invoke('perch:get-state'),
   beaconUndock: (x, y) => invoke('beacon:undock-from-notch', { x, y }),
   beaconToggleFromNotch: () => invoke('beacon:toggle-from-notch'),

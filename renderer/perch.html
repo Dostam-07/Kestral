@@ -302,6 +302,17 @@
 
     <!-- TOOLS -->
     <section id="tab-tools" class="tab-panel hidden" role="tabpanel" aria-label="Quick tools">
+      <details class="card"><summary>Dictation preferences</summary>
+        <form id="dictation-settings">
+          <p>Dictated words stay out of the companion thread. Expansions only type text. Script conversion uses your word pairs.</p>
+          <label>Replace words<textarea name="words" rows="2" placeholder="kestral = Kestrel"></textarea></label>
+          <label>Expand an entire phrase<textarea name="phrases" rows="2" placeholder="my signoff = Thanks, Sam"></textarea></label>
+          <label>Roman and native words<textarea name="scripts" rows="2" placeholder="namaste = नमस्ते"></textarea></label>
+          <label>Default style <select name="style"><option>literal</option><option>native</option><option>roman</option><option>sentence</option><option>lower</option></select></label>
+          <label>App and style<textarea name="apps" rows="2" placeholder="notepad = native"></textarea></label>
+          <button type="submit">Save preferences</button> <output aria-live="polite"></output>
+        </form>
+      </details>
       <div class="grid two">
         <div class="card">
           <div class="card-head"><h3 data-i18n="perch.tools.scratchpad">Scratchpad</h3></div>
@@ -366,5 +377,6 @@
 <script src="segments.js"></script>
 <script src="prompter.js"></script>
 <script src="perch.js"></script>
+<script src="personal.js"></script>
 </body>
 </html>

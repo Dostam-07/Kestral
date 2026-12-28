@@ -411,7 +411,7 @@ async function send(overrideText, extra = {}) {
   if (!text) return;
   quickInput.value = '';
   const askOpen = !quickAsk.classList.contains('hidden');
-  appendMini('user', text);
+  appendMini('user', extra.dictationTarget || /^(?:(?:hey kestrel|kestrel|please|can you|could you|zara|कृपया)[,\s]+)*(?:dictate|type|लिखो|टाइप)[,:\s]/i.test(text) ? 'Dictation' : text);
   let liveEl = null;
   if (askOpen) {
     liveEl = appendMini('assistant', '...');

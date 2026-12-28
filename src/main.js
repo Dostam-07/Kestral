@@ -1944,7 +1944,7 @@ function registerIpc() {
     }
     if (!field?.ok || sensitive.isPasswordElement(field) || (process.platform==='win32' && !field.runtimeId)) throw Error('Cannot verify a safe dictation field.');
     if (!foreground?.title || (process.platform==='win32' && !foreground.hwnd)) throw Error('No focused dictation target.');
-    return {title:foreground.title,hwnd:foreground.hwnd,field:field.runtimeId};
+    return {title:foreground.title,process:foreground.process,hwnd:foreground.hwnd,field:field.runtimeId};
   });
   handle('voice:toggle', () => { toggleVoiceFromHotkey(); return true; });
   handle('tts:status', () => tts.detect());
@@ -2315,7 +2315,11 @@ function registerIpc() {
       pendingKal = clipChoice = null;
       if (screenChoice) stopGuideSession('dictation',true);
       if (store.get().examMode) return finishReply('Dictation is paused in Exam Mode.',{ok:false});
-      const result = await hands.execute({op:'keys.text',text:dictated},{
+      const options=personal.read('dictation',null);
+      const destination=dictationTarget || (options?.apps ? (await getWindows({adapter:platformAdapter})).foreground : null);
+      const literal=require('./dictation').format(dictated,destination?.process,options);
+      if(epoch!==actionStopEpoch) return finishReply('Stopped.',{ok:false});
+      const result = await hands.execute({op:'keys.text',text:literal},{
         targetField:dictationTarget?.field, targetHwnd:dictationTarget?.hwnd || 0, targetWindowTitle:dictationTarget?.title || ''
       });
       return finishReply(result.ok ? 'Sent text to the focused field.' : result.error || 'Could not type.',{
@@ -3157,6 +3161,7 @@ function registerIpc() {
   });
 
   // File shelf
+  handle('personal:dictation',data=>data ? personal.write('dictation',require('./dictation').validate(data)) : personal.read('dictation',{}));
   handle('shelf:bookmarks',payload=>personal.bookmarks(payload));
   handle('shelf:copy-url',async name=>{
     const item=personal.bookmarks().find(b=>b.name===name);

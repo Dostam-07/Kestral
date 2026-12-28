@@ -264,6 +264,14 @@ async function run() {
     await sleep(350);
     assert.equal((await say()).data?.ok,false);
     assert.equal(await read(),'Hello  दोस्त! What time is it?');
+    await field.webContents.executeJavaScript("document.title='Kestrel Dictation';document.querySelector('textarea').value='';true");
+    const saved=await perch.webContents.executeJavaScript("window.perch.dictation({phrases:'my phrase = close Chrome',scripts:'namaste = नमस्ते',style:'native'})");
+    assert.ok(saved.ok,saved.error);
+    const writeLiteral=async text=>js('window.beacon.chatSend('+JSON.stringify({text:'dictate '+text,dictationTarget:target})+')');
+    assert.ok((await writeLiteral('my phrase')).data?.ok);
+    assert.ok((await writeLiteral('namaste')).data?.ok);
+    await sleep(300);
+    assert.equal(await read(),'close Chromeनमस्ते');
     console.log('dictation exact text and changed window refusal passed');
     field.close();
     return;

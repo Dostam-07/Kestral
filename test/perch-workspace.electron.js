@@ -21,6 +21,15 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--personal')) {
+    await p("window.perch.expand('tools')");
+    await p("const prefs=$('dictation-settings');prefs.elements.scripts.value='namaste = नमस्ते';prefs.elements.style.value='native';prefs.requestSubmit();true");
+    await sleep(250);
+    assert.equal((await p("call(window.perch.dictation())")).style,'native');
+    assert.equal((await p("window.perch.dictation({words:'missing separator'})")).ok,false);
+    console.log('Personal preferences saved and invalid edit rejected');
+    return;
+  }
   if (process.argv.includes('--library')) {
     await p("window.perch.expand('meetings')");
     const ipc=code=>p('call(window.perch.'+code+')');
