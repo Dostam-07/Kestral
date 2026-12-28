@@ -173,11 +173,13 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
       const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('settings root must be an object');
       let loaded = raw;
+      let rotate=false;
       if (raw.encrypted && typeof raw.payload === 'string') {
         if (!asyncAvailable) throw new Error('settings are encrypted but no OS encryption is available');
         const buf = Buffer.from(raw.payload, 'base64');
         const dec = await safeStorage.decryptStringAsync(buf);
-        loaded = JSON.parse(dec);
+        rotate=dec?.shouldReEncrypt===true;
+        loaded = JSON.parse(typeof dec==='string'?dec:dec.result);
         if (!loaded || typeof loaded !== 'object' || Array.isArray(loaded)) throw new Error('decrypted settings root must be an object');
       }
       state = 'ok';
@@ -186,7 +188,7 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
       let changed = retireDeadModels(data) || upgraded;
       if (migrateLegacyProviders(data)) changed = true;
       if (migrateWakeSettings(data)) changed = true;
-      if (changed) await saveAsync();
+      if (changed || rotate) await saveAsync();
       return data;
     } catch (e) {
       state = 'failed';

@@ -97,3 +97,18 @@ test('paired legacy defaults upgrade once, respecting mute and subsequent prefer
     assert.equal(load().get().tts.enabled, false);
   }
 });
+
+test('Electron 45 async decryption returns a result object on reopen',async()=>{
+  const userData=tmp();
+  const safeStorage={isAsyncEncryptionAvailable:async()=>true,encryptStringAsync:async text=>Buffer.from(text),
+    decryptStringAsync:async bytes=>({result:bytes.toString(),shouldReEncrypt:false})};
+  const first=createStore({userData,safeStorage});
+  await first.init();
+  first.set({userName:'Reopen test',voiceDefaultsVersion:2,alwaysOn:{enabled:false}});
+  await first.flush();
+  const next=createStore({userData,safeStorage});
+  await next.init();
+  assert.equal(next.publicSettings().readState,'ok');
+  assert.equal(next.get().userName,'Reopen test');
+  assert.equal(next.get().alwaysOn.enabled,false);
+});
