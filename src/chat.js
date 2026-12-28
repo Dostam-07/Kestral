@@ -73,7 +73,7 @@ function buildSystemPrompt(mode = 'general', { profileContext = '', memoryContex
   return parts.join('\n\n');
 }
 
-function createChat({ store, db, memory, fetchImpl, health = createHealth(), catalog = null, usage = null, now = () => Date.now() }) {
+function createChat({ store, db, memory, privateChat=()=>false, fetchImpl, health = createHealth(), catalog = null, usage = null, now = () => Date.now() }) {
   let sessionId = null;
 
   function ensureSession() {
@@ -203,6 +203,7 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
   }
 
   async function ask(text, { onToken, signal, onRoute, imageDataUrl, screenContext, vision, storedText, promptMode, contextPack, ctaControls = null, specialist = null, searchContext = '', maxTokens = 700, project = null, idleTimeoutMs = 45000, isolated = false, noStore = isolated } = {}) {
+    if(privateChat()) { isolated=true; noStore=true; }
     const settings = store.get();
     const routed = computeRoute(settings, text, vision ? { kind: 'vision', needs: ['vision'], longContext: false } : null);
     if (routed.error) {
@@ -364,14 +365,14 @@ function createChat({ store, db, memory, fetchImpl, health = createHealth(), cat
       }
       if (onRoute && !result.failovers.length) onRoute({ provider: usedCand.provider, model: usedCand.model, failovers: [], reason: routed.reason, task: routed.task.kind });
     } catch (e) {
-      db.addMessage(sid, 'assistant', '[error] ' + e.message, 'error');
+      if(!noStore && !privateChat()) db.addMessage(sid, 'assistant', '[error] ' + e.message, 'error');
       throw e;
     }
-    if (!noStore) db.addMessage(sid, 'assistant', answer);
+    if (!noStore && !privateChat()) db.addMessage(sid, 'assistant', answer);
 
     // Optional non-blocking model-written summary when uncovered history grows.
     if (settings.llmSummaryEnabled !== false && prior.length >= 16 && !signal?.aborted) {
-      if (!noStore) summarizeWithModel(sid, settings, [...prior, { role: 'user', content: storedText || text }, { role: 'assistant', content: answer }], ctx.summary, 8).catch(() => {});
+      if (!noStore && !privateChat()) summarizeWithModel(sid, settings, [...prior, { role: 'user', content: storedText || text }, { role: 'assistant', content: answer }], ctx.summary, 8).catch(() => {});
     }
     return answer;
   }

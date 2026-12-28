@@ -82,6 +82,14 @@ async function run(){
   assert.equal(calls,beforeMode);
   console.log('Local-only mode forced local speech and no inference for arithmetic.');
   await call("settingsSet({modelMode:'auto'})");
+  const p=windows['perch.html'];
+  const toggle=await p.webContents.executeJavaScript("window.perch.privacy({scope:'display',privateChat:true})");
+  assert.ok(toggle.ok,toggle.error);
+  const count=(await call('chatHistory()')).data.length;
+  const privateReply=await orb.webContents.executeJavaScript("window.beacon.chatSend({text:'Explain the color of autumn leaves in one sentence.'})");
+  assert.ok(privateReply.ok,privateReply.error);
+  assert.equal((await call('chatHistory()')).data.length,count);
+  console.log('Private local model reply left chat history unchanged');
   dashboard.close(); await sleep(400);
   assert.ok(dashboard.isDestroyed());
   const send=text=>orb.webContents.executeJavaScript('send('+JSON.stringify(text)+').then(()=>({badge:miniThread.lastElementChild.dataset.answerSource,text:miniThread.lastElementChild.textContent}))');

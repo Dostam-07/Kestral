@@ -302,6 +302,18 @@
 
     <!-- TOOLS -->
     <section id="tab-tools" class="tab-panel hidden" role="tabpanel" aria-label="Quick tools">
+      <details class="card" id="privacy-panel"><summary>Privacy, models and cost</summary>
+        <form id="privacy">
+          <label><input type="checkbox" name="privateChat"> Don’t save model chat or extract memories</label>
+          <p>Applies to new questions. Explicit saves, tasks, recordings, activity logs and usage totals are separate. Model requests can still leave this device.</p>
+          <label>Screen scope <select name="scope"><option value="display">Display</option><option value="window">Active window only (Windows)</option><option value="off">Off</option></select></label>
+          <p>Window scope disables full screenshots, region selection and OCR clicks. Accessibility pointing stays available.</p>
+          <label>Exclude app process names <input name="exclude" placeholder="chrome, slack"></label>
+          <p>Display capture pauses if a listed app is in the detected windows. For sensitive work, turn screen access off.</p>
+          <button type="submit">Apply privacy</button> <output aria-live="polite"></output>
+        </form>
+        <p id="usage-detail" aria-live="polite"></p>
+      </details>
       <details class="card"><summary>Guidance and undo</summary>
         <form id="guidance">
           <label><input type="checkbox" name="only"> Guide only</label>

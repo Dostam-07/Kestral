@@ -406,6 +406,7 @@ function formatReply(val) {
   return '';
 }
 
+beacon.on('privacy:changed',()=>miniThread.replaceChildren());
 async function send(overrideText, extra = {}) {
   const text = String(overrideText !== undefined ? overrideText : quickInput.value).trim();
   if (!text) return;

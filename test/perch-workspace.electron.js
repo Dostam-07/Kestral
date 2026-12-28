@@ -21,6 +21,27 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--privacy')) {
+    const fixture=new BrowserWindow({frame:false,width:520,height:310,alwaysOnTop:true});
+    await fixture.loadURL('data:text/html,<title>Capture test</title><h1>Evidence Sample</h1>');
+    fixture.focus();
+    await sleep(450);
+    const set=data=>p('call(window.perch.privacy('+JSON.stringify(data)+'))');
+    const read=()=>run('dashboard','window.kestrel.screenOcr({})');
+    await set({scope:'off'});
+    assert.match((await read()).error,/off/);
+    await set({scope:'display',exclude:'electron.exe'});
+    assert.match((await read()).error,/excluded/);
+    await set({scope:'window'});
+    const captured=await read();
+    console.log('Window OCR',captured.error||captured.data?.text?.slice(0,60));
+    assert.match(captured.data?.text,/Evidence/i);
+    const stats=await p("call(window.perch.usage())");
+    assert.equal(stats.cost.requests,0);
+    assert.equal(stats.vision,'');
+    console.log('Screen off, exclusions, window scope and zero cost passed');
+    return;
+  }
   if(process.argv.includes('--undo')) {
     const entry=await p("call(window.perch.planUpdate({title:'Check schedule',due:'2030-05-01'}))");
     await p("call(window.perch.planUpdate({id:"+JSON.stringify(entry.id)+",due:'2030-05-07'}))");

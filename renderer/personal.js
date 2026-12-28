@@ -23,3 +23,15 @@ bindPersonal('dictation-settings',()=>call(window.perch.dictation()),data=>call(
 bindPersonal('teach',async()=>({}),data=>call(window.perch.teach(data)));
 
 bindPersonal('guidance',()=>call(window.perch.guide()),data=>call(window.perch.guide(data)));
+
+bindPersonal('privacy',()=>call(window.perch.privacy()),data=>call(window.perch.privacy(data)));
+$('privacy-panel').ontoggle=async()=>{
+  if(!$('privacy-panel').open) return;
+  const info=$('usage-detail');
+  info.textContent='Checking local speech and model settings…';
+  try{
+    const {providers,mode,vision,speech,cost}=await call(window.perch.usage());
+    const routes=providers.map(p=>p.id+' '+p.model+' ('+(p.local?'local':'remote')+')');
+    info.textContent='Local speech model '+(speech?'found':'not detected')+'. Vision route: '+(vision||'none')+'. Mode: '+mode+'. '+(routes.join(', ')||'No model configured')+'. Estimated USD '+cost.costUsd+' across '+cost.requests+' requests, '+cost.costUnknown+' unpriced. Local commands work without an API key. Weather, rates and search use the internet.';
+  }catch(e){info.textContent=e.message;}
+};

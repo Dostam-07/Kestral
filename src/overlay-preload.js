@@ -6,7 +6,7 @@ const CHANNELS = [
   'beacon:bubble', 'beacon:corner', 'task:event', 'kill:triggered', 'voice:toggle', 'guide:style',
   'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'settings:changed',
   'realtime:event', 'realtime:audio', 'realtime:transcript', 'keys:expiry-report', 'perch:meeting',
-  'consent:event'
+  'privacy:changed','consent:event'
 ];
 
 contextBridge.exposeInMainWorld('beacon', {

@@ -137,6 +137,19 @@ function resolveInstalledAppName(query) {
 let perchRegionWin = null;
 let perchCrypto = null;
 let personal,meetingLibrary,spokenShortcuts,undoPlan;
+let privacy={exclude:'',scope:'display',privateChat:false};
+function enforceCapture(windows,onlyActive=false) {
+  if(privacy.scope==='off') throw Error('Screen access is off in Perch → Tools.');
+  if(!privacy.exclude) return;
+  if(!windows?.foreground) throw Error('Could not verify app exclusions.');
+  const excluded=privacy.exclude.split(/[,\n]/).map(x=>x.trim().toLowerCase().replace(/\.exe$/,'')).filter(Boolean);
+  const targets=onlyActive?[windows.foreground]:[windows.foreground,...(windows.windows||[])];
+  if(targets.some(w=>excluded.includes(String(w.process||'').toLowerCase().replace(/\.exe$/,'')))) throw Error('Screen access blocked by an excluded app.');
+}
+async function guardDisplay() {
+  if(privacy.scope!=='display') throw Error('Full display capture is disabled in Perch → Tools.');
+  if(privacy.exclude) enforceCapture(await getWindows({adapter:platformAdapter}));
+}
 let guidance={only:false,outline:false};
 const guideNotice='Guide only is on. Ask me to point to a label or read the screen. Change this in Perch → Tools.';
 const guidedBlock=new Set(['hands:execute','appcontrol:run','appcontrol:resume','computeruse:run','task:plan-run','tasks:run','workflows:run','workflows:resume']);
@@ -508,6 +521,7 @@ function createSystemAdapter() {
     sendMessage: async (payload) => actionExecutor ? actionExecutor.sendMessage(payload || {}) : { ok: false, error: 'Sending messages is unavailable.' },
     typeText: async (text, opts) => actionExecutor ? actionExecutor.typeText(text, opts || {}) : hands.execute({ op: 'keys.text', text: String(text || '') }),
     screenshot: async (opts = {}) => {
+      await guardDisplay();
       const dir = path.join(app.getPath('userData'), 'screenshots');
       fs.mkdirSync(dir, { recursive: true });
       const displays = screen.getAllDisplays().map((d) => ({ ...d, primary: d.id === screen.getPrimaryDisplay().id }));
@@ -937,6 +951,7 @@ function perksCalendarHasUpcoming() {
 }
 
 async function captureDisplayNative(disp) {
+  await guardDisplay();
   const scale = disp.scaleFactor || 1;
   const w = Math.max(1, Math.round(disp.size.width * scale));
   const h = Math.max(1, Math.round(disp.size.height * scale));
@@ -1138,7 +1153,13 @@ async function captureScreenForGuidance(opts = {}) {
   const perm = checkScreenPermission({ systemPreferences });
   if (!perm.granted) throw new Error(perm.note || 'Screen capture permission denied by OS.');
   const displays = screen.getAllDisplays().map((d) => ({ ...d, primary: d.id === screen.getPrimaryDisplay().id }));
-  const windows = await getWindows({ adapter: platformAdapter });
+  let windows = await getWindows({ adapter: platformAdapter });
+  const windowOnly=privacy.scope==='window';
+  enforceCapture(windows,windowOnly);
+  if(windowOnly) {
+    if(process.platform!=='win32'||!windows.foreground?.hwnd) throw Error('Cannot identify the active Windows window.');
+    windows={...windows,windows:[windows.foreground]};
+  }
   const chosen = pickDisplay(displays, {
     displayId: opts.displayId,
     foregroundWindow: windows.foreground,
@@ -1147,9 +1168,11 @@ async function captureScreenForGuidance(opts = {}) {
   const scale = chosen.scaleFactor || 1;
   const physW = Math.max(1, Math.round(chosen.size.width * scale));
   const physH = Math.max(1, Math.round(chosen.size.height * scale));
-  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: physW, height: physH } });
+  const sources = await desktopCapturer.getSources({ types: [windowOnly?'window':'screen'], thumbnailSize: { width: physW, height: physH } });
   if (!sources.length) throw new Error('No screen is available to capture.');
-  const src = sources.find((s) => String(s.display_id) === String(chosen.id)) || sources[0];
+  const src = windowOnly ? sources.find(s=>s.id.split(':')[1]===String(windows.foreground.hwnd) && s.name===windows.foreground.title)
+    : sources.find((s) => String(s.display_id) === String(chosen.id)) || sources[0];
+  if(!src) throw Error('The active window is not available for capture.');
   const img = src.thumbnail;
   const size = img.getSize();
   if (!size.width || !size.height) throw new Error('The screen capture was empty.');
@@ -1169,7 +1192,7 @@ async function captureScreenForGuidance(opts = {}) {
   const file = path.join(dir, 'guidance-' + Date.now() + ext);
   fs.writeFileSync(file, comp.buffer);
   return {
-    file, mime: comp.mime, dataUrl: comp.dataUrl,
+    windowOnly, file, mime: comp.mime, dataUrl: comp.dataUrl,
     width: comp.width, height: comp.height,
     originalWidth: comp.originalWidth, originalHeight: comp.originalHeight,
     originalBytes: comp.originalBytes, compressedBytes: comp.compressedBytes, savedPct: comp.savedPct,
@@ -1253,7 +1276,7 @@ async function runScreenGuidance(payload = {}) {
     beaconBubble('Inspecting screen...', { streaming: true });
     windows = capture.windows;
     protectScreenContext(windows);
-    if (windows.ok && windows.foreground) controls = await getControls({ adapter: platformAdapter, hwnd: 0, max: 140 });
+    if (windows.ok && windows.foreground) controls = await getControls({ adapter: platformAdapter, hwnd: capture.windowOnly ? windows.foreground.hwnd : 0, max: 140 });
     else controls = { ok: false, error: windows.ok ? 'No foreground window reported.' : (windows.error || 'Window layout unavailable.'), controls: [] };
 
     // Local OCR text extraction (preserves line breaks when supported)
@@ -1299,7 +1322,7 @@ async function runScreenGuidance(payload = {}) {
       display: capture.display,
       absoluteVirtualCoords: useAbsUia
     });
-    if (grounded.found && grounded.target) {
+    if (!capture.windowOnly && grounded.found && grounded.target) {
       startGuideSession({
         display: capture.display,
         target: grounded.target,
@@ -1381,7 +1404,9 @@ async function actOnLabel(act, selection = null) {
   // An old arrow or guide can cover the next label in a screenshot.
   if (activeGuide || marksWin?.isVisible()) stopGuideSession('new_target', true);
   const epoch = actionStopEpoch;
-  const { foreground } = await getWindows({adapter:platformAdapter});
+  const currentWindows=await getWindows({adapter:platformAdapter});
+  enforceCapture(currentWindows,true);
+  const { foreground }=currentWindows;
   if (!foreground) return {ok:false,text:'I could not identify the foreground window.'};
   const display = pickDisplay(screen.getAllDisplays(), {foregroundWindow:foreground,cursorPoint:screen.getCursorScreenPoint()});
   const { controls } = await getControls({adapter:platformAdapter,hwnd:foreground.hwnd,max:400});
@@ -1395,6 +1420,7 @@ async function actOnLabel(act, selection = null) {
   let source = 'accessibility';
   let hits = (act.numbered ? numberedControls(controls) : matchLabels(act.target, controls, act.kind === 'point')).map(c => ({...toDip(c),label:c.name,control:c}));
   if (!hits.length) {
+    if(privacy.scope==='window') return {ok:false,text:'No accessible label in the active window. Display OCR targeting is disabled.'};
     source = 'OCR';
     const visible = beacon?.isVisible();
     let cap;
@@ -2444,7 +2470,7 @@ function registerIpc() {
       if (local) return finishReply(local.text, { ok: local.ok });
     } catch (e) { return finishReply(e.message, { ok:false }); }
     lastChatUserText = raw;
-    if (store.get().autoExtractMemory) {
+    if (!privacy.privateChat && store.get().autoExtractMemory) {
       for (const f of memory.extractFacts(raw)) memory.add({ ...f, source: 'auto' });
     }
     if (memory.saidToForget(raw)) {
@@ -3210,6 +3236,21 @@ function registerIpc() {
   });
 
   // File shelf
+  handle('personal:privacy',data=>{
+    if(!data) return privacy;
+    if(!['display','window','off'].includes(data.scope)) throw Error('Choose a capture scope.');
+    privacy=personal.write('privacy',{scope:data.scope,exclude:String(data.exclude||'').trim().slice(0,2000),privateChat:!!data.privateChat});
+    lastChatReplyText=lastChatUserText='';
+    stopGuideSession('privacy',true);
+    broadcast('privacy:changed',{privateChat:privacy.privateChat});
+    return privacy;
+  });
+  handle('personal:usage',async()=>{
+    const settings=store.get();
+    const providers=chat.providerList(settings).map(p=>({id:p.id,model:p.model,local:p.local}));
+    const v=chat.computeRoute(settings,'Describe the image',{kind:'vision',needs:['vision'],longContext:false});
+    return {providers,mode:settings.modelMode||'auto',vision:v.capabilities?.vision && !v.error ? v.model : '',speech:!!(await voiceStatus()).modelDir,cost:usageLedger.summary().total};
+  });
   handle('personal:guide',data=>{
     if(!data) return guidance;
     const wasOn=guidance.only;
@@ -3722,7 +3763,7 @@ async function initCore() {
     getStopEpoch: () => actionStopEpoch
   });
   system = createSystemAdapter();
-  chat = createChat({ store, db, memory, health, catalog, usage: usageLedger });
+  chat = createChat({ store, db, memory, health, catalog, usage: usageLedger, privateChat:()=>privacy.privateChat });
   const notifyReminder = text => {
     if (beacon) beaconBubble(text);
     if (store.get().tts.enabled && /^(Alarm|Timer|Focus timer)$/.test(text)) speakLocalized(text + ' finished.').catch(() => {});
@@ -3787,6 +3828,7 @@ async function initCore() {
   perchCrypto = createPerchCrypto({ userData, safeStorage });
   personal=require('./personal').createPersonal(db,perchCrypto);
   perchStore = createPerchStore({ db, crypt: perchCrypto });
+  privacy=personal.read('privacy',privacy);
   guidance=personal.read('guide',guidance);
   spokenShortcuts=require('./shortcuts').createShortcuts(personal,workflows);
   meetingLibrary=require('./meeting-library').createLibrary(perchStore,personal);
@@ -3948,6 +3990,7 @@ async function captureMeetingVisual(meetingId, trigger = 'manual', reason = '') 
     });
     if (guard.pause) return { saved: false, paused: true, reason: guard.reason };
 
+    await guardDisplay();
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1280, height: 720 } });
     if (!sources.length) return { saved: false, reason: 'no_screen' };
     const img = sources[0].thumbnail;
