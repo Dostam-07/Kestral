@@ -1,5 +1,21 @@
 # Kestrel reference audit and build order
 
+## Skydive follow-up order
+
+This pass compares [OpenAI's desktop guide](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) and [product overview](https://openai.com/index/meet-skydive/) with Kestrel’s implementation. The list below precedes the follow-up build.
+
+| Order | Work | Acceptance check |
+| --- | --- | --- |
+| P0 | Preserve takeover, approval and target identity during any new action path | Stop cancels pending input, duplicate names require selection and a changed target never receives a follow-up. |
+| P1 | Act independently of the user pointer where the OS supports it | Exercise a real accessible button without moving the Windows mouse. Keep the existing checked click path for unsupported controls. |
+| P1 | Mid-task direction changes | Interrupt a running task and apply a new explicit request after cancellation. Preserve approval and reject partial speech and stale runs. |
+| P2 | Separate action speed from visual pace and model choice | Change actual input timing without changing guide animation, provider or model. |
+| P2 | Custom instructions | Save user preferences locally. Apply them to relevant model requests and exclude them from isolated requests. |
+| P3 | Restore the original icon and offer a first-run choice of rope or person | Preview both real guides, save with Next, reopen and change the companion from Settings. |
+| P4 | Refresh real captures, coverage and release notes | Verify the README media, offline paths and Windows build. |
+
+Hosted plan allowances and proprietary inference speeds belong to the hosted service. Kestrel uses the selected provider's capabilities. Full live editing across arbitrary apps, unrestricted parallel cursors and streaming speculative execution remain [VERIFY].
+
 ## Desktop assistant update
 
 The comparison uses the public [Skydive controls](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) and [interaction overview](https://openai.com/index/meet-skydive/). The original eleven-product audit and implementation order follow below. The table records Kestrel behavior, including the limits of this Windows pass.

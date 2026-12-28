@@ -1479,7 +1479,7 @@ async function actOnLabel(act, selection = null) {
     if (!hits.length) return {ok:false,text:'No visible controls or words to number.'};
   }
   if (!hits.length) return {ok:false,text:'I could not find “'+act.target+'”. Say a visible label. For unfamiliar steps, use an AI model in Settings.'};
-  const signature = JSON.stringify([foreground.hwnd,foreground.title,display.id,source,hits.map(h=>[h.x,h.y,h.width,h.height,h.label,h.control?.automationId,h.control?.type])]);
+  const signature = JSON.stringify([foreground.hwnd,foreground.title,display.id,source,hits.map(h=>[h.x,h.y,h.width,h.height,h.label,h.control?.automationId,h.control?.type,h.control?.runtimeId])]);
   if (selection && (selection.signature !== signature || !hits[selection.index])) {
     return {ok:false,text:'The choices changed. Please name the control again.'};
   }
@@ -1505,6 +1505,7 @@ async function actOnLabel(act, selection = null) {
   const r = await hands.execute({op:'mouse.click',...point,button:act.button || 'left',double:!!act.double},
     {target:hit.label,targetElement:hit.control,targetWindowTitle:foreground.title,
       targetHwnd:win ? foreground.hwnd : 0,signal:act.signal});
+  if (r.ok && r.method==='invoke') return {ok:true,verified:false,text:'Invoked “'+hit.label+'” without moving your pointer. I couldn’t verify the result.'};
   return {ok:r.ok,verified:false,text:r.ok ? 'Sent a click to “'+hit.label+'”. I couldn’t verify the result.' : r.error};
 }
 

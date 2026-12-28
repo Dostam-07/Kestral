@@ -164,10 +164,27 @@ try {
         for ($i=0; $i -lt 5 -and $null -ne $el; $i++) {
           $c = $el.Current
           if ($c.IsPassword -or -not $c.IsEnabled) { throw 'Protected or disabled control.' }
-          if ($c.Name -eq $op.expectedLabel) { $found = $true; break }
+          if ($c.Name -ceq $op.expectedLabel -and
+              (-not $op.invokeId -or (($el.GetRuntimeId() -join ',') -eq $op.invokeId))) {
+            $found = $true
+            break
+          }
           $el = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($el)
         }
         if (-not $found) { throw 'The target label changed. Please name the control again.' }
+        if ($op.invokeId) {
+          if ($c.IsOffscreen -or $c.ControlType -ne [System.Windows.Automation.ControlType]::Button) {
+            throw 'Button no longer visible.'
+          }
+          $pattern = $null
+          if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+            # Do not retry with a physical click after an ambiguous invocation.
+            [WinHands]::CheckPoint($op.x,$op.y,$op.expectedHwnd,$false)
+            $pattern.Invoke()
+            @{ ok = $true; op = 'mouse.click'; method = 'invoke' } | ConvertTo-Json -Compress
+            exit 0
+          }
+        }
       }
       if (-not [WinHands]::SetCursorPos([int]$op.x, [int]$op.y)) { throw "SetCursorPos failed (target may be elevated or off-screen)" }
       Start-Sleep -Milliseconds 25

@@ -105,10 +105,14 @@ app.whenReady().then(async()=>{
     await focus();
     assert.ok((await ask('point at Share')).ok);
     assert.ok(w.isFocused());
+    const pointer=require('electron').screen.getCursorScreenPoint();
     const result=await ask('इसे क्लिक करो');
     assert.ok(result.ok,result.text);
     await sleep(400);
     assert.equal(await count(),1);
+    assert.match(result.text,/without moving your pointer/);
+    assert.deepEqual(require('electron').screen.getCursorScreenPoint(),pointer);
+    console.log('UI Automation invoked Share once without moving the system pointer');
     assert.equal((await ask('click it')).ok,false);
     console.log('Companion, inert notes, clear, stale rejection, Hindi follow-up and single use passed');
     return;

@@ -348,6 +348,7 @@ async function getControls(opts = {}) {
     index: i + 1,
     type: String(c.type || 'Control'),
     name: c.isPassword ? '[password field]' : String(c.name || '').slice(0, 100),
+    ...(c.runtimeId ? {runtimeId:String(c.runtimeId)} : {}),
     automationId: String(c.automationId || '').slice(0, 80),
     enabled: c.enabled !== false,
     focused: !!c.focused,

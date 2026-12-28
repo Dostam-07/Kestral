@@ -235,6 +235,8 @@ function createHands({
     const v = validateOp(rawOp);
     if (!v.ok) return { ok: false, refused: true, reason: 'invalid_op', error: v.error };
     const op = v.op;
+    // These fields are derived from the live accessibility tree only.
+    delete op.invokeId;
 
     // 1) Secret filter on all text-bearing operations.
     if (TEXT_OPS.has(op.op)) {
@@ -309,6 +311,13 @@ function createHands({
           .sort((a,b) => a.width*a.height - b.width*b.height)[0];
         if (live?.name && targetElement?.name && live.name !== targetElement.name) {
           return {ok:false,refused:true,reason:'target_changed',error:'The visible control changed. No click sent.'};
+        }
+        if (platform==='win32' && targetHwnd && targetElement?.runtimeId && targetElement.type==='Button') {
+          if (!live || live.runtimeId!==targetElement.runtimeId || live.enabled===false ||
+              ['x','y','width','height'].some(key=>live[key]!==targetElement[key])) {
+            return {ok:false,refused:true,reason:'target_changed',error:'The button changed. No click sent.'};
+          }
+          if (!op.double && (!op.button || op.button==='left') && live.name) op.invokeId=live.runtimeId;
         }
         targetElement = live?.name ? live : targetElement || live;
         if (targetElement && isPasswordElement(targetElement)) return { ok: false, refused: true, reason: 'password_field', error: 'Cannot click a password field.' };

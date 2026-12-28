@@ -46,7 +46,12 @@ try {
       if ($c.IsPassword) { $name = '[password field]' } else { $name = [string]$c.Name }
       if ($name.Length -gt 100) { $name = $name.Substring(0, 100) }
       $type = ([string]$c.ControlType.ProgrammaticName).Replace('ControlType.', '')
+      $runtimeId = ''
+      if ($type -eq 'Button') {
+        try { $runtimeId = $e.GetRuntimeId() -join ',' } catch {}
+      }
       [void]$controls.Add(@{
+        runtimeId = $runtimeId;
         type = $type; name = $name; automationId = [string]$c.AutomationId; enabled = [bool]$c.IsEnabled; focused = [bool]$c.HasKeyboardFocus;
         x = [int]$r.X; y = [int]$r.Y; width = [int]$r.Width; height = [int]$r.Height
       })
