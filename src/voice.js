@@ -474,7 +474,9 @@ function createVoiceWorker({ idleShutdownMs = 5 * 60 * 1000, spawnImpl = spawn, 
 
   function touchIdle() {
     if (idleTimer) clearTimeout(idleTimer);
-    if (idleShutdownMs > 0) {
+    idleTimer = null;
+    // Only the per-request timeout may interrupt a busy recognizer.
+    if (child && inflight.size === 0 && idleShutdownMs > 0) {
       idleTimer = setTimeout(() => stop(), idleShutdownMs);
       if (idleTimer.unref) idleTimer.unref();
     }
@@ -554,14 +556,15 @@ function createVoiceWorker({ idleShutdownMs = 5 * 60 * 1000, spawnImpl = spawn, 
       return runOneShot(info.python, wavPath, model, lang, threads, env);
     }
     const id = ++seq;
-    touchIdle();
     const parsed = await new Promise((resolve) => {
       const timer = setTimeout(() => { inflight.delete(id); stop(); resolve({ ok: false, timedOut: true, error: 'worker timeout' }); }, 180000);
       if (timer.unref) timer.unref();
       inflight.set(id, { resolve, timer });
+      touchIdle();
       try { child.stdin.write(JSON.stringify({ id, cmd: 'transcribe', wav: wavPath, language: lang }) + '\n'); }
       catch (e) { clearTimeout(timer); inflight.delete(id); resolve({ ok: false, error: e.message }); }
     });
+    touchIdle();
     return { code: parsed.ok ? 0 : 1, timedOut: !!parsed.timedOut, parsed, stdout: '', stderr: parsed.error || '' };
   }
 

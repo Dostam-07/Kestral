@@ -73,6 +73,34 @@ test('TTS dispatches via stdin across win32, darwin, and linux and supports inte
   assert.equal(rLin.fallback, 'web-speech');
 });
 
+test('idle shutdown waits for the last active transcription to finish', async () => {
+  const proc = makeFakeProc({autoCloseMs:null});
+  const worker = createVoiceWorker({idleShutdownMs:25, spawnImpl:()=>{
+    setImmediate(()=>proc.stdout.emit('data', '{"ready":true}\n'));
+    return proc;
+  }});
+  const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
+  const run = () => worker.transcribe('sample.wav','en',{info:{python:'python'},model:'base',threads:2});
+  const reply = id => proc.stdout.emit('data',JSON.stringify({id,ok:true,text:'ready'})+'\n');
+  try {
+    proc.stdin.write = () => true;
+    const first = run();
+    await new Promise(resolve=>setImmediate(resolve));
+    const last = run();
+    await wait(55);
+    assert.ok(worker.isRunning(),'an active transcription is not idle');
+    reply(1);
+    assert.equal((await first).code,0);
+    await wait(55);
+    assert.ok(worker.isRunning(),'one request is still pending');
+    reply(2);
+    assert.equal((await last).code,0);
+    assert.ok(worker.isRunning());
+    await wait(55);
+    assert.equal(worker.isRunning(),false);
+  } finally { worker.stop(); }
+});
+
 test('resident voice worker handles JSON-line protocol and stops cleanly', async () => {
   const worker = createVoiceWorker({
     idleShutdownMs: 60000,
