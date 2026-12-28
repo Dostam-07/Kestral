@@ -4241,6 +4241,14 @@ function syncPointerGuard() {
   if (pointerPollTimer.unref) pointerPollTimer.unref();
 }
 
+let settingsFlushed=false,flushing=false;
+app.on('before-quit',event=>{
+  if(!store||settingsFlushed) return;
+  event.preventDefault();
+  if(flushing) return;
+  flushing=true;
+  store.flush().finally(()=>{settingsFlushed=true;app.quit();});
+});
 app.on('will-quit', () => {
   resources?.stop();
   try { stopPointerGuard(); } catch { /* ignore */ }
@@ -4261,7 +4269,6 @@ app.on('will-quit', () => {
   try { hands && hands.kill('quit'); } catch { /* ignore */ }
   try { activeRun && activeRun.controller.abort(); } catch { /* ignore */ }
   try { realtimeVoice && realtimeVoice.disconnect('quit'); } catch { /* ignore */ }
-  try { store && store.flush && store.flush(); } catch { /* ignore */ }
   try { db && db.close(); } catch { /* ignore */ }
 });
 app.on('window-all-closed', () => { /* tray keeps the app alive */ });

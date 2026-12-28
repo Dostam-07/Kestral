@@ -297,10 +297,19 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
   }
 
   function save() {
+    if(state==='failed' && fs.existsSync(file)){
+      // Never overwrite an earlier recovery copy.
+      const backup=file+'.recovery';
+      const dest=fs.existsSync(backup)?backup+'-'+Date.now():backup;
+      fs.copyFileSync(file,dest,fs.constants.COPYFILE_EXCL);
+    }
     const payload = JSON.stringify(data);
     if (hasAsyncApi) {
       // Avoid Electron 45 sync safeStorage deprecation warnings by encrypting asynchronously.
-      pendingAsyncSave = pendingAsyncSave.then(() => saveAsync()).catch(() => {});
+      pendingAsyncSave = pendingAsyncSave.then(() => saveAsync()).catch(e => {
+        state='failed';
+        lastError='Settings save failed: '+e.message;
+      });
       state = 'ok';
       lastError = '';
       return;

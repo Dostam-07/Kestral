@@ -112,3 +112,13 @@ test('Electron 45 async decryption returns a result object on reopen',async()=>{
   assert.equal(next.get().userName,'Reopen test');
   assert.equal(next.get().alwaysOn.enabled,false);
 });
+
+test('first edit after damaged settings preserves the original bytes for recovery', async()=>{
+  const userData=tmp();
+  const store=createStore({userData,safeStorage:fakeSafe});
+  fs.writeFileSync(store.file,'{broken');
+  assert.equal(store.publicSettings().readState,'failed');
+  store.set({userName:'New'});
+  assert.equal(fs.readFileSync(store.file+'.recovery','utf8'),'{broken');
+  assert.equal(store.get().userName,'New');
+});

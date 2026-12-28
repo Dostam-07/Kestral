@@ -11,6 +11,10 @@ if(reopen) assert.ok(fs.existsSync(marker));
 process.argv.push('--data-dir='+dir);
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 app.commandLine.appendSwitch('host-resolver-rules','MAP * ~NOTFOUND');
+if(process.argv.includes('--upgrade')&&!reopen) {
+  fs.writeFileSync(path.join(dir,'companion-settings.json'),JSON.stringify({tts:{enabled:false},alwaysOn:{enabled:false,muted:false}}));
+}
+if(process.argv.includes('--recovery')&&!reopen) fs.writeFileSync(path.join(dir,'settings.json'),'{broken');
 require('../src/main');
 app.whenReady().then(async()=>{
   const win=id=>BrowserWindow.getAllWindows().find(w=>!w.webContents.isLoading()&&w.webContents.getURL().endsWith('/'+id+'.html'));
@@ -21,6 +25,22 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--recovery')) {
+    assert.equal((await dash('settingsGet()')).readState,'failed');
+    await dash("settingsSet({userName:'Restored'})");
+    await sleep(450);
+    assert.equal(fs.readFileSync(path.join(dir,'settings.json.recovery'),'utf8'),'{broken');
+    console.log('Real profile recovery copy preserved after editing');
+    return;
+  }
+  if(process.argv.includes('--upgrade')) {
+    const prefs=await dash('settingsGet()');
+    assert.equal(prefs.tts.enabled,true);
+    assert.equal(prefs.alwaysOn.enabled,true);
+    assert.ok(fs.existsSync(path.join(dir,'settings.json')));
+    console.log('Upgraded legacy defaults, speech and hands-free enabled in Dashboard');
+    return;
+  }
   if(process.argv.includes('--watch')) {
     app.setAccessibilitySupportEnabled(true);
     const w=new BrowserWindow({alwaysOnTop:true,width:500,height:300,frame:false});
