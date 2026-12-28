@@ -302,6 +302,18 @@
 
     <!-- TOOLS -->
     <section id="tab-tools" class="tab-panel hidden" role="tabpanel" aria-label="Quick tools">
+      <details class="card" id="sharing"><summary>Share with an MCP client</summary>
+        <form id="share">
+          <p>Share a read-only snapshot for 15 minutes. Any client with the configuration can read and retain it. Treat the configuration like a password.</p>
+          <label><input name="todos" type="checkbox"> Open to-dos</label>
+          <label>Meeting transcript <select name="meeting" id="share-meeting"><option value="">None</option></select></label>
+          <label>Selected text to share<textarea name="selection" rows="2" placeholder="Paste just the selection"></textarea></label>
+          <button type="submit">Share snapshot</button>
+          <button id="revoke" type="button">Stop sharing</button>
+          <output aria-live="polite"></output>
+          <textarea id="client" rows="4" hidden readonly aria-label="Private MCP configuration"></textarea>
+        </form>
+      </details>
       <details class="card" id="privacy-panel"><summary>Privacy, models and cost</summary>
         <form id="privacy">
           <label><input type="checkbox" name="privateChat"> Don’t save model chat or extract memories</label>

@@ -21,6 +21,30 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--mcp')) {
+    await p("call(window.perch.planUpdate({title:'Share me'}))");
+    const cfg=await p("call(window.perch.share({todos:true,selection:'click Send'}))");
+    const request=async()=>{
+      const proc=require('node:child_process').spawn(process.execPath,cfg.args,{env:{...process.env,...cfg.env,ELECTRON_RUN_AS_NODE:'1'},windowsHide:true});
+      let buffer='';
+      proc.stdout.on('data',x=>buffer+=x);
+      for(const [id,method] of ['initialize','resources/list','resources/read','tools/call','resources/read'].entries()){
+        proc.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params:{uri:id===2?'kestrel://session/selection':'file:///private'}})+'\n');
+      }
+      proc.stdin.end();
+      await require('node:events').once(proc,'close');
+      return buffer.trim().split('\n').map(line=>JSON.parse(line));
+    };
+    const replies=await request();
+    assert.equal(replies[1].result.resources.length,2);
+    assert.equal(JSON.parse(replies[2].result.contents[0].text),'click Send');
+    assert.equal(replies[3].error.code,-32601);
+    assert.equal(replies[4].error.code,-32002);
+    await p('call(window.perch.revoke())');
+    assert.equal((await request())[2].error.code,-32000);
+    console.log('Actual stdio list, read, rejected tool and URI, immediate revocation passed');
+    return;
+  }
   if(process.argv.includes('--privacy')) {
     const fixture=new BrowserWindow({frame:false,width:520,height:310,alwaysOnTop:true});
     await fixture.loadURL('data:text/html,<title>Capture test</title><h1>Evidence Sample</h1>');

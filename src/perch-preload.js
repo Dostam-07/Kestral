@@ -7,6 +7,8 @@ const invoke = (ch, ...args) => ipcRenderer.invoke(ch, ...args);
 
 contextBridge.exposeInMainWorld('perch', {
   platform: process.platform,
+  share:data=>invoke('resources:start',data),
+  revoke:()=>invoke('resources:stop'),
   privacy:data=>invoke('personal:privacy',data),
   usage:()=>invoke('personal:usage'),
   guide:data=>invoke('personal:guide',data),

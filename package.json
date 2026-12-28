@@ -117,6 +117,7 @@
     "asarUnpack": [
       "src/*.ps1",
       "src/*.py",
+      "src/mcp-client.js",
       "src/perch-hook-client.js"
     ]
   }

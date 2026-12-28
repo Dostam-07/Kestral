@@ -136,7 +136,7 @@ function resolveInstalledAppName(query) {
 }
 let perchRegionWin = null;
 let perchCrypto = null;
-let personal,meetingLibrary,spokenShortcuts,undoPlan;
+let resources,personal,meetingLibrary,spokenShortcuts,undoPlan;
 let privacy={exclude:'',scope:'display',privateChat:false};
 function enforceCapture(windows,onlyActive=false) {
   if(privacy.scope==='off') throw Error('Screen access is off in Perch → Tools.');
@@ -3236,6 +3236,8 @@ function registerIpc() {
   });
 
   // File shelf
+  handle('resources:start',data=>resources.share(data));
+  handle('resources:stop',()=>{resources.stop();return true;});
   handle('personal:privacy',data=>{
     if(!data) return privacy;
     if(!['display','window','off'].includes(data.scope)) throw Error('Choose a capture scope.');
@@ -3832,6 +3834,7 @@ async function initCore() {
   guidance=personal.read('guide',guidance);
   spokenShortcuts=require('./shortcuts').createShortcuts(personal,workflows);
   meetingLibrary=require('./meeting-library').createLibrary(perchStore,personal);
+  resources=require('./resources').createResources(tasks,meetingLibrary);
   const getForegroundApp = async () => {
     try {
       const w = await platformAdapter.getWindows({ timeoutMs: 1200 });
@@ -4183,6 +4186,7 @@ function syncPointerGuard() {
 }
 
 app.on('will-quit', () => {
+  resources?.stop();
   try { stopPointerGuard(); } catch { /* ignore */ }
   try { if (perchAlertTimer) clearInterval(perchAlertTimer); } catch { /* ignore */ }
   try { if (perchScratchTimer) clearTimeout(perchScratchTimer); } catch { /* ignore */ }

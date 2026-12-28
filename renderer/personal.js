@@ -35,3 +35,28 @@ $('privacy-panel').ontoggle=async()=>{
     info.textContent='Local speech model '+(speech?'found':'not detected')+'. Vision route: '+(vision||'none')+'. Mode: '+mode+'. '+(routes.join(', ')||'No model configured')+'. Estimated USD '+cost.costUsd+' across '+cost.requests+' requests, '+cost.costUnknown+' unpriced. Local commands work without an API key. Weather, rates and search use the internet.';
   }catch(e){info.textContent=e.message;}
 };
+
+$('sharing').ontoggle=async()=>{
+  if(!$('sharing').open) return;
+  const list=await call(window.perch.library());
+  $('share-meeting').replaceChildren(new Option('None',''),...list.filter(m=>m.status!=='recording').map(m=>new Option(m.title+' · '+m.startedAt,m.id)));
+};
+let shareTimeout;
+const clearShare=()=>{
+  $('client').value='';
+  $('client').hidden=true;
+  $('share').reset();
+  $('share').querySelector('output').textContent='Sharing stopped.';
+};
+$('share').onsubmit=async e=>{
+  e.preventDefault();
+  const out=$('share').querySelector('output');
+  try {
+    const cfg=await call(window.perch.share(Object.fromEntries(new FormData(e.target))));
+    $('client').value=JSON.stringify({mcpServers:{kestrel:cfg}},null,2);
+    $('client').hidden=false;
+    out.textContent='Active for 15 minutes. Use this configuration with a trusted local client and Node.js.';
+    shareTimeout=setTimeout(clearShare,900000);
+  } catch(e){out.textContent=e.message;}
+};
+$('revoke').onclick=async()=>{await call(window.perch.revoke());clearTimeout(shareTimeout);clearShare();};
