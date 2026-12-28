@@ -227,7 +227,7 @@ function createHands({
     return runChild('xdotool', args, { timeoutMs: 12000 });
   }
 
-  async function execute(rawOp, { targetElement = null, target = '', targetWindowTitle = '', targetHwnd = 0, signal = null, checkIdle = true, preApproved = false } = {}) {
+  async function execute(rawOp, { targetElement = null, target = '', targetWindowTitle = '', targetHwnd = 0, targetField = '', signal = null, checkIdle = true, preApproved = false } = {}) {
     if (killed || (signal && signal.aborted)) {
       return { ok: false, refused: true, reason: 'kill_switch', error: 'Action refused: kill switch is active.' };
     }
@@ -255,6 +255,10 @@ function createHands({
       }
       if (op.op === 'keys.text' || op.op === 'keys.slow' || isPasteChord(op)) {
         const focused = await adapter.getFocusedControl();
+        if (targetField && (!focused?.ok || focused.runtimeId !== targetField)) {
+          return {ok:false,refused:true,reason:'focus_lost',error:'The dictation field changed. Nothing typed.'};
+        }
+        if (targetField) op.expectedField = targetField;
         if (focused && focused.ok && isPasswordElement(focused)) {
           onLog({ event: 'refused', reason: 'password_field', op: op.op });
           return { ok: false, refused: true, reason: 'password_field', error: 'Refused: the focused field appears to be a password input.' };

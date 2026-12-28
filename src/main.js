@@ -1932,9 +1932,14 @@ function registerIpc() {
     return r;
   });
   handle('voice:dictationTarget',async()=> {
-    const {foreground} = await getWindows({adapter:platformAdapter});
+    let [{foreground},field] = await Promise.all([getWindows({adapter:platformAdapter}),platformAdapter.getFocusedControl()]);
+    // Chromium can initially expose its host pane while enabling UI Automation.
+    if (process.platform==='win32' && field?.ok && /^(Pane|Window|Group)$/i.test(field.type)) {
+      field = await platformAdapter.getFocusedControl();
+    }
+    if (!field?.ok || sensitive.isPasswordElement(field) || (process.platform==='win32' && !field.runtimeId)) throw Error('Cannot verify a safe dictation field.');
     if (!foreground?.title || (process.platform==='win32' && !foreground.hwnd)) throw Error('No focused dictation target.');
-    return {title:foreground.title,hwnd:foreground.hwnd};
+    return {title:foreground.title,hwnd:foreground.hwnd,field:field.runtimeId};
   });
   handle('voice:toggle', () => { toggleVoiceFromHotkey(); return true; });
   handle('tts:status', () => tts.detect());
@@ -2306,7 +2311,7 @@ function registerIpc() {
       if (screenChoice) stopGuideSession('dictation',true);
       if (store.get().examMode) return finishReply('Dictation is paused in Exam Mode.',{ok:false});
       const result = await hands.execute({op:'keys.text',text:dictated},{
-        targetHwnd:dictationTarget?.hwnd || 0, targetWindowTitle:dictationTarget?.title || ''
+        targetField:dictationTarget?.field, targetHwnd:dictationTarget?.hwnd || 0, targetWindowTitle:dictationTarget?.title || ''
       });
       return finishReply(result.ok ? 'Sent text to the focused field.' : result.error || 'Could not type.',{
         ok:result.ok,kind:'intent',extra:{intent:'type_text',executed:result.ok,verified:false}

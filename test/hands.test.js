@@ -225,3 +225,14 @@ test('a caller-provided control cannot mask a live Send button',async()=>{
   assert.equal(r.ok,false);
   assert.equal(spawn.calls.length,0);
 });
+
+test('dictation cannot type in a replacement input with the same title',async()=>{
+  const spawn=makeSpawn();
+  const h=createHands({platform:'win32',spawnImpl:spawn.spawnImpl,consent:makeConsent(true).cm,adapter:{
+    getWindows:async()=>({foreground:{hwnd:9,title:'Document'}}),
+    getFocusedControl:async()=>({ok:true,runtimeId:'replacement'})
+  }});
+  const r=await h.execute({op:'keys.text',text:'Private draft'},{targetHwnd:9,targetField:'initial'});
+  assert.equal(r.reason,'focus_lost');
+  assert.equal(spawn.calls.length,0);
+});

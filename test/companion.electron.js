@@ -194,13 +194,14 @@ async function run() {
   if (process.argv.includes('--dictate')) {
     assert.ok(voice.dictationKey && shortcuts.isRegistered(voice.dictationKey));
     const field = new BrowserWindow({width:460,height:220,frame:false});
-    await field.loadURL('data:text/html,<title>Kestrel Dictation</title><textarea autofocus></textarea>');
+    await field.loadURL('data:text/html,<title>Kestrel Dictation</title><textarea autofocus></textarea><textarea></textarea>');
     field.show();
     field.focus();
     await sleep(600);
     assert.ok(field.isFocused());
     const target = (await js('window.beacon.dictationTarget()')).data;
     assert.equal(target.title,'Kestrel Dictation');
+    console.log('focused IDs',target.field,(await js('window.beacon.dictationTarget()')).data?.field);
     const say = () => js('window.beacon.chatSend('+JSON.stringify({
       text:'dictate Hello  दोस्त! What time is it?',source:'voice',final:true,dictationTarget:target
     })+')');
@@ -211,7 +212,11 @@ async function run() {
     await sleep(200);
     const read = () => field.webContents.executeJavaScript("document.querySelector('textarea').value");
     assert.equal(await read(),'Hello  दोस्त! What time is it?');
-    await field.webContents.executeJavaScript("document.title='Different conversation';true");
+    await field.webContents.executeJavaScript("document.querySelectorAll('textarea')[1].focus();true");
+    await sleep(300);
+    assert.equal((await say()).data?.ok,false);
+    assert.equal(await field.webContents.executeJavaScript("document.querySelectorAll('textarea')[1].value"),'');
+    await field.webContents.executeJavaScript("document.querySelector('textarea').focus();document.title='Different conversation';true");
     await sleep(350);
     assert.equal((await say()).data?.ok,false);
     assert.equal(await read(),'Hello  दोस्त! What time is it?');
