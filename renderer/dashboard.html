@@ -435,6 +435,10 @@
         <select id="assist-key" aria-describedby="assist-note"></select>
       </label>
       <p class="muted" id="assist-note" role="status"></p>
+      <label class="field"><span>Action speed</span><select id="action-speed">
+        <option value="deliberate">Deliberate</option><option value="balanced">Balanced</option><option value="fast">Fast</option>
+      </select></label>
+      <p class="muted" id="speed-note" role="status">Paces clicks and keyboard actions. Change the animation separately in Perch → Tools.</p>
       <h3 data-i18n="settings.guide_style">Guide Style</h3>
       <p class="muted">Choose how Kestrel points to a target button on screen. Only one style is active at a time. Press Esc or choose Clear marks in the companion to dismiss a pointer.</p>
       <div class="style-picker" role="radiogroup" aria-label="Guide style">
@@ -465,6 +469,10 @@
     </div>
 
     <div class="card" data-category="privacy">
+      <h3>Custom instructions</h3>
+      <p class="muted">These preferences go to the selected model with regular chats. Private chats and isolated drafts exclude them.</p>
+      <textarea id="instructions" aria-label="Custom instructions" maxlength="1000" rows="3" placeholder="Keep answers brief and use metric units."></textarea>
+      <div class="row-inline pad-top"><button id="instructions-save" class="primary">Save instructions</button><span id="instruction-status" class="muted" role="status"></span></div>
       <h3>AI Routing &amp; Safety</h3>
       <label class="field"><span>Active provider</span><select id="provider"></select></label>
       <label class="field"><span>Selection mode</span>

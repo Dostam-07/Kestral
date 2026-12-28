@@ -236,3 +236,12 @@ test('dictation cannot type in a replacement input with the same title',async()=
   assert.equal(r.reason,'focus_lost');
   assert.equal(spawn.calls.length,0);
 });
+
+test('deliberate input can be cancelled during pacing before any desktop access',async()=>{
+  const {createHands}=require('../src/hands');
+  const ctrl=new AbortController();
+  const hands=createHands({actionSpeed:()=> 'deliberate',adapter:{},consent:{request(){throw Error('too late');}}});
+  const job=hands.execute({op:'mouse.click',x:42,y:10},{signal:ctrl.signal});
+  ctrl.abort();
+  assert.equal((await job).reason,'kill_switch');
+});

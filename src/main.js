@@ -1597,7 +1597,17 @@ function registerIpc() {
     return { lang: clean, dict: loadLocale(clean) };
   });
   handle('settings:get', () => store.publicSettings());
+  handle('preferences:instructions', value=>{
+    if(value!==undefined){
+      if(typeof value!=='string'||value.length>1000) throw Error('Use at most 1,000 characters.');
+      if(!secrets.scanSecrets(value).clean) throw Error('Remove sensitive information before saving.');
+      store.set({customInstructions:value.trim()});
+    }
+    return store.get().customInstructions || '';
+  });
   handle('settings:set', (patch) => {
+    if (patch && 'customInstructions' in patch) throw Error('Use the custom instructions editor.');
+    if (patch?.actionSpeed!==undefined && !['deliberate','balanced','fast'].includes(patch.actionSpeed)) throw Error('Unknown action speed.');
     if (patch && patch.modelMode !== undefined && !MODES.includes(patch.modelMode)) throw new Error('Unknown model selection mode.');
     if (patch && patch.spendingLimitUsd !== undefined) { const v = Number(patch.spendingLimitUsd); if (!Number.isFinite(v) || v < 0) throw new Error('Spending limit must be 0 or more.'); }
     if (patch && patch.contextBudget !== undefined) { const v = Number(patch.contextBudget); if (!Number.isFinite(v) || v < 500 || v > 200000) throw new Error('Context budget must be between 500 and 200000 tokens.'); }
@@ -3892,7 +3902,7 @@ async function initCore() {
   voiceWorker = createVoiceWorker();
   consent = createConsentManager({ db, notify: (e) => handleConsentEvent(e) });
   // Every path (hands, tasks, app-control, agent-planner, workflows, main) shares this single consent manager.
-  hands = createHands({ adapter: platformAdapter, consent, clipboardWrite: writeClip, onLog: (e) => db.logActivity('automation', e.event + (e.op ? ' ' + e.op : ''), e.reason || e.error || '') });
+  hands = createHands({ actionSpeed:()=>store.get().actionSpeed, adapter: platformAdapter, consent, clipboardWrite: writeClip, onLog: (e) => db.logActivity('automation', e.event + (e.op ? ' ' + e.op : ''), e.reason || e.error || '') });
   actionExecutor = createActionExecutor({
     platformAdapter,
     hands,

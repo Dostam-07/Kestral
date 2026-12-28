@@ -83,6 +83,7 @@ function createHands({
   spawnImpl = spawn,
   scriptsDir = __dirname,
   env = process.env,
+  actionSpeed = () => 'balanced',
   idleGuardMs = 500,
   strictPasswordCheck = false,
   onLog = () => {}
@@ -237,6 +238,15 @@ function createHands({
     const op = v.op;
     // These fields are derived from the live accessibility tree only.
     delete op.invokeId;
+
+    // Pace input before validation of live focus. Never delay an approved send.
+    if (!preApproved && /^(?:mouse\.click|keys\.(?:press|chord|text|slow))$/.test(op.op)) {
+      const speed=actionSpeed();
+      const delay=speed==='deliberate'?450:speed==='fast'?0:100;
+      if (op.op==='keys.slow' && !op.delayMs) op.delayMs=speed==='deliberate'?45:speed==='fast'?6:18;
+      if(delay) await require('node:timers/promises').setTimeout(delay);
+      if (generation!==killCount || killed || signal?.aborted) return {ok:false,refused:true,reason:'kill_switch',error:'Stopped.'};
+    }
 
     // 1) Secret filter on all text-bearing operations.
     if (TEXT_OPS.has(op.op)) {

@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('kestrel', {
   platform: process.platform,
   status: () => ipcRenderer.invoke('app:status'),
   localeGet: (lang) => ipcRenderer.invoke('locale:get', lang),
+  instructions:value=>ipcRenderer.invoke('preferences:instructions',value),
   settingsGet: () => ipcRenderer.invoke('settings:get'),
   settingsSet: (patch) => ipcRenderer.invoke('settings:set', patch),
   killSwitch: (reason) => ipcRenderer.invoke('app:kill', reason),

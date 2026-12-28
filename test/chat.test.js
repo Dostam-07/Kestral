@@ -43,7 +43,7 @@ test('chat sends memory context and history, streams tokens, stores both message
   const db = createDb({ SQL, dir: tmp() });
   const memory = createMemory({ dir: tmp() });
   memory.add({ key: 'name.full', value: 'Dole' });
-  const chat = createChat({ store: fakeStore({ baseURLs: { openai: url } }), db, memory });
+  const chat = createChat({ store: fakeStore({ baseURLs: { openai: url },customInstructions:'Use metric units.' }), db, memory });
 
   const tokens = [];
   const answer = await chat.ask('What is the capital of France?', { onToken: (d) => tokens.push(d) });
@@ -53,7 +53,8 @@ test('chat sends memory context and history, streams tokens, stores both message
   assert.equal(answer, 'Paris.');
   assert.deepEqual(tokens, ['Paris.']);
   assert.equal(bodies.length, 2);
-  assert.doesNotMatch(JSON.stringify(bodies[1].messages), /Dole|France|Paris/);
+  assert.match(bodies[0].messages[0].content,/Use metric units/);
+  assert.doesNotMatch(JSON.stringify(bodies[1].messages), /Dole|France|Paris|metric units/);
   assert.equal(bodies[1].messages.at(-1).content, 'Plan an action');
   assert.match(bodies[0].messages[0].content, /name\.full: Dole/);
   assert.equal(bodies[0].messages.at(-1).content, 'What is the capital of France?');

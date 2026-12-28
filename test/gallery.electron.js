@@ -69,6 +69,15 @@ async function run(){
     if(!cards.length||cards.some(c=>c.dataset.category!==t.dataset.section)) throw Error(t.innerText);
     return count+cards.length;
   },0)`),8);
+  await d("selectSettings('guideStyle');$('action-speed').value='deliberate';$('action-speed').dispatchEvent(new Event('change'))");
+  await wait(d,"$('speed-note').textContent.includes('saved')");
+  assert.equal(await d("kestrel.settingsGet().then(r=>r.data.actionSpeed)"),'deliberate');
+  await d("selectSettings('privacy');$('instructions').value='Use metric units.';$('instructions-save').click();true");
+  await wait(d,"$('instruction-status').textContent.includes('Saved')");
+  assert.equal(await d("kestrel.instructions().then(r=>r.data)"),'Use metric units.');
+  await d("$('instructions').value='';$('instructions-save').click();true");
+  await wait(d,"$('instruction-status').textContent.includes('Cleared')");
+  console.log('Action speed and custom instruction save and clear passed');
   const original=await d("$('assist-key').value");
   if(original){
     const select=async key=>{

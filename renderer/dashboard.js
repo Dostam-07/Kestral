@@ -1638,3 +1638,23 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('tour-modal').classList.contains('hidden')) $('tour-skip').click();
   if(e.key==='Escape'&&!$('voice-drawer').hidden) $('voice-open').click();
 });
+
+(async function loadPreferences(){
+  const speed=$('action-speed'),instructions=$('instructions');
+  try {
+    speed.value=(await unwrap(kestrel.settingsGet())).actionSpeed;
+    instructions.value=await unwrap(kestrel.instructions());
+  } catch(error){say('instruction-status',error.message);}
+  speed.onchange=async()=>{
+    try {
+      await unwrap(kestrel.settingsSet({actionSpeed:speed.value}));
+      say('speed-note','Action speed saved. Guide and model settings are unchanged.');
+    } catch(error){say('speed-note',error.message);}
+  };
+  $('instructions-save').onclick=async()=>{
+    try {
+      instructions.value=await unwrap(kestrel.instructions(instructions.value));
+      say('instruction-status',instructions.value?'Saved locally.':'Cleared.');
+    } catch(error){say('instruction-status',error.message);}
+  };
+})();

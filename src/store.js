@@ -93,6 +93,8 @@ const DEFAULTS = {
     keepAwake: false
   },
   guideStyle: 'rope',
+  actionSpeed: 'balanced',
+  customInstructions: '',
   automation: { enabled: false, idleGuard: true, slowTypingDelayMs: 18 },
   sensitiveGuard: true,
   proactive: true,
@@ -412,6 +414,7 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
         teleprompter: { ...DEFAULTS.perch.teleprompter, ...((s.perch && s.perch.teleprompter) || {}) },
         tabs: Array.isArray(s.perch && s.perch.tabs) ? s.perch.tabs : DEFAULTS.perch.tabs.slice()
       },
+      actionSpeed: ['deliberate','fast'].includes(s.actionSpeed) ? s.actionSpeed : 'balanced',
       guideStyle: s.guideStyle === 'stick' ? 'stick' : 'rope',
       automation: { ...DEFAULTS.automation, ...(s.automation || {}) },
       sensitiveGuard: s.sensitiveGuard !== false,
