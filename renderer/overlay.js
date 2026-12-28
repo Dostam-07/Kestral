@@ -481,7 +481,7 @@ beacon.on('kill:locked', showLock);
 beacon.status().then(result => { if (result.ok) showLock(result.data.killed); });
 unlockButton.addEventListener('click', () => beacon.resetKillSwitch());
 document.getElementById('kill-btn').addEventListener('click', () => beacon.killSwitch('beacon'));
-document.getElementById('task-stop').addEventListener('click', () => beacon.killSwitch('task_pill'));
+document.getElementById('task-stop').addEventListener('click', () => beacon.killSwitch('stop_command'));
 const clearButton=document.getElementById('quick-clear');
 beacon.on('guide:state',({active})=>clearButton.classList.toggle('hidden',!active));
 clearButton.onclick=()=>beacon.clearMarks();

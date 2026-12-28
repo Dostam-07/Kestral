@@ -135,6 +135,8 @@ async function run() {
     assert.ok(dash.isDestroyed() || !dash.isVisible());
     await ask('stop');
     assert.equal((await js('window.beacon.status()')).data.killed,false);
+    await js("document.querySelector('#task-stop').click()");
+    assert.equal((await js('window.beacon.status()')).data.killed,false,'task Stop is not the emergency lock');
     await js("window.beacon.killSwitch('panic')");
     await ask('bas');
     assert.equal((await js('window.beacon.status()')).data.killed,true,'speech must not clear panic');
