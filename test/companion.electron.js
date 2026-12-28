@@ -359,6 +359,8 @@ async function run() {
     assert.ok((await ask('hide numbers')).data?.ok);
     await sleep(400);
     assert.equal(marks.isVisible(),false);
+    assert.equal((await ask('click 3')).data?.ok,false);
+    assert.equal((await ask('point at MissingControl')).data?.ok,false);
     await numbers('नंबर दिखाओ');
     await surface.webContents.executeJavaScript("document.body.style.paddingTop='30px';true");
     await sleep(500);
@@ -372,6 +374,15 @@ async function run() {
     assert.ok(numberedClick.data?.ok);
     await sleep(300);
     assert.equal(await surface.webContents.executeJavaScript("window.hits"),2);
+    if (process.argv.includes('--expiry')) {
+      await numbers('show numbers');
+      await sleep(31500);
+      assert.equal(marks.isVisible(),false);
+      const stale=await ask('click 3');
+      console.log('expired',stale.data?.text);
+      assert.equal(stale.data?.ok,false);
+      assert.equal(await surface.webContents.executeJavaScript("window.hits"),2);
+    }
     surface.close();
   }
   assert.equal(!!require.cache[require.resolve('../src/llm')],false);

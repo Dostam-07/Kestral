@@ -99,3 +99,17 @@ test('app inventory keeps shortcuts during timeout and retries missing Store nam
   assert.deepEqual(await index.search('not installed'),[]);
   assert.equal(n,2);
 });
+
+test('offscreen controls never reappear when platform bounds are normalized',async()=>{
+  const {getControls}=require('../src/screen');
+  const box={name:'Save',type:'Button',width:40,height:20};
+  const r=await getControls({adapter:{getControls:async()=>({ok:true,controls:[{...box,isOffscreen:true},box]})}});
+  assert.equal(r.controls.length,1);
+});
+test('OCR words cannot override a disabled, private or differently named control',()=>{
+  const {ocrAgrees}=require('../src/labels');
+  const box={x:5,y:10,width:50,height:25,type:'Button',name:'Save'};
+  const word={...box,label:'Save'};
+  for(const fields of [{enabled:false},{isPassword:true},{name:'Send'}]) assert.equal(ocrAgrees(word,[{...box,...fields}]),false);
+  assert.equal(ocrAgrees(word,[box]),true);
+});

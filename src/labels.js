@@ -72,4 +72,11 @@ function numberCommand(input) {
   if (!number) return null;
   return {kind:prefix || suffix ? (s.startsWith('point')?'point':'click') : 'select',number};
 }
-module.exports = { numberedControls, numberCommand, matchLabels, ocrMatches, parseTsv, choiceNumber };
+function ocrAgrees(hit,controls) {
+  const x=hit.x+hit.width/2,y=hit.y+hit.height/2;
+  const underneath = controls.filter(c=>x>=c.x && x<c.x+c.width && y>=c.y && y<c.y+c.height);
+  if (underneath.some(c=>c.isPassword || c.enabled===false)) return false;
+  return underneath.every(c=> !c.name || !/button|link|menuitem|check|radio|tabitem/i.test(c.type) ||
+    label(c.name)===label(hit.label));
+}
+module.exports = { ocrAgrees, numberedControls, numberCommand, matchLabels, ocrMatches, parseTsv, choiceNumber };

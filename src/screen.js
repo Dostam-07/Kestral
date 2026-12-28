@@ -344,7 +344,7 @@ async function getControls(opts = {}) {
   const max = Math.max(1, Math.min(400, (opts.max || MAX_CONTROLS) | 0));
   const r = await adapter.getControls({ hwnd: opts.hwnd || 0, max, timeoutMs: opts.timeoutMs || 20000 });
   if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'Controls unavailable.', controls: [] };
-  const controls = (Array.isArray(r.controls) ? r.controls : []).map((c, i) => ({
+  const controls = (Array.isArray(r.controls) ? r.controls : []).filter(c=>!c.offscreen && !c.isOffscreen).map((c, i) => ({
     index: i + 1,
     type: String(c.type || 'Control'),
     name: c.isPassword ? '[password field]' : String(c.name || '').slice(0, 100),
