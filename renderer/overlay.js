@@ -444,6 +444,7 @@ async function send(overrideText, extra = {}) {
     }
   });
   try {
+    if(askOpen && document.hasFocus() && /(?:click|point|underline|note on|circle|screen|press|type|paste|number|highlight|क्लिक|स्क्रीन|निशान|दिखाओ|नंबर)/iu.test(text)) await beacon.release();
     const r = await beacon.chatSend({ text, streamId: id, ...extra });
     if (!r.ok) throw new Error(r.error);
     const out = acc || formatReply(r.data);
@@ -554,10 +555,21 @@ micBtn.addEventListener('pointerdown', (e) => {
   if (voiceEntry || openingMic) stopOverlayVoice(ev === 'pointercancel');
 }));
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') stopOverlayVoice(true);
+  if(e.key==='Escape') {
+    if(voiceEntry || openingMic) stopOverlayVoice(true);
+    else if(springTargetAsk){ closeAsk();beacon.release(); }
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'&&!e.repeat&&springTargetAsk){
+    e.preventDefault();
+    if(voiceEntry||openingMic) stopOverlayVoice(false);
+    else startOverlayVoice();
+  }
 });
 
-beacon.on('beacon:open-ask', openAsk);
+beacon.on('beacon:open-ask',data=>{
+  if(data?.toggle && springTargetAsk){closeAsk();beacon.release();}
+  else openAsk();
+});
 beacon.on('beacon:bubble', (d) => {
   if (!d || typeof d.text !== 'string') return;
   lastBubble = d.text;

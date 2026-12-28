@@ -384,7 +384,7 @@ function startClickWatcher(onClick) {
   return child;
 }
 
-function startGuideSession({ display, target, choices, origin, matchControl = null, ttlMs = 25000, watchClicks = true } = {}) {
+function startGuideSession({ display, target, choices, origin, shape, note, matchControl = null, ttlMs = 25000, watchClicks = true } = {}) {
   if (!target) return null;
   cleanupGuideWatchers();
   const disp = display || screen.getPrimaryDisplay();
@@ -461,7 +461,7 @@ function startGuideSession({ display, target, choices, origin, matchControl = nu
     if (activeGuide.trackTimer.unref) activeGuide.trackTimer.unref();
   }
 
-  const sendShow = () => activeGuide === session && !session.retracting && sendToMarks('marks:show', { outline:guidance.outline, style, choices, target: localTarget, origin: resolvedOrigin, ttlMs });
+  const sendShow = () => activeGuide === session && !session.retracting && sendToMarks('marks:show', { shape,note,pace:guidance.pace,outline:guidance.outline, style, choices, target: localTarget, origin: resolvedOrigin, ttlMs });
   if (mw.webContents.isLoading()) mw.webContents.once('did-finish-load', sendShow);
   else sendShow();
 
@@ -732,6 +732,12 @@ function applyBeaconForOrb(orbCx, orbCy, { forceSide, forceVSide } = {}) {
   return bounds;
 }
 
+function showQuickAsk(toggle=false){
+  const win=openBeacon();
+  const dismiss=toggle && win.isVisible() && win.isFocused();
+  if(!dismiss){ win.show(); win.focus(); }
+  sendToBeacon('beacon:open-ask',{toggle:dismiss});
+}
 function openBeacon() {
   if (beacon && !beacon.isDestroyed()) return beacon;
   const ov = (store && store.get().overlay) || {};
@@ -1088,7 +1094,7 @@ function registerShortcuts() {
     'CommandOrControl+Alt+Shift+F12', () => triggerKillSwitch('hotkey'));
   activePtt = '';
   const results = {
-    assist: reg(validAccelerator(s.assist, 'CommandOrControl+Return'), () => { openDashboard(); sendToBeacon('beacon:open-ask'); }),
+    assist: reg(validAccelerator(s.assist, 'CommandOrControl+Return'), () => showQuickAsk(true)),
     perch: reg(validAccelerator(s.perch, 'CommandOrControl+Alt+Space'), () => { if (perchExpanded) collapsePerch(); else expandPerch('today'); }),
     ptt: pttOn && !!(activePtt = bind(validAccelerator(s.ptt, 'CommandOrControl+Shift+Space'), 'CommandOrControl+Alt+Shift+F11', () => toggleVoiceFromHotkey())),
     wake: reg(validAccelerator(s.wake, 'CommandOrControl+Shift+D'), () => {
@@ -1485,8 +1491,12 @@ async function actOnLabel(act, selection = null) {
   const hit = hits[selection?.index || 0];
   const target = {...hit,screenCoords:true};
   if (act.kind === 'point' || guidance.only) {
-    startGuideSession({display,target,matchControl:hits.length === 1 && hit.control ? {...hit.control,hwnd:foreground.hwnd} : null});
-    return {ok:true,text:'Pointing at “'+hit.label+'” ('+source+').'};
+    startGuideSession({display,target,shape:act.shape,note:act.note,matchControl:hits.length === 1 && hit.control ? {...hit.control,hwnd:foreground.hwnd} : null});
+    // Only a user-named point can seed a follow-up. Re-run the original lookup on use.
+    if (activeGuide && act.direct && hit.control && !act.numbered) {
+      activeGuide.reference={target:act.target,signature,index:selection?.index||0,until:Date.now()+20000};
+    }
+    return {ok:true,text:act.shape ? 'Marked “'+hit.label+'”. Say “clear marks” to dismiss.' : 'Pointing at “'+hit.label+'” ('+source+').'};
   }
   const center = {x:Math.round(hit.x+hit.width/2),y:Math.round(hit.y+hit.height/2)};
   const point = win ? screen.dipToScreenPoint(center) : center;
@@ -2348,6 +2358,25 @@ function registerIpc() {
       undoPlan=null;
       return finishReply('Restored the previous task schedule.');
     }
+    const mark=require('./annotations').annotation(raw);
+    if(mark?.kind==='clear'){
+      activeWalkthrough=null;
+      stopGuideSession('clear',true);
+      return finishReply('Screen marks cleared.');
+    }
+    if(mark){
+      if(store.get().examMode) return finishReply('Screen access is paused in Privacy Lock.',{ok:false});
+      if(mark.note&&!secrets.scanSecrets(mark.note).clean) return finishReply('That note appears to contain a secret.',{ok:false});
+      const previous=activeGuide && !activeGuide.retracting && activeGuide.reference;
+      if(mark.kind==='follow' && (!previous || previous.until<Date.now())) return finishReply('Point to a visible control by name first.',{ok:false});
+      if(mark.kind==='follow' && guidance.only) return finishReply(guideNotice,{ok:false});
+      try{
+        const result=mark.kind==='follow'
+          ? await actOnLabel({kind:'click',target:previous.target},previous)
+          : await actOnLabel({...mark,direct:true});
+        return finishReply(result.text,{ok:result.ok,kind:'screen_action',extra:{needsChoice:!!result.needsChoice,verified:result.verified}});
+      }catch(e){return finishReply(e.message,{ok:false});}
+    }
     const watch=/^(?:watch for|notify me when you see|nazar rakho|नज़र रखो)\s+(.{1,80})$/i.exec(raw);
     if(watch){
       try{return finishReply(await labelWatch.start(watch[1]));}
@@ -2356,7 +2385,7 @@ function registerIpc() {
     if(guidance.only && !numberCommand(clean(raw))) {
       const action=parseScreenAction(clean(raw));
       if(action && ['click','point','ocr'].includes(action.kind) && !action.copy) {
-        const result=await runScreenAction(action);
+        const result=await runScreenAction({...action,direct:true});
         return finishReply(result.text,{ok:result.ok,kind:'screen_action'});
       }
       const answer=await localCommand(raw,{utilitiesOnly:true,network:false});
@@ -2616,7 +2645,7 @@ function registerIpc() {
     const screenAct = literal || (!modelReady() && findScreenQuestion(raw) === DEFAULT_QUESTION ? {kind:'ocr'} : null);
     if (screenAct && !(['click','point'].includes(screenAct.kind) && /\s(?:then|and then|and|phir|फिर)\s+(?:click|press|type|open|send|close|save|search|go|select|enter|क्लिक)/i.test(commandText))) {
       try {
-        const res = await runScreenAction(screenAct);
+        const res = await runScreenAction({...screenAct,direct:true});
         const msg = res.text || (res.ok ? 'Done.' : 'Action failed.');
         broadcast('llm:done', { streamId, text: msg, kind: 'action', ok: res.ok });
         if (isVoice && msg && store.get().tts?.enabled !== false) {
@@ -3303,7 +3332,7 @@ function registerIpc() {
   handle('personal:guide',data=>{
     if(!data) return guidance;
     const wasOn=guidance.only;
-    guidance=personal.write('guide',{only:!!data.only,outline:!!data.outline});
+    guidance=personal.write('guide',{only:!!data.only,outline:!!data.outline,pace:['slow','fast'].includes(data.pace)?data.pace:'normal'});
     if(guidance.only && !wasOn) {
       const killed=hands.isKilled();
       triggerKillSwitch('guide_only');
@@ -3652,6 +3681,8 @@ function registerIpc() {
   });
 
   // Beacon overlay controls
+  handle('beacon:ask',()=>{showQuickAsk();return true;});
+  handle('beacon:release',()=>{if(beacon?.isFocused()) beacon.blur();return true;});
   handle('beacon:toggle', () => { toggleBeacon(); return true; });
   handle('beacon:set-corner', (corner) => {
     const valid = ['tl', 'tr', 'bl', 'br', 'island'].includes(corner) ? corner : 'br';

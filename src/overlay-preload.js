@@ -10,6 +10,7 @@ const CHANNELS = [
 ];
 
 contextBridge.exposeInMainWorld('beacon', {
+  release:()=>ipcRenderer.invoke('beacon:release'),
   chatSend: (payload) => ipcRenderer.invoke('chat:send', payload),
   chatCancel: (streamId) => ipcRenderer.invoke('chat:cancel', streamId),
   settingsGet: () => ipcRenderer.invoke('settings:get'),

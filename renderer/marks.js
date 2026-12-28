@@ -11,7 +11,10 @@ const RENDERERS = {
   stick: typeof GuideStick !== 'undefined' ? GuideStick : null
 };
 
-const EXTEND_MS = 540;
+let extendMs=540, shape='';
+const caption=document.createElement('div');
+caption.className='caption';
+document.body.appendChild(caption);
 const RETRACT_MS = 340;
 const FOLLOW_LERP = 0.28;
 
@@ -88,7 +91,7 @@ function drawFrame() {
 
   const elapsed = Math.max(0, now - phaseStart);
   if (phase === 'extending') {
-    const k = clamp01(elapsed / EXTEND_MS);
+    const k = clamp01(elapsed / extendMs);
     progress = easeOutCubic(k);
     if (k >= 1) { phase = 'tracking'; progress = 1; }
   } else if (phase === 'tracking') {
@@ -116,6 +119,29 @@ function drawFrame() {
     smoothTarget.label = rawTarget.label;
   }
 
+  if(shape){
+    const {x,y,width,height}=smoothTarget;
+    ctx.save();
+    ctx.globalAlpha=progress;
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#7045ee';
+    ctx.shadowColor='#fff';
+    ctx.shadowBlur=5;
+    ctx.lineCap='round';
+    ctx.beginPath();
+    if(shape==='circle') ctx.ellipse(x+width/2,y+height/2,width*.58+7,height*.63+6,-.035,0,2*Math.PI*progress);
+    else if(shape==='underline') {ctx.moveTo(x,y+height+4);ctx.lineTo(x+width*progress,y+height+4);}
+    else ctx.roundRect(x-6,y-6,width+12,height+12,8);
+    ctx.stroke();
+    ctx.restore();
+    if(shape==='note'){
+      caption.style.opacity=progress;
+      caption.style.left=Math.max(8,Math.min(innerWidth-caption.offsetWidth-8,x))+'px';
+      caption.style.top=Math.max(8,y+height+caption.offsetHeight+24<innerHeight?y+height+16:y-caption.offsetHeight-16)+'px';
+    }
+    rafId=requestAnimationFrame(drawFrame);
+    return;
+  }
   if(outline && progress>0.8) {
     ctx.save();
     ctx.strokeStyle='#17cca5';
@@ -145,6 +171,7 @@ function startLoop() {
 }
 
 function clearChoices() {
+  caption.textContent='';
   document.querySelectorAll('.choice').forEach(el=>el.remove());
 }
 function startRetract(reason) {
@@ -196,6 +223,9 @@ marksApi.on('marks:style', (payload) => {
 marksApi.on('marks:show', (payload) => {
   if (!payload) return;
   clearChoices();
+  shape=payload.shape||'';
+  caption.textContent=payload.note||'';
+  extendMs=payload.pace==='slow'?1000:payload.pace==='fast'?190:540;
   outline=!!payload.outline;
   (payload.choices || []).forEach((box,i) => {
     const tag = document.createElement('div');

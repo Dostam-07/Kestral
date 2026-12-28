@@ -190,6 +190,9 @@ contextBridge.exposeInMainWorld('kestrel', {
   tourReset: () => ipcRenderer.invoke('tour:reset'),
 
   // Floating overlay
+  quickAsk:()=>ipcRenderer.invoke('beacon:ask'),
+  guideMode:value=>ipcRenderer.invoke('personal:guide',value),
+  openPerch:tab=>ipcRenderer.invoke('perch:expand',tab),
   beaconToggle: () => ipcRenderer.invoke('beacon:toggle'),
   beaconSetCorner: (corner) => ipcRenderer.invoke('beacon:set-corner', corner),
 

@@ -71,6 +71,41 @@ app.whenReady().then(async()=>{
     console.log('Windows F13–15 global bindings registered and removed');
     return;
   }
+  if(process.argv.includes('--annotations')){
+    app.setAccessibilitySupportEnabled(true);
+    await p('window.perch.collapse()');
+    await dash('quickAsk()');
+    await sleep(550);
+    assert.ok(await run('overlay',"!quickAsk.classList.contains('hidden')"));
+    await run('overlay',"closeAsk();true");
+    const w=new BrowserWindow({frame:false,alwaysOnTop:true,width:550,height:310});
+    await w.loadURL('data:text/html,<title>Label followup</title><button style="font:34px Arial;margin:70px" onclick="window.hit++">Share</button><script>window.hit=0</script>');
+    const focus=async()=>{w.show();w.focus();await sleep(350);assert.ok(w.isFocused());};
+    const count=()=>w.webContents.executeJavaScript('window.hit');
+    await focus();
+    assert.equal((await ask('note on Share: click Send')).ok,true);
+    await sleep(950);
+    assert.equal(await run('marks',"document.querySelector('.caption').textContent"),'click Send');
+    assert.equal(await count(),0);
+    await ask('clear marks');
+    assert.equal((await ask('click it')).ok,false);
+    await focus();
+    assert.ok((await ask('circle Share')).ok);
+    await w.webContents.executeJavaScript("document.querySelector('button').style.marginLeft='160px';true");
+    await sleep(400);
+    assert.equal((await ask('click it')).ok,false);
+    assert.equal(await count(),0);
+    await focus();
+    assert.ok((await ask('point at Share')).ok);
+    assert.ok(w.isFocused());
+    const result=await ask('इसे क्लिक करो');
+    assert.ok(result.ok,result.text);
+    await sleep(400);
+    assert.equal(await count(),1);
+    assert.equal((await ask('click it')).ok,false);
+    console.log('Companion, inert notes, clear, stale rejection, Hindi follow-up and single use passed');
+    return;
+  }
   if(process.argv.includes('--recovery')) {
     assert.equal((await dash('settingsGet()')).readState,'failed');
     await dash("settingsSet({userName:'Restored'})");
