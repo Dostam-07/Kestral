@@ -75,6 +75,8 @@ contextBridge.exposeInMainWorld('kestrel', {
   appControlResume: () => ipcRenderer.invoke('appcontrol:resume'),
   appControlStop: (reason) => ipcRenderer.invoke('appcontrol:stop', reason),
   computerUseRun: (payload) => ipcRenderer.invoke('computeruse:run', payload),
+  computerUsePause: (reason) => ipcRenderer.invoke('computeruse:pause', reason),
+  computerUseResume: () => ipcRenderer.invoke('computeruse:resume'),
   computerUseCancel: (reason) => ipcRenderer.invoke('computeruse:cancel', reason),
   computerUseTrace: () => ipcRenderer.invoke('computeruse:trace'),
 

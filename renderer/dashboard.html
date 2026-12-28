@@ -399,6 +399,7 @@
         </select>
       </label>
       <label class="field"><span>Auto-start Live Voice on wake</span><input id="v-realtime-auto" type="checkbox" /></label>
+      <label class="field"><span>Share screen frames with Live Voice (opt-in)</span><input id="v-realtime-screen" type="checkbox" /></label>
       <label class="field"><span>Speak replies (TTS)</span><input id="v-tts-enabled" type="checkbox" /></label>
       <p id="v-status-line" class="muted" role="status"></p>
       <div class="row-inline wrap">
@@ -478,7 +479,7 @@
 
     <div class="card" data-category="privacy">
       <h3>Custom instructions</h3>
-      <p class="muted">These preferences go to the selected model with regular chats. Private chats and isolated drafts exclude them.</p>
+      <p class="muted">These preferences go to the selected model and action planner, for example “Keep answers brief” or “Use Apple Mail for email”. Private chats and isolated drafts exclude them. Preferences never authorize an action or bypass confirmation.</p>
       <textarea id="instructions" aria-label="Custom instructions" maxlength="1000" rows="3" placeholder="Keep answers brief and use metric units."></textarea>
       <div class="row-inline pad-top"><button id="instructions-save" class="primary">Save instructions</button><span id="instruction-status" class="muted" role="status"></span></div>
       <h3>AI Routing &amp; Safety</h3>

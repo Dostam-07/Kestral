@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { DEFAULT_WAKE_WORDS, DEFAULT_MOUSE_WIGGLE, migrateLegacyWakeWords } = require('./wake-engine');
 const { recommendedModel } = require('./voice');
+const { DEFAULT_OVERLAY_STYLE, normalizeOverlayStyle } = require('./overlay-style');
 
 const DEFAULT_MODELS = {
   openai: { fast: 'gpt-4o-mini', smart: 'gpt-4o' },
@@ -53,7 +54,7 @@ const DEFAULTS = {
   provider: 'gemini',
   smart: false,
   providers: {},
-  voice: { enabled: true, pttEnabled: true, model: recommendedModel(), language: 'auto', python: '', modelDir: '', resident: true, realtimeProvider: 'auto', realtimeAutoConnect: true },
+  voice: { enabled: true, pttEnabled: true, model: recommendedModel(), language: 'auto', python: '', modelDir: '', resident: true, realtimeProvider: 'auto', realtimeAutoConnect: true, realtimeScreen: false },
   tts: { enabled: true, voice: '', rate: 1.0, preferGender: 'female', transliterateHinglish: true },
   alwaysOn: {
     enabled: true,
@@ -83,6 +84,7 @@ const DEFAULTS = {
   models: DEFAULT_MODELS,
   shortcuts: DEFAULT_SHORTCUTS,
   overlay: { corner: 'br', clickThrough: false, pos: null },
+  overlayStyle: { ...DEFAULT_OVERLAY_STYLE },
   perch: {
     enabled: true,
     displayId: null,
@@ -384,7 +386,8 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
         modelDir: (s.voice && s.voice.modelDir) || '',
         resident: !(s.voice && s.voice.resident === false),
         realtimeProvider: (s.voice && s.voice.realtimeProvider) || 'auto',
-        realtimeAutoConnect: !!(s.voice && s.voice.realtimeAutoConnect)
+        realtimeAutoConnect: !!(s.voice && s.voice.realtimeAutoConnect),
+        realtimeScreen: !!(s.voice && s.voice.realtimeScreen)
       },
       tts: {
         enabled: !!(s.tts && s.tts.enabled),
@@ -410,6 +413,7 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
       uiLanguage: ['en', 'hi', 'hinglish'].includes(s.uiLanguage) ? s.uiLanguage : 'en',
       replyLanguage: ['auto', 'en', 'hi', 'hinglish'].includes(s.replyLanguage) ? s.replyLanguage : 'auto',
       overlay: { ...DEFAULTS.overlay, ...(s.overlay || {}) },
+      overlayStyle: normalizeOverlayStyle(s.overlayStyle),
       perch: {
         ...DEFAULTS.perch, ...(s.perch || {}),
         clipboard: { ...DEFAULTS.perch.clipboard, ...((s.perch && s.perch.clipboard) || {}) },

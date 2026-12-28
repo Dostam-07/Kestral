@@ -1,12 +1,14 @@
 # Kestrel verification report
 
-**Windows x64** · Electron 45.8.2 · Kestrel 1.0.0 · schema 4. **387/387 Node tests** passed without skips. **46/46 Electron UI and IPC checks** passed. This release was tested on Windows. The macOS and Linux columns remain UNTESTED for this version. Earlier CI results at 8a54da9 are historical.
+**Windows x64** · Electron 45.8.2 · Kestrel 1.0.0 · schema 4. **394/394 Node tests** passed without skips. **47/47 Electron UI and IPC checks** passed. This release was tested on Windows. The macOS and Linux columns remain UNTESTED for this version. Earlier CI results at 8a54da9 are historical.
 
 The [reference audit and priority list](PRIORITIES.md) records the original comparison and the [desktop update](PRIORITIES.md#desktop-assistant-update). The package contains the runtime through `7e3dff1`.
 
 The unsigned Windows x64 installer at `dist/Kestrel Setup 1.0.0.exe` is 133,828,344 bytes. Its SHA-256 digest is `DB8F51BFC713D8EB92FD12A71368022838D5D787EA48BF974BFFF607BEC6F0E2`. The installer and executable both display the coral Kestrel bird. The packaged `assets/brand/mark.svg` matches the original in `d7402f4` byte for byte. The packaged executable passed startup with a clean profile, upgrade of legacy settings, encrypted restart and handling of corrupt settings without overwriting the original. The NSIS install and uninstall processes remain UNTESTED.
 
 ## Desktop update and regression checks
+
+- The Skydive parity pass added overlay colour asks, double-Escape and tray current-task stop, pause on mouse or typing, custom instructions in action planning, and opt-in Live Voice screen frames. The offline companion `--skydive` check changed and reset colours, stopped a running workflow with two Escape presses and confirmed a later task ran. `--continuous` still passed after the changes. Live cloud screen streaming, provider image support and physical takeover timing remain UNTESTED.
 
 - A new profile opened with Rope selected. The first-run test chose Person, used Next and Back, completed the tour, reloaded, replayed and skipped a new preview. Switching back to Rope in Settings updated the companion and Perch. The actual renderer exercised all six settings categories, eight settings groups, voice drawer and shortcut change, conflict and restore. Guide only stayed synchronized between Dashboard, Perch and companion. The [gallery run](test/gallery.electron.js) checked local answers, task creation and completion. The GIFs contain 33 frames of guide selection, 52 of Assistant and 36 of Perch.
 - In a controlled Windows application, “इसे क्लिक करो” invoked the recent Share button once without moving the pointer. Stale and repeated requests were rejected. Clicking × beside an annotation cleared it while the test application retained focus. The test placed a preview at the actual pointer and activated × in the renderer. Physical pointer travel and a second monitor remain UNTESTED.
@@ -122,6 +124,11 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Redirect a saved workflow by text | T0 | Yes | Yes | App · English, Hindi and Hinglish replaced a waiting run. No subsequent steps completed | UNTESTED | UNTESTED |
 | Edit a running workflow or task in place | T0 | Yes | Yes | App · --revise changed future steps, skipped one and rejected invalid edits. --continuous spoke “change step 2 to wait 1 second” mid-task; checkpoint and template matched expectations | UNTESTED | UNTESTED |
 | Continuous voice follow-ups | T0 | Yes | Yes | App · --continuous enabled Continuous voice, ran two commands after one wake without the wake phrase, and returned to listening after replies | UNTESTED | UNTESTED |
+| Overlay colour commands | T0 | Yes | Yes | App · --skydive changed background/text with ask commands, saved them and reset. Unit · English, Hinglish, hex, validation and rejected text | UNTESTED | UNTESTED |
+| Double Escape and tray current-task stop | T0 | Yes | Yes | App · --skydive stopped an active workflow with two Escape presses and confirmed a later task could run. Unit · interval, repeat, modifier and typing-target rules. Tray item present. Physical Mac gesture UNTESTED | UNTESTED | UNTESTED |
+| Pause protected loops on mouse or typing | T0 | Yes | Yes | Unit · computer-use paused before the next step, waited while active and resumed manually and automatically after idle. App · live pointer/keyboard takeover UNTESTED | UNTESTED | UNTESTED |
+| Custom instructions in action planning | T2 | Local model | Local model | App · saved and cleared preferences. Unit · planner/system/realtime wording includes preferences without permission. Action adherence and live provider UNTESTED | UNTESTED | UNTESTED |
+| Live Voice screen frames | T2 | Opt-in | Opt-in | Off by default; unit · Gemini media chunks and OpenAI input_image builders, connected send, local-only guard. Live cloud provider and real screen timing UNTESTED | UNTESTED | UNTESTED |
 | Diary, draft, overview, knowledge map | T0 | Yes | Yes | App · diary save. Overview and map UI UNTESTED | UNTESTED | UNTESTED |
 | Speaking coach transcript metrics and trends | T0 | Yes | Yes | App · local score. Trends UI UNTESTED | UNTESTED | UNTESTED |
 | Tour, local feedback outbox, autostart | T0 | Yes | Yes | App · tour status. Autostart and feedback delivery UNTESTED. Outbox stays local | UNTESTED | UNTESTED |

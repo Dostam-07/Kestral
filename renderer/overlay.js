@@ -892,8 +892,35 @@ if (liveInterruptBtn && liveVoice) {
   liveInterruptBtn.addEventListener('click', () => liveVoice.interrupt());
 }
 
+function hexAlpha(hex, alpha) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+}
+function blendHex(a, b, weight) {
+  const pa = /^#([0-9a-f]{6})$/i.exec(String(a || ''));
+  const pb = /^#([0-9a-f]{6})$/i.exec(String(b || ''));
+  if (!pa || !pb) return a;
+  const x = parseInt(pa[1], 16), y = parseInt(pb[1], 16);
+  const mix = (shift) => Math.round(((x >> shift) & 255) * (1 - weight) + ((y >> shift) & 255) * weight);
+  return '#' + [16, 8, 0].map((s) => mix(s).toString(16).padStart(2, '0')).join('');
+}
+function applyOverlayStyle(style) {
+  if (!style) return;
+  const bg = style.backgroundColor || '#1e1b30';
+  const tx = style.textColor || '#f4f2ff';
+  const root = document.documentElement.style;
+  root.setProperty('--bg-glass', hexAlpha(bg, 0.96));
+  root.setProperty('--tx-1', tx);
+  root.setProperty('--tx-mut', blendHex(bg, tx, 0.76));
+  root.setProperty('--overlay-bg', bg);
+  root.setProperty('--overlay-text', tx);
+}
+beacon.on('overlay:style', applyOverlayStyle);
 beacon.settingsGet().then((r) => {
   if (r.ok && r.data && (r.data.guideStyle === 'rope' || r.data.guideStyle === 'stick')) guideStyle = r.data.guideStyle;
+  if (r.ok && r.data && r.data.overlayStyle) applyOverlayStyle(r.data.overlayStyle);
 }).catch(() => {});
 
 beacon.status().then((r) => {
@@ -927,6 +954,18 @@ function answerConsent(allow) {
   try { beacon.consentRespond(id, !!allow).catch(() => {}); } catch { /* ignore */ }
 }
 beacon.on('consent:event', renderConsentPrompt);
+let lastOverlayEsc = 0;
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || activeConsentId) { if (e.key === 'Escape') lastOverlayEsc = 0; return; }
+  const t = e.target || {};
+  const tag = String(t.tagName || '').toLowerCase();
+  if (e.repeat || tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable || springTargetAsk || voiceEntry || openingMic) { lastOverlayEsc = 0; return; }
+  const now = Date.now();
+  if (now - lastOverlayEsc <= 1000) {
+    lastOverlayEsc = 0;
+    beacon.killSwitch('stop_command').catch(() => {});
+  } else lastOverlayEsc = now;
+}, true);
 document.getElementById('consent-allow').addEventListener('click', () => answerConsent(true));
 document.getElementById('consent-deny').addEventListener('click', () => answerConsent(false));
 document.addEventListener('keydown', (e) => {

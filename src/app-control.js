@@ -163,6 +163,13 @@ function createAppController({
   let stopped = false;
   let activeTask = null;
   let pauseWaiter = null;
+  let pauseReason = '';
+  let autoResumeTimer = null;
+  let lastOwnInputAt = 0;
+
+  function clearAutoResume() {
+    if (autoResumeTimer) { clearInterval(autoResumeTimer); autoResumeTimer = null; }
+  }
 
   function waitIfPaused(signal) {
     if (!paused) return Promise.resolve();
@@ -175,22 +182,56 @@ function createAppController({
     });
   }
 
+  function startAutoResume() {
+    clearAutoResume();
+    if (typeof getCursorPos !== 'function' && !(platformAdapter && typeof platformAdapter.getIdleMs === 'function')) return;
+    let lastPos = typeof getCursorPos === 'function' ? getCursorPos() : null;
+    let quietTicks = 0;
+    let checking = false;
+    autoResumeTimer = setInterval(async () => {
+      if (!paused || stopped) { clearAutoResume(); return; }
+      if (checking) return;
+      checking = true;
+      try {
+        let same = true;
+        if (typeof getCursorPos === 'function') {
+          const pos = getCursorPos();
+          if (pos && lastPos) same = Math.hypot((pos.x || 0) - (lastPos.x || 0), (pos.y || 0) - (lastPos.y || 0)) < 3;
+          if (pos) lastPos = pos;
+        }
+        const idle = platformAdapter && typeof platformAdapter.getIdleMs === 'function'
+          ? await platformAdapter.getIdleMs().catch(() => null) : null;
+        if ((idle !== null && idle !== undefined && Number(idle) >= 700) || (idle === null && same)) {
+          quietTicks++;
+          if (Number(idle) >= 700 || quietTicks >= 2) resume();
+        } else quietTicks = 0;
+      } finally { checking = false; }
+    }, 250);
+    if (autoResumeTimer && typeof autoResumeTimer.unref === 'function') autoResumeTimer.unref();
+  }
+
   function pause(reason = 'user') {
     paused = true;
-    onEvent({ type: 'paused', reason, task: activeTask });
-    return { paused: true, reason };
+    pauseReason = String(reason || 'user');
+    onEvent({ type: 'paused', reason: pauseReason, task: activeTask });
+    if (/^(?:mouse_moved|user_)/.test(pauseReason)) startAutoResume();
+    return { paused: true, reason: pauseReason };
   }
 
   function resume() {
+    clearAutoResume();
     paused = false;
+    pauseReason = '';
     if (pauseWaiter) { const r = pauseWaiter; pauseWaiter = null; r(); }
     onEvent({ type: 'resumed', task: activeTask });
     return { paused: false };
   }
 
   function stop(reason = 'user') {
+    clearAutoResume();
     stopped = true;
     paused = false;
+    pauseReason = '';
     if (pauseWaiter) { const r = pauseWaiter; pauseWaiter = null; r(); }
     onEvent({ type: 'stopped', reason });
     return { stopped: true, reason };
@@ -245,6 +286,15 @@ function createAppController({
           return { ok: false, cancelled: true, error: 'Stopped by user.', context: ctx, results };
         }
         await waitIfPaused(signal);
+        if (!stopped && !(signal && signal.aborted) && platformAdapter && typeof platformAdapter.getIdleMs === 'function' && Date.now() - lastOwnInputAt > 1000) {
+          try {
+            const idle = await platformAdapter.getIdleMs();
+            if (idle !== null && idle !== undefined && Number(idle) < 300) {
+              pause('user_typing_or_mouse');
+              await waitIfPaused(signal);
+            }
+          } catch { /* ignore transient idle error */ }
+        }
         if (stopped || (signal && signal.aborted)) {
           return { ok: false, cancelled: true, error: 'Stopped by user.', context: ctx, results };
         }
@@ -309,6 +359,7 @@ function createAppController({
           out = { ok: false, layer: planItem.layer, error: 'No executable handler for layer ' + planItem.layer + ' (' + planItem.reason + ')' };
         }
 
+        lastOwnInputAt = Date.now();
         const ok = !!(out && out.ok);
         results.push({ step: planItem.label, ok, layer: planItem.layer, kind: planItem.kind, reversible: !!(out && (out.reversible || out.backupPath || out.reversibleBackup)), output: out, error: ok ? '' : ((out && out.error) || 'step failed') });
         onProgress({ type: 'step_done', index: i + 1, total: steps.length, label: planItem.label, ok, layer: planItem.layer, error: ok ? '' : ((out && out.error) || '') });
@@ -329,6 +380,7 @@ function createAppController({
     resume,
     stop,
     isPaused: () => paused,
+    pauseReason: () => pauseReason,
     listConnectors: () => reg.list()
   };
 }

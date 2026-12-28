@@ -99,6 +99,24 @@ function buildOpenAIAudioChunk(base64Pcm) {
   return { type: 'input_audio_buffer.append', audio: String(base64Pcm || '') };
 }
 
+function buildGeminiScreenChunk(base64, mimeType = 'image/jpeg') {
+  return {
+    realtimeInput: {
+      mediaChunks: [{ mimeType: mimeType || 'image/jpeg', data: String(base64 || '') }]
+    }
+  };
+}
+
+function buildOpenAIScreenItem(base64, mimeType = 'image/jpeg') {
+  return {
+    type: 'conversation.item.create',
+    item: {
+      type: 'message', role: 'user',
+      content: [{ type: 'input_image', image_url: `data:${mimeType || 'image/jpeg'};base64,${String(base64 || '')}` }]
+    }
+  };
+}
+
 function resolveRealtimeModel(provider, catalogModels = [], settings = {}) {
   const list = (Array.isArray(catalogModels) ? catalogModels : []).map((m) => (typeof m === 'string' ? m : (m && m.id) || '')).filter(Boolean);
   if (provider === 'gemini-live') {
@@ -350,6 +368,17 @@ function createRealtimeVoice({
     catch (e) { return { ok: false, error: scrubKey(e.message, activeKey) }; }
   }
 
+  function sendScreenFrame(base64, mimeType = 'image/jpeg') {
+    enforcePrivacy();
+    if (!ws || state !== 'connected') return { ok: false, error: 'Not connected.' };
+    if (!base64) return { ok: false, error: 'Empty frame.' };
+    const payload = activeProvider === 'gemini-live'
+      ? buildGeminiScreenChunk(base64, mimeType)
+      : buildOpenAIScreenItem(base64, mimeType);
+    try { ws.send(JSON.stringify(payload)); return { ok: true, provider: activeProvider }; }
+    catch (e) { return { ok: false, error: scrubKey(e.message, activeKey) }; }
+  }
+
   function sendText(text) {
     enforcePrivacy();
     if (!ws || state !== 'connected') return { ok: false, error: 'Not connected.' };
@@ -387,11 +416,12 @@ function createRealtimeVoice({
     };
   }
 
-  return { connect, disconnect, sendAudioPcm16, sendText, interrupt, status };
+  return { connect, disconnect, sendAudioPcm16, sendScreenFrame, sendText, interrupt, status };
 }
 
 module.exports = {
   GEMINI_LIVE_MODEL, OPENAI_REALTIME_MODEL, REALTIME_PROVIDERS,
   providerSampleRate, selectRealtimeProvider, resolveRealtimeModel, buildGeminiSetup, buildGeminiAudioChunk,
+  buildGeminiScreenChunk, buildOpenAIScreenItem,
   buildOpenAISessionUpdate, buildOpenAIAudioChunk, scrubKey, createRealtimeVoice
 };

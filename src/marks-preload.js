@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-const CHANNELS = ['marks:show', 'marks:update', 'marks:retract', 'marks:style', 'marks:clear'];
+const CHANNELS = ['marks:show', 'marks:update', 'marks:retract', 'marks:style', 'marks:clear', 'marks:appearance'];
 
 contextBridge.exposeInMainWorld('marksApi', {
   retracted: (reason) => ipcRenderer.invoke('marks:retracted', reason || ''),

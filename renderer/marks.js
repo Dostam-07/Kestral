@@ -38,6 +38,15 @@ function ctaAnchor(origin, rect, pad = 10) {
 }
 
 let activeStyle = 'rope';
+let appearance = { backgroundColor: '#392775', textColor: '#ffffff' };
+function applyAppearance(next) {
+  if (!next) return;
+  if (next.backgroundColor) appearance.backgroundColor = String(next.backgroundColor);
+  if (next.textColor) appearance.textColor = String(next.textColor);
+  caption.style.background = appearance.backgroundColor;
+  caption.style.color = appearance.textColor;
+  caption.style.borderColor = appearance.textColor + '55';
+}
 let phase = 'idle'; // 'idle' | 'extending' | 'tracking' | 'retracting'
 let phaseStart = 0;
 let retractFrom = 1;
@@ -222,6 +231,8 @@ function toTargetRect(m) {
     label: String(m.label || '')
   };
 }
+
+marksApi.on('marks:appearance', (payload) => applyAppearance(payload));
 
 marksApi.on('marks:style', (payload) => {
   const next = normStyle(payload && payload.style);

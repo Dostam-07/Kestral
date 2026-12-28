@@ -132,6 +132,60 @@ test('computer-use loop supports immediate cancellation mid-run and refuses pass
   assert.notEqual(state2.clipboard, 'step2');
 });
 
+test('computer-use pauses when the user takes over and resumes after input stops', async () => {
+  const state = { hwnd: 1, title: 'Editor', process: 'notepad', clipboard: '', hash: 'h0', pw: false };
+  const { hands } = makeHands({ state, consentAllow: true });
+  const events = [];
+  const loop = createComputerUseLoop({
+    hands,
+    platformAdapter: makeMockAdapter(state),
+    captureHash: async () => state.hash,
+    readClipboard: async () => state.clipboard,
+    getIdleMs: async () => 100,
+    onEvent: (e) => events.push(e.type)
+  });
+  const first = loop.run({
+    steps: [{ op: { op: 'keys.copy', text: 'one' } }, { op: { op: 'keys.copy', text: 'two' } }]
+  });
+  loop.pause('user_mouse_moved:20px');
+  assert.equal(loop.isPaused(), true);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(loop.isPaused(), true, 'keeps waiting while the user is active');
+  assert.equal(state.clipboard, '', 'no step runs while paused');
+  loop.resume();
+  assert.equal(loop.isPaused(), false);
+  const result = await first;
+  assert.equal(result.ok, true, result.error);
+  assert.equal(state.clipboard, 'two');
+  assert.ok(events.includes('paused'));
+  assert.ok(events.includes('resumed'));
+});
+
+test('computer-use resumes automatically after the user stops moving or typing', async () => {
+  const state = { hwnd: 1, title: 'Editor', process: 'notepad', clipboard: '', hash: 'h0', pw: false };
+  let idle = 100;
+  const { hands } = makeHands({ state, consentAllow: true });
+  const events = [];
+  const loop = createComputerUseLoop({
+    hands,
+    platformAdapter: makeMockAdapter(state),
+    captureHash: async () => state.hash,
+    readClipboard: async () => state.clipboard,
+    getIdleMs: async () => idle,
+    quietMs: 700,
+    onEvent: (e) => events.push(e.type)
+  });
+  const running = loop.run({ steps: [{ op: { op: 'keys.copy', text: 'one' } }] });
+  loop.pause('user_typing');
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(loop.isPaused(), true);
+  idle = 5000;
+  const result = await running;
+  assert.equal(result.ok, true, result.error);
+  assert.ok(events.includes('paused'));
+  assert.ok(events.includes('resumed'));
+});
+
 test('only a hard interrupt latches the desktop lock during a running task', async () => {
   for (const reason of ['redirect', 'stop_command', 'panic']) {
     const controller = new AbortController();

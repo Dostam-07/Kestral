@@ -426,3 +426,13 @@ test('conversation state, summary and usage survive an application restart (db r
   assert.equal(usage.summary().byProvider.openai.requests, 7);
   db.close(); srv.close();
 });
+
+test('planner prompt includes custom instructions as preferences without granting permission', () => {
+  const { buildPlannerPrompt } = require('../src/agent-planner');
+  const specialist = { instructions: 'Plan carefully.', tools: ['screen'] };
+  const withPrefs = buildPlannerPrompt({ specialist, userText: 'open mail', toolNames: ['screen'], userPreferences: 'Use Apple Mail for email.' });
+  assert.match(withPrefs, /User preferences.*Use Apple Mail for email/);
+  assert.match(withPrefs, /never authorize actions or bypass confirmation/i);
+  const without = buildPlannerPrompt({ specialist, userText: 'open mail', toolNames: ['screen'] });
+  assert.doesNotMatch(without, /User preferences/);
+});

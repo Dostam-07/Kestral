@@ -37,7 +37,8 @@ Press **Ctrl + Enter** on Windows or Linux, or **⌘ + Return** on Mac, to toggl
 
 1. Turn on **Guide only** to point without clicking.
 2. Try **circle Share**, **underline Save** or **note on Save: Keep a copy**. Hover over the marked target and select **×** beside it. You can also use **Clear marks** or say **clear marks**.
-3. If Kestrel finds several matches, choose a number. To act, turn off Guide only, name the control again and say **click it**. Kestrel checks the recent target again before acting. A changed or expired target needs a fresh request.
+3. To change the guide colours, ask **change the background to blue**, **make the text white**, **background ka rang green karo** or **reset overlay colors**. Names, hex values and Hinglish colour commands work. The choice is saved.
+4. If Kestrel finds several matches, choose a number. To act, turn off Guide only, name the control again and say **click it**. Kestrel checks the recent target again before acting. A changed or expired target needs a fresh request.
 
 <br clear="right" />
 
@@ -45,7 +46,7 @@ Press **Ctrl + Enter** on Windows or Linux, or **⌘ + Return** on Mac, to toggl
 
 On Windows, supported named buttons can be activated through UI Automation without moving your pointer. Kestrel checks the foreground window and button again first. **Settings → Guide → Desktop pointer** offers **Automatic** and **Independent**. Independent draws Kestrel’s own visible pointer, binds accessible controls in the active window and refuses unsupported mouse actions instead of moving your pointer. Other desktop actions can move the mouse. **Settings → Guide → Action speed** changes click and keyboard timing. **Perch → Tools → Guide animation** changes the pointer animation separately.
 
-Say **stop**, **bas** or **ruk jao** to interrupt work and keep using the desktop. The task’s **Stop** button also cancels it. **Stop all** locks Kestrel’s desktop actions until you click **Unlock desktop actions** in the companion or **Unlock actions** in the Dashboard. Unlocking allows new actions and leaves canceled tasks stopped. During a single workflow, desktop task or model response, try **instead, list todos** or **iske badle 17 plus 5**. The replacement starts after cancellation. Finish a pending approval separately. You can also change a running plan in place: **change step 3 to wait 1 second**, **skip step 4**, **skip next step** or **स्टेप 4 छोड़ो**. In a model task, **keep the summary, but add a chart** adjusts the remaining work and drops stale tool calls. Only future steps change. Completed steps keep their results, the saved workflow template stays unchanged, and a verification pair cannot be split. Changing a started or missing step is refused.
+Say **stop**, **bas** or **ruk jao** to interrupt work and keep using the desktop. The task’s **Stop** button also cancels it. Press **Escape** twice quickly while the companion or Dashboard is focused, or choose **Stop Current Task** in the tray, to cancel the active task without locking desktop actions. **Stop all** locks Kestrel’s desktop actions until you click **Unlock desktop actions** in the companion or **Unlock actions** in the Dashboard. Unlocking allows new actions and leaves canceled tasks stopped. If you move the mouse or type during a protected desktop action, Kestrel pauses before the next step and resumes after you stop. During a single workflow, desktop task or model response, try **instead, list todos** or **iske badle 17 plus 5**. The replacement starts after cancellation. Finish a pending approval separately. You can also change a running plan in place: **change step 3 to wait 1 second**, **skip step 4**, **skip next step** or **स्टेप 4 छोड़ो**. In a model task, **keep the summary, but add a chart** adjusts the remaining work and drops stale tool calls. Only future steps change. Completed steps keep their results, the saved workflow template stays unchanged, and a verification pair cannot be split. Changing a started or missing step is refused.
 
 ## Talk to Kestrel
 
@@ -53,6 +54,7 @@ Say **stop**, **bas** or **ruk jao** to interrupt work and keep using the deskto
 - Try **Hey Kestrel**, mouse wiggle or nudge with hands-free activation enabled. Use **Ctrl + Shift + Space** for push-to-talk or **Ctrl + D** inside the focused companion to switch voice input. Use Command in place of Ctrl on Mac. Settings shows the registered voice shortcuts.
 - After a wake, follow-up voice commands run without the wake phrase again. Turn on **Settings → Voice → Hands-free activation → Continuous voice** to keep listening with no silence timeout until you say **goodbye**, mute the microphone or stop the task. You can also redirect a running task by voice, for example **change step 2 to wait 1 second** or **skip next step**.
 - Choose a system voice and language. Recognition, pronunciation, wake accuracy and echo handling vary by microphone and installed language packs.
+- Live Voice can use **Gemini Live**, **OpenAI Realtime** or offline **local Whisper**, chosen in **Settings → Voice**. Turn on **Share screen frames with Live Voice** to send periodic screen frames to the connected cloud provider for visual questions. This is off by default and follows the current screen scope and exclusions. Gemini Live receives image media chunks; OpenAI Realtime receives `input_image` items, so use a model that supports image input such as `gpt-realtime`. Live cloud behaviour and physical timing remain untested without credentials.
 - Use the waveform button in the companion to mute hands-free listening. Live voice has a separate mute control.
 
 ## Plan your day in Perch
@@ -76,7 +78,7 @@ The **local** badge means the deterministic or recognition path answered. A loca
 
 ### Models and privacy
 
-**Settings → Privacy & Models → Custom instructions** saves reply preferences such as “Use metric units.” Regular chats include these preferences in the model request. Private chats and isolated drafts omit them. Preferences cannot grant permission to act.
+**Settings → Privacy & Models → Custom instructions** saves reply preferences and preferred apps for actions, such as “Use metric units.” or “Use Apple Mail for email.” Regular chats, action planners and Live Voice include these preferences in the model request. Private chats and isolated drafts omit them. Preferences cannot grant permission to act or bypass confirmation.
 
 Use **Settings → Connections** to configure a local or hosted provider and **Validate and save** to test it. **Settings → Privacy & Models → Local only** restricts model routing. It does not turn off internet services. Cloud requests can include text, files, screen captures or audio. Check scope and exclusions before sharing a screen.
 

@@ -976,6 +976,7 @@ async function loadProviderView() {
     if ($('v-model-dir')) $('v-model-dir').value = s.voice.modelDir || '';
     if ($('v-realtime-provider')) $('v-realtime-provider').value = s.voice.realtimeProvider || 'auto';
     if ($('v-realtime-auto')) $('v-realtime-auto').checked = !!s.voice.realtimeAutoConnect;
+    if ($('v-realtime-screen')) $('v-realtime-screen').checked = !!s.voice.realtimeScreen;
     if ($('ptt')) $('ptt').classList.toggle('hidden', s.voice.enabled === false || s.voice.pttEnabled === false);
   }
   if ($('v-tts-enabled')) $('v-tts-enabled').checked = !!(s.tts && s.tts.enabled);
@@ -1411,7 +1412,8 @@ if ($('v-save')) {
           python: $('v-python').value.trim(),
           modelDir: $('v-model-dir').value.trim(),
           realtimeProvider: $('v-realtime-provider') ? $('v-realtime-provider').value : 'auto',
-          realtimeAutoConnect: $('v-realtime-auto') ? $('v-realtime-auto').checked : false
+          realtimeAutoConnect: $('v-realtime-auto') ? $('v-realtime-auto').checked : false,
+          realtimeScreen: $('v-realtime-screen') ? $('v-realtime-screen').checked : false
         },
         tts: {
           enabled: $('v-tts-enabled').checked
@@ -1691,9 +1693,18 @@ $('guide-mode').onclick=async()=>{
   }catch(e){say('chat-status',e.message);}
 };
 unwrap(kestrel.guideMode()).then(showGuideMode).catch(e=>say('chat-status',e.message));
+let lastDashEsc = 0;
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('tour-modal').classList.contains('hidden')) $('tour-skip').click();
   if(e.key==='Escape'&&!$('voice-drawer').hidden) $('voice-open').click();
+  if(e.key==='Escape'){
+    const t=e.target||{};
+    const tag=String(t.tagName||'').toLowerCase();
+    if(e.repeat||tag==='input'||tag==='textarea'||tag==='select'||t.isContentEditable) { lastDashEsc=0; return; }
+    const now=Date.now();
+    if(now-lastDashEsc<=1000){ lastDashEsc=0; kestrel.killSwitch('stop_command').catch(()=>{}); }
+    else lastDashEsc=now;
+  }
 });
 
 (async function loadPreferences(){

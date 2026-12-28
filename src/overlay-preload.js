@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const CHANNELS = [
   'llm:token', 'llm:done', 'llm:route', 'beacon:open-ask', 'beacon:layout', 'beacon:docked',
   'beacon:bubble', 'beacon:corner', 'task:event', 'kill:triggered', 'kill:locked', 'guide:changed', 'guide:state', 'voice:toggle', 'guide:style',
-  'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'settings:changed',
+  'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'settings:changed', 'overlay:style',
   'realtime:event', 'realtime:audio', 'realtime:transcript', 'keys:expiry-report', 'perch:meeting',
   'beacon:emblem','privacy:changed','consent:event'
 ];

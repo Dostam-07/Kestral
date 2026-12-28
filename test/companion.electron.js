@@ -105,6 +105,33 @@ async function run() {
     }
     return;
   }
+  if (process.argv.includes('--skydive')) {
+    const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
+    const setBg=await ask('change the background to blue');
+    assert.equal(setBg.data.ok,true,setBg.data.text);
+    assert.match(setBg.data.text,/#2563eb/);
+    assert.equal((await js("getComputedStyle(document.documentElement).getPropertyValue('--overlay-bg').trim()")),'#2563eb');
+    const setText=await ask('make the text white');
+    assert.equal(setText.data.ok,true);
+    assert.equal((await js("getComputedStyle(document.documentElement).getPropertyValue('--overlay-text').trim()")),'#ffffff');
+    assert.deepEqual((await call('settingsGet()')).data.overlayStyle,{backgroundColor:'#2563eb',textColor:'#ffffff'});
+    assert.equal((await ask('reset overlay colors')).data.ok,true);
+    assert.deepEqual((await call('settingsGet()')).data.overlayStyle,{backgroundColor:'#1e1b30',textColor:'#f4f2ff'});
+    const wf=await call("workflowsSave({name:'Escape stop',steps:[{op:'wait',ms:2500},{op:'wait',ms:2500}]})");
+    const run=call('workflowsRun({id:'+JSON.stringify(wf.data.id)+'})');
+    await sleep(350);
+    await dash.webContents.executeJavaScript("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");
+    await sleep(80);
+    await dash.webContents.executeJavaScript("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");
+    const out=(await run).data;
+    assert.equal(out.ok,false,'two Escape presses stop the active workflow');
+    assert.match(out.error||'',/cancel|stop/i);
+    const quick=await call("workflowsSave({name:'After escape',steps:[{op:'wait',ms:10}]})");
+    const after=await call('workflowsRun({id:'+JSON.stringify(quick.data.id)+'})');
+    assert.ok(after.data.ok,'a stopped task does not latch Stop all');
+    console.log('Overlay ask-colors and double-Escape stop passed.');
+    return;
+  }
   if (process.argv.includes('--continuous')) {
     const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
     const tts = require('../src/tts').createTTS();

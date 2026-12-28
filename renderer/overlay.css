@@ -12,6 +12,8 @@
   --bd-glass: rgba(176, 154, 255, 0.22);
   --tx-1: #f4f2ff;
   --tx-mut: #c6c1dc;
+  --overlay-bg: #1e1b30;
+  --overlay-text: #f4f2ff;
   --accent: #bbadff;
   --accent-hi: #dcd5ff;
   --accent-ink: #08201d;
@@ -91,7 +93,7 @@ body[data-side="rhs"] #task-pill { left: 98px; right: 8px; }
   max-height: calc(100vh - 62px); will-change: transform, opacity;
   border-radius: 16px;
   border: 1px solid rgba(176, 154, 255, 0.2);
-  background: rgba(30, 27, 48, 0.96);
+  background: var(--bg-glass);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.66), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 body[data-side="lhs"] #quick-ask { left: 8px; right: 98px; transform-origin: right bottom; }
@@ -172,7 +174,7 @@ body[data-vside="down"] .orb-hint { top: 32px; }
   align-self: flex-end; max-width: 90%;
   border-bottom-right-radius: 4px;
 }
-.mini-msg.assistant { color: #eef5f3; align-self: flex-start; max-width: 100%; border-bottom-left-radius: 4px; }
+.mini-msg.assistant { color: var(--tx-1); align-self: flex-start; max-width: 100%; border-bottom-left-radius: 4px; }
 .ask-row {
   display: flex; align-items: center; gap: 4px;
   background: rgba(0, 0, 0, 0.38);
@@ -285,7 +287,7 @@ body[data-vside="down"] #listen-pill { top: 14px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-#quick-ask { box-shadow: 0 6px 16px #100a2626; background:#1e1b30; }
+#quick-ask { box-shadow: 0 6px 16px #100a2626; background:var(--bg-glass); }
 #quick-ask :is(button,select):focus-visible {outline:2px solid var(--accent);outline-offset:1px}
 #quick-ask .ask-title {font-size:14px}
 #quick-ask .ask-row {background:#121021;padding:5px}

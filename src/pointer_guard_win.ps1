@@ -25,6 +25,10 @@ public static class KestrelPointerGuard {
         || ((GetAsyncKeyState(0x04) & 0x8000) != 0);
   }
 
+  public static bool EscDown() {
+    return (GetAsyncKeyState(0x1B) & 0x8000) != 0;
+  }
+
   public static bool IsFullscreenBusy() {
     int state = 0;
     if (SHQueryUserNotificationState(out state) == 0) {
@@ -43,11 +47,12 @@ while ($true) {
   $pt = New-Object KestrelPointerGuard+POINT
   [void][KestrelPointerGuard]::GetCursorPos([ref]$pt)
   $btn = [KestrelPointerGuard]::AnyMouseButtonDown()
+  $esc = [KestrelPointerGuard]::EscDown()
   if (($tick % 8) -eq 0) {
     $fs = [KestrelPointerGuard]::IsFullscreenBusy()
   }
   $tick++
-  [Console]::Out.WriteLine("{`"x`":$($pt.X),`"y`":$($pt.Y),`"btn`":$($btn.ToString().ToLower()),`"fs`":$($fs.ToString().ToLower())}")
+  [Console]::Out.WriteLine("{`"x`":$($pt.X),`"y`":$($pt.Y),`"btn`":$($btn.ToString().ToLower()),`"fs`":$($fs.ToString().ToLower()),`"esc`":$($esc.ToString().ToLower())}")
   [Console]::Out.Flush()
   Start-Sleep -Milliseconds 50
 }

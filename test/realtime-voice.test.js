@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('events');
 const {
   selectRealtimeProvider, buildGeminiSetup, buildGeminiAudioChunk,
+  buildGeminiScreenChunk, buildOpenAIScreenItem,
   buildOpenAISessionUpdate, buildOpenAIAudioChunk, scrubKey, createRealtimeVoice
 } = require('../src/realtime-voice');
 
@@ -49,6 +50,12 @@ test('realtime protocol builders produce valid Gemini Live and OpenAI Realtime f
   const os = buildOpenAISessionUpdate({ voice: 'alloy', systemPrompt: 'Hi' });
   assert.equal(os.type, 'session.update');
   assert.equal(buildOpenAIAudioChunk('BBBB').type, 'input_audio_buffer.append');
+  const gimg = buildGeminiScreenChunk('JPEGDATA', 'image/jpeg');
+  assert.equal(gimg.realtimeInput.mediaChunks[0].mimeType, 'image/jpeg');
+  assert.equal(gimg.realtimeInput.mediaChunks[0].data, 'JPEGDATA');
+  const oimg = buildOpenAIScreenItem('JPEGDATA', 'image/jpeg');
+  assert.equal(oimg.type, 'conversation.item.create');
+  assert.match(oimg.item.content[0].image_url, /^data:image\/jpeg;base64,JPEGDATA$/);
   assert.equal(scrubKey('err key=AIza123456', 'AIza123456').includes('AIza123456'), false);
 });
 
@@ -70,6 +77,7 @@ test('createRealtimeVoice connects Gemini Live, streams audio/text, interrupts, 
   assert.equal(c1.ok, true);
   assert.equal(c1.provider, 'gemini-live');
   assert.equal(rv.sendAudioPcm16('AA==', 16000).ok, true);
+  assert.equal(rv.sendScreenFrame('JPEGDATA', 'image/jpeg').ok, true);
   assert.equal(rv.sendText('Hello').ok, true);
   assert.equal(rv.interrupt().ok, true);
   rv.disconnect('done');

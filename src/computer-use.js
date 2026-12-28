@@ -22,6 +22,8 @@ function createComputerUseLoop({
   captureHash = null,
   getCursorPos = null,
   readClipboard = null,
+  getIdleMs = null,
+  quietMs = 700,
   onEvent = () => {},
   maxSteps = 20,
   now = () => Date.now()
@@ -30,6 +32,61 @@ function createComputerUseLoop({
   let activeCtrl = null;
   let cancelledReason = '';
   let trace = [];
+  let paused = false;
+  let pauseReason = '';
+  let lastOwnInputAt = 0;
+  const resumeWaiters = new Set();
+  const idleFn = typeof getIdleMs === 'function' ? getIdleMs : (platformAdapter && typeof platformAdapter.getIdleMs === 'function' ? () => platformAdapter.getIdleMs() : null);
+
+  function pause(reason = 'user') {
+    if (!running || paused) return { paused: paused, reason: pauseReason };
+    paused = true;
+    pauseReason = String(reason || 'user');
+    emit('paused', { reason: pauseReason });
+    return { paused: true, reason: pauseReason };
+  }
+
+  function resume() {
+    if (!paused) return { paused: false };
+    paused = false;
+    const reason = pauseReason;
+    pauseReason = '';
+    emit('resumed', { reason });
+    for (const finish of Array.from(resumeWaiters)) finish();
+    return { paused: false };
+  }
+
+  function waitIfPaused(localSignal) {
+    if (!paused) return Promise.resolve();
+    return new Promise((resolve) => {
+      let done = false;
+      let timer = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (timer) clearInterval(timer);
+        resumeWaiters.delete(finish);
+        try { localSignal.removeEventListener('abort', finish); } catch { /* ignore */ }
+        resolve();
+      };
+      resumeWaiters.add(finish);
+      localSignal.addEventListener('abort', finish, { once: true });
+      if (idleFn) {
+        let checking = false;
+        timer = setInterval(async () => {
+          if (done || !paused) return finish();
+          if (checking) return;
+          checking = true;
+          try {
+            const idle = await idleFn();
+            if (!done && paused && idle !== null && idle !== undefined && Number(idle) >= quietMs) resume();
+          } catch { /* ignore transient idle error */ }
+          finally { checking = false; }
+        }, 150);
+        if (timer && typeof timer.unref === 'function') timer.unref();
+      }
+    });
+  }
 
   function emit(type, data = {}) {
     const ev = { type, at: now(), ...data };
@@ -104,6 +161,9 @@ function createComputerUseLoop({
 
   function cancel(reason = 'user_cancel') {
     cancelledReason = String(reason || 'user_cancel');
+    paused = false;
+    pauseReason = '';
+    for (const finish of Array.from(resumeWaiters)) finish();
     if (activeCtrl) {
       try { activeCtrl.abort(); } catch { /* already aborted */ }
     }
@@ -157,7 +217,7 @@ function createComputerUseLoop({
 
     const takeover = createMouseTakeoverGuard({
       getCursorPos,
-      onTakeover: (info) => cancel('user_mouse_moved:' + info.distancePx + 'px')
+      onTakeover: (info) => pause('user_mouse_moved:' + info.distancePx + 'px')
     });
     takeover.start();
 
@@ -167,6 +227,16 @@ function createComputerUseLoop({
     let verifiedCount = 0;
     try {
       for (const step of validated) {
+        await waitIfPaused(localCtrl.signal);
+        if (!localCtrl.signal.aborted && !hands.isKilled() && idleFn && now() - lastOwnInputAt > 1000) {
+          try {
+            const idle = await idleFn();
+            if (idle !== null && idle !== undefined && Number(idle) < 300) {
+              pause('user_typing_or_mouse');
+              await waitIfPaused(localCtrl.signal);
+            }
+          } catch { /* ignore transient idle error */ }
+        }
         if (localCtrl.signal.aborted || hands.isKilled()) {
           const reason = cancelledReason || 'kill_switch';
           emit('aborted', { index: step.index, reason });
@@ -186,6 +256,7 @@ function createComputerUseLoop({
           targetWindowTitle: step.targetWindowTitle,
           signal: localCtrl.signal
         });
+        lastOwnInputAt = now();
 
         if (localCtrl.signal.aborted || hands.isKilled()) {
           const reason = cancelledReason || 'kill_switch';
@@ -236,6 +307,9 @@ function createComputerUseLoop({
   return {
     run,
     cancel,
+    pause,
+    resume,
+    isPaused: () => paused,
     getTrace: () => trace.slice(),
     isRunning: () => running
   };
