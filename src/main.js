@@ -206,7 +206,7 @@ function liveClient() {
 let studyPlanner = null;
 let currentSpecialistMode = 'general';
 
-let lastFrameHash = '';
+let recentFrame=null;
 let lastGuidance = null;
 let lastIntent = null;
 let lastNewsItems = [];
@@ -1149,11 +1149,23 @@ async function voiceAutoInstall() {
 }
 
 // Multi-monitor DPI-aware screen capture + OS permission check + JPEG compression + pixel UI detection.
+async function recheckCapture(capture) {
+  if(capture.policy!==privacy) throw Error('Capture preferences changed. Ask again.');
+  if(!capture.windowOnly && !privacy.exclude) return;
+  const current=await getWindows({adapter:platformAdapter});
+  enforceCapture(current,capture.windowOnly);
+  const before=capture.windows.foreground,after=current.foreground;
+  if(!before || !after || before.hwnd!==after.hwnd || before.title!==after.title || before.process!==after.process) throw Error('The active window changed. Ask again.');
+}
 async function captureScreenForGuidance(opts = {}) {
+  const policy=privacy;
+  if(policy.scope==='off') throw Error('Screen access is off in Perch → Tools.');
   const perm = checkScreenPermission({ systemPreferences });
   if (!perm.granted) throw new Error(perm.note || 'Screen capture permission denied by OS.');
   const displays = screen.getAllDisplays().map((d) => ({ ...d, primary: d.id === screen.getPrimaryDisplay().id }));
   let windows = await getWindows({ adapter: platformAdapter });
+  if(policy!==privacy) throw Error('Capture preferences changed. Ask again.');
+  if(opts.expectedHwnd && windows.foreground?.hwnd!==opts.expectedHwnd) throw Error('The active window changed. Ask again.');
   const windowOnly=privacy.scope==='window';
   enforceCapture(windows,windowOnly);
   if(windowOnly) {
@@ -1192,7 +1204,7 @@ async function captureScreenForGuidance(opts = {}) {
   const file = path.join(dir, 'guidance-' + Date.now() + ext);
   fs.writeFileSync(file, comp.buffer);
   return {
-    windowOnly, file, mime: comp.mime, dataUrl: comp.dataUrl,
+    policy,windowOnly, file, mime: comp.mime, dataUrl: comp.dataUrl,
     width: comp.width, height: comp.height,
     originalWidth: comp.originalWidth, originalHeight: comp.originalHeight,
     originalBytes: comp.originalBytes, compressedBytes: comp.compressedBytes, savedPct: comp.savedPct,
@@ -1287,10 +1299,12 @@ async function runScreenGuidance(payload = {}) {
       if (o && o.ok) { ocrText = o.text || ''; ocrEngine = o.engine || ''; }
     }
 
+    await recheckCapture(capture);
     protectScreenContext(windows,controls.controls,ocrText);
 
-    const duplicate = isDuplicateFrame(lastFrameHash, capture.hash);
-    lastFrameHash = capture.hash;
+    const scope=JSON.stringify([capture.display.id,windows.foreground.hwnd,!!capture.windowOnly]);
+    const duplicate=!!recentFrame && recentFrame.scope===scope && Date.now()-recentFrame.at<10000 && isDuplicateFrame(recentFrame.hash,capture.hash);
+    recentFrame={scope,hash:capture.hash,at:Date.now()};
     const promptText = describeGuidance({ question, capture, windows, controls, ocrText });
     const imageDataUrl = capture.dataUrl;
     const matchedCta = matchCtaControl(question, controls.controls || []);
@@ -1372,13 +1386,14 @@ async function runScreenOcrFull(payload = {}) {
   try {
     if (hadBeacon) { try { beacon.hide(); } catch { /* ignore */ } }
     try {
-      capture = await captureScreenForGuidance({ displayId: payload.displayId, maxWidth: 1920, quality: 90 });
+      capture = await captureScreenForGuidance({ displayId: payload.displayId, expectedHwnd:payload.expectedHwnd, maxWidth: 1920, quality: 90 });
     } finally {
       if (hadBeacon && beacon && !beacon.isDestroyed()) { try { beacon.showInactive(); } catch { /* ignore */ } }
     }
     const o = await platformAdapter.runOcr(capture.file, { timeoutMs: 12000 });
     if (!o || !o.ok) return { ok: false, text: '', error: (o && o.error) || 'OCR failed.' };
     const text = String(o.text || '').trim();
+    await recheckCapture(capture);
     if (payload.forModel) protectScreenContext(capture.windows,[],text);
     if (payload.copy && text) {
       const scan = secrets.scanSecrets(text);
@@ -1426,7 +1441,7 @@ async function actOnLabel(act, selection = null) {
     let cap;
     try {
       if (visible) beacon.hide();
-      cap = await captureScreenForGuidance({displayId:display.id,maxWidth:2400,quality:95});
+      cap = await captureScreenForGuidance({displayId:display.id,expectedHwnd:foreground.hwnd,maxWidth:2400,quality:95});
     } finally { if (visible) beacon?.showInactive(); }
     try {
       const ocr = await platformAdapter.runOcr(cap.file);

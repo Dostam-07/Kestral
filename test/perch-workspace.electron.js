@@ -75,15 +75,22 @@ app.whenReady().then(async()=>{
     fixture.focus();
     await sleep(450);
     const set=data=>p('call(window.perch.privacy('+JSON.stringify(data)+'))');
-    const read=()=>run('dashboard','window.kestrel.screenOcr({})');
+    const hwnd=fixture.getNativeWindowHandle().readUInt32LE(0);
+    const read=async(expected=hwnd)=>{
+      fixture.show();fixture.focus();await sleep(300);
+      assert.ok(fixture.isFocused());
+      return run('dashboard','window.kestrel.screenOcr({expectedHwnd:'+expected+'})');
+    };
     await set({scope:'off'});
     assert.match((await read()).error,/off/);
     await set({scope:'display',exclude:'electron.exe'});
     assert.match((await read()).error,/excluded/);
     await set({scope:'window'});
+    assert.match((await read(hwnd+1)).error,/changed/);
+    const started=Date.now();
     const captured=await read();
-    console.log('Window OCR',captured.error||captured.data?.text?.slice(0,60));
-    assert.match(captured.data?.text,/Evidence/i);
+    console.log('Window capture + OCR IPC elapsed ms',Date.now()-started);
+    assert.ok(captured.data?.window==='Capture test' && /Evidence/i.test(captured.data?.text),captured.error||'Wrong OCR fixture result');
     const stats=await p("call(window.perch.usage())");
     assert.equal(stats.cost.requests,0);
     assert.equal(stats.vision,'');
