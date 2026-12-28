@@ -637,6 +637,7 @@ window.addEventListener('resize', () => schedulePhysics());
 
 // Single microphone owner (A1), continuous speech with queue (V8), and adaptive
 // noise-floor / speaker echo guard (V9).
+let wakeGeneration = 0, wakeOpening = false;
 let vadCtx = null, vadStream = null, vadProc = null, vadBusy = false;
 let vadSpeechChunks = [], vadSilentFrames = 0, vadSpeaking = false;
 let vadQueue = [];
@@ -683,6 +684,9 @@ function encodeWav16k(floatSamples, inputRate) {
   return new Uint8Array(buf);
 }
 function stopWakeMic() {
+  wakeGeneration++;
+  wakeOpening=false;
+  vadQueue=[];
   if (vadProc) { try { vadProc.disconnect(); } catch { /* ignore */ } vadProc = null; }
   if (vadStream) { vadStream.getTracks().forEach((tr) => tr.stop()); vadStream = null; }
   if (vadCtx) { try { vadCtx.close(); } catch { /* ignore */ } vadCtx = null; }
@@ -691,9 +695,24 @@ function stopWakeMic() {
 async function syncWakeMic() {
   const owner = currentMicOwner();
   if (owner !== 'wake') { stopWakeMic(); return; }
-  if (vadCtx || !navigator.mediaDevices || !window.AudioContext) return;
+  if (wakeOpening || vadCtx || !navigator.mediaDevices || !window.AudioContext) return;
+  const generation=++wakeGeneration;
+  wakeOpening=true;
   try {
-    vadStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (generation!==wakeGeneration || currentMicOwner()!=='wake') {
+      stream.getTracks().forEach(t=>t.stop());
+      return;
+    }
+    vadStream=stream;
+    for (const track of stream.getAudioTracks()) track.addEventListener('ended',()=>{
+      if (generation!==wakeGeneration) return;
+      stopWakeMic();
+      if (listenText) listenText.textContent='Mic disconnected';
+      const next=wakeGeneration;
+      setTimeout(()=>{ if (next===wakeGeneration) syncWakeMic(); },500);
+    },{once:true});
+    if (listenText) listenText.textContent=STATE_LABELS[aoState] || aoState;
     vadCtx = new AudioContext();
     const src = vadCtx.createMediaStreamSource(vadStream);
     vadProc = vadCtx.createScriptProcessor(4096, 1, 1);
@@ -749,9 +768,15 @@ async function syncWakeMic() {
     src.connect(vadProc);
     vadProc.connect(vadCtx.destination);
   } catch (err) {
-    if (listenText) listenText.textContent = 'Mic blocked';
-  }
+    if (generation===wakeGeneration) {
+      stopWakeMic();
+      if (listenText) listenText.textContent='Mic unavailable';
+    }
+  } finally { if (generation===wakeGeneration) wakeOpening=false; }
 }
+navigator.mediaDevices?.addEventListener('devicechange',()=>{
+  if (currentMicOwner()==='wake' && !vadStream?.active) syncWakeMic();
+});
 
 beacon.alwaysOnStatus().then((r) => { if (r && r.ok) updateListenUI(r.data); }).catch(() => {});
 
