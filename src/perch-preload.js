@@ -58,6 +58,9 @@ contextBridge.exposeInMainWorld('perch', {
   remindersSnooze: (id, minutes) => invoke('reminders:snooze', { id, minutes }),
   remindersComplete: (id) => invoke('reminders:complete', id),
   remindersRemove: (id) => invoke('reminders:remove', id),
+  planUpdate: p=>invoke('planner:update',p),
+  planFocus: id=>invoke('planner:focus',id),
+  planDone: id=>invoke('planner:done',id),
   tasksList: () => invoke('tasks:list'),
 
   meetingsState: () => invoke('meetings:state'),

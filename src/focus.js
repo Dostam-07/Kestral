@@ -23,14 +23,14 @@ function createFocusGuard({ db, getForeground = null, onNudge = () => {}, now = 
     return true;
   }
 
-  function startSession({ goal = 'Deep work', minutes = 25 } = {}) {
+  function startSession({ taskId=null, goal = 'Deep work', minutes = 25 } = {}) {
     if (active) stopSession(false);
     const dur = Math.max(1, Math.min(240, Number(minutes) || 25));
     const started = now();
     const ts = new Date(started).toISOString();
     db.run('INSERT INTO focus_sessions (goal, started_at, planned_minutes) VALUES (?, ?, ?)', [String(goal || 'Deep work').slice(0, 120), ts, dur]);
     const id = db.get('SELECT last_insert_rowid() AS id').id;
-    active = { id, goal: String(goal || 'Deep work'), startedAt: started, endsAt: started + dur * 60000, nudges: 0, lastNudgeAt: 0 };
+    active = { id, taskId, goal: String(goal || 'Deep work'), startedAt: started, endsAt: started + dur * 60000, nudges: 0, lastNudgeAt: 0 };
     db.logActivity('focus', 'Started focus session (' + dur + 'm): ' + active.goal);
     db.schedulePersist();
     return status();
@@ -73,7 +73,7 @@ function createFocusGuard({ db, getForeground = null, onNudge = () => {}, now = 
   function status() {
     if (!active) return { active: false, rules: listRules() };
     return {
-      active: true, id: active.id, goal: active.goal,
+      active: true, taskId:active.taskId, id: active.id, goal: active.goal,
       remainingMs: Math.max(0, active.endsAt - now()),
       nudges: active.nudges, rules: listRules()
     };

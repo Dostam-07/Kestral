@@ -102,6 +102,15 @@
           <p id="rem-confirm" class="warn small hidden" role="alert"></p>
           <ul id="rem-list" class="list"></ul>
           <div id="morning-brief" class="brief"></div>
+          <div class="card-head"><h3>Planner</h3><select id="plan-view" aria-label="Planner view"><option value="all">Open</option><option value="inbox">Inbox</option><option value="today">Today</option><option value="week">Next 7 days</option><option value="done">Completed</option></select></div>
+          <form id="plan-form" class="stack">
+            <input id="plan-title" required maxlength="120" aria-label="Task title" placeholder="Add a task">
+            <div class="row wrap"><input id="plan-project" maxlength="60" aria-label="Project" placeholder="Project"><input id="plan-due" aria-label="Due date" type="date">
+            <select id="plan-repeat" aria-label="Repeat"><option value="">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
+            <button id="plan-add" type="submit" class="primary small">Add task</button></div>
+          </form>
+          <div class="row wrap"><button id="plan-day" type="button" class="ghost small">Plan today</button><button id="plan-wrap" type="button" class="ghost small">Wrap up</button></div>
+          <p id="plan-note" class="small muted" role="status"></p>
           <div id="today-tasks" class="stack"></div>
         </div>
       </div>

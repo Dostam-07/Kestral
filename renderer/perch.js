@@ -260,15 +260,59 @@ async function loadBrief() {
     $('morning-brief').textContent = r.studyBrief || '';
   } catch { /* ignore */ }
 }
-async function loadTasksSummary() {
-  const box = $('today-tasks');
-  clear(box);
-  try {
-    const list = await call(window.perch.tasksList());
-    const open = (list || []).filter((t) => t.status !== 'completed' && t.status !== 'cancelled');
-    if (open.length) box.appendChild(el('div', { class: 'muted small', text: T('perch.today.unfinished', 'Unfinished tasks') + ': ' + open.slice(0, 4).map((t) => t.title).join(', ') }));
-  } catch { /* ignore */ }
+function dateKey(offset=0) {
+  const d=new Date(); d.setDate(d.getDate()+offset);
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 }
+async function planAction(promise,message) {
+  try {
+    await call(promise);
+    await loadTasksSummary();
+    $('plan-note').textContent=message;
+    return true;
+  } catch(e) { $('plan-note').textContent=e.message; return false; }
+}
+async function loadTasksSummary() {
+  const box=$('today-tasks');
+  try {
+    const list=(await call(window.perch.tasksList())).filter(t=>t.goal==='todo' && t.status!=='cancelled');
+    const view=$('plan-view').value;
+    const open=list.filter(t=>t.status!=='completed');
+    const today=dateKey();
+    const due=open.filter(t=>t.plan.due && t.plan.due<=today);
+    const shown=view==='done'?list.filter(t=>t.status==='completed')
+      :view==='inbox'?open.filter(t=>!t.plan.due):view==='today'?due:
+      view==='week'?open.filter(t=>t.plan.due && t.plan.due<=dateKey(6)):open;
+    clear(box);
+    $('plan-note').textContent=shown.length+' tasks · '+due.length+' due by today';
+    for (const t of shown.sort((a,b)=>(a.plan.due||'z').localeCompare(b.plan.due||'z'))) {
+      const card=el('div',{class:'card stack'},[el('strong',{text:t.title}),
+        el('span',{class:'muted small',text:[t.plan.project,t.plan.due||'Inbox',t.plan.repeat].filter(Boolean).join(' · ')})]);
+      if (view!=='done') {
+        const input=el('input',{type:'date',value:t.plan.due,'aria-label':'Reschedule '+t.title});
+        input.onchange=()=>planAction(window.perch.planUpdate({...t.plan,id:t.id,due:input.value}),'Date updated');
+        card.append(el('div',{class:'row wrap'},[input,
+          el('button',{class:'ghost small','data-plan-focus':t.id,text:'Focus 25 min',onclick:()=>planAction(window.perch.planFocus(t.id),'Focusing on '+t.title)}),
+          el('button',{class:'primary small',text:'Complete',onclick:()=>planAction(window.perch.planDone(t.id),'Completed '+t.title)})]));
+      }
+      box.append(card);
+    }
+    $('plan-wrap').onclick=()=>{
+      const count=list.filter(t=>t.status==='completed' && new Date(t.updated_at).toDateString()===new Date().toDateString()).length;
+      $('plan-note').textContent=count+' completed today · '+due.length+' still due · '+open.filter(t=>!t.plan.due).length+' to schedule';
+    };
+  } catch(e) { $('plan-note').textContent=e.message; }
+}
+$('plan-view').onchange=loadTasksSummary;
+$('plan-day').onclick=()=>{
+  $('plan-view').value='today'; $('plan-due').value=dateKey(); loadTasksSummary(); $('plan-title').focus();
+};
+$('plan-form').onsubmit=async e=>{
+  e.preventDefault();
+  const ok=await planAction(window.perch.planUpdate({title:$('plan-title').value,project:$('plan-project').value,
+    due:$('plan-due').value,repeat:$('plan-repeat').value}),'Task added');
+  if (ok) $('plan-title').value='';
+};
 
 // ---------- Clipboard ----------
 let clipSearchTimer = null;

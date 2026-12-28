@@ -25,7 +25,7 @@ function createTasks({
       payload: safeJson(s.payload_json, {}),
       requiresConsent: !!s.requires_consent
     }));
-    return { ...t, steps };
+    return { ...t, steps, plan:t.goal==='todo' ? steps[0]?.payload.plan || {} : null };
   }
 
   function safeJson(str, fallback) {
@@ -35,6 +35,7 @@ function createTasks({
   function list(limit = 50) {
     return db.all('SELECT * FROM tasks ORDER BY updated_at DESC LIMIT ?', [limit]).map((t) => ({
       ...t,
+      plan:t.goal==='todo' ? get(t.id).plan : null,
       stepCount: (db.get('SELECT COUNT(*) AS n FROM task_steps WHERE task_id = ?', [t.id]) || {}).n || 0
     }));
   }
@@ -65,6 +66,19 @@ function createTasks({
     const task = get(id);
     onEvent({ type: 'created', task });
     return task;
+  }
+
+  function updatePlan({id,title,project='',due='',repeat=''}) {
+    if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || !Number.isFinite(Date.parse(due)) || new Date(due).toISOString().slice(0,10)!==due)) throw Error('Choose a valid date.');
+    if (!['','daily','weekly'].includes(repeat)) throw Error('Invalid recurrence.');
+    const plan={project:String(project).trim().slice(0,60),due,repeat};
+    if (!id) return create({title,goal:'todo',steps:[{kind:'note',label:title,payload:{plan}}]});
+    const task=get(id);
+    if (task?.goal!=='todo' || task.status==='completed') throw Error('Select an open to-do.');
+    db.run('UPDATE task_steps SET payload_json=? WHERE id=?',[JSON.stringify({...task.steps[0].payload,plan}),task.steps[0].id]);
+    db.run('UPDATE tasks SET updated_at=? WHERE id=?',[now(),id]);
+    db.schedulePersist();
+    return get(id);
   }
 
   function setStatus(id, status, error = '') {
@@ -177,6 +191,13 @@ function createTasks({
         }
       }
       setStatus(id, 'completed');
+      if (task.plan?.repeat) {
+        const due=task.plan.due ? new Date(task.plan.due+'T12:00:00') : new Date(now());
+        const today=new Date(now()); today.setHours(0,0,0,0);
+        do { due.setDate(due.getDate()+(task.plan.repeat==='weekly'?7:1)); } while (due<=today);
+        const next=[due.getFullYear(),String(due.getMonth()+1).padStart(2,'0'),String(due.getDate()).padStart(2,'0')].join('-');
+        updatePlan({...task.plan,title:task.title,due:next});
+      }
       db.logActivity('task', 'Completed task: ' + task.title);
       return get(id);
     } finally {
@@ -217,7 +238,7 @@ function createTasks({
     return true;
   }
 
-  return { create, get, list, run, pause, cancel, cancelAll, remove };
+  return { updatePlan, create, get, list, run, pause, cancel, cancelAll, remove };
 }
 
 module.exports = { createTasks, CONSEQUENTIAL_KINDS };

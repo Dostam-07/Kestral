@@ -1,0 +1,47 @@
+'use strict';
+const {app,BrowserWindow}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const sleep=require('node:timers/promises').setTimeout;
+fs.mkdirSync('.e2e-data',{recursive:true});
+const reopen=process.argv.find(x=>x.startsWith('--open='))?.slice(7);
+if(reopen && !/^planner-[a-zA-Z0-9]{6}$/.test(reopen)) throw Error('Test folder only');
+const dir=reopen?path.resolve('.e2e-data',reopen):fs.mkdtempSync(path.resolve('.e2e-data/planner-'));
+const marker=path.join(dir,'planner.fixture');
+if(reopen) assert.ok(fs.existsSync(marker));
+process.argv.push('--data-dir='+dir);
+app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+app.commandLine.appendSwitch('host-resolver-rules','MAP * ~NOTFOUND');
+require('../src/main');
+app.whenReady().then(async()=>{
+  const win=id=>BrowserWindow.getAllWindows().find(w=>!w.webContents.isLoading()&&w.webContents.getURL().endsWith('/'+id+'.html'));
+  for(let n=0;n<200 && !(win('perch')&&win('dashboard')&&win('overlay'));n++) await sleep(100);
+  const run=(id,code)=>win(id).webContents.executeJavaScript(code);
+  const p=code=>run('perch',code);
+  const dash=code=>run('dashboard','window.kestrel.'+code).then(r=>r.data);
+  const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
+  await p("window.perch.expand('today')");
+  await sleep(650);
+  if (!reopen) {
+    await p("$('plan-title').value='Read proofs';$('plan-project').value='Review';$('plan-repeat').value='weekly';$('plan-add').click();true");
+    await sleep(450);
+    const first=(await dash('tasksList()')).find(t=>t.title==='Read proofs');
+    assert.equal(first.plan.project,'Review');
+    assert.match((await ask('list todos')).text,/Read proofs/);
+    await p("document.querySelector('[data-plan-focus]').click();true");
+    await sleep(300);
+    assert.equal((await dash('focusStatus()')).taskId,first.id);
+    fs.writeFileSync(marker,first.id);
+    await sleep(500);
+    console.log('Planner created',path.basename(dir));
+    return;
+  }
+  const id=fs.readFileSync(marker,'utf8');
+  assert.equal((await dash('tasksGet('+JSON.stringify(id)+')')).id,id);
+  await p("$('plan-view').value='all';loadTasksSummary()");
+  assert.equal(await p("document.querySelector('[data-plan-focus]').dataset.planFocus"),id);
+  assert.ok((await ask('complete todo 1')).ok);
+  const list=await dash('tasksList()');
+  assert.equal(list.find(t=>t.id===id).status,'completed');
+  assert.ok(list.find(t=>t.id!==id && t.plan?.repeat==='weekly' && t.plan.due));
+  console.log('Planner identity, completion and recurrence passed');
+}).then(()=>app.exit(0),e=>{console.error(e);app.exit(1);});

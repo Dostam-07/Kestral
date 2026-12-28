@@ -2957,6 +2957,17 @@ function registerIpc() {
   handle('workflows:cancel', () => { if (activeRun) { activeRun.controller.abort(); return true; } return false; });
 
   // Tasks supervisor
+  handle('planner:update',payload=>tasks.updatePlan(payload));
+  handle('planner:done',id=>{
+    const task=tasks.get(id);
+    if(task?.goal!=='todo' || task.steps.some(s=>s.kind!=='note')) throw Error('Select a plain to-do.');
+    return tasks.run(id);
+  });
+  handle('planner:focus',id=>{
+    const task=tasks.get(id);
+    if(task?.goal!=='todo') throw Error('Select a to-do.');
+    return focusGuard.startSession({taskId:id,goal:task.title,minutes:25});
+  });
   handle('tasks:list', () => tasks.list());
   handle('tasks:get', (id) => tasks.get(id));
   handle('tasks:create', (payload) => tasks.create(payload || {}));
