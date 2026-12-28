@@ -4,10 +4,13 @@ Kestrel runs in the tray. The Dashboard is a workbench. Closing it leaves Beacon
 
 ## Current desktop surfaces
 
-- Assistant starts with the command box. Voice, screen questions, file input and Guide only share the composer. The six Settings categories group language, voice, guidance, privacy and models, provider connections and diagnostics. The tour is optional.
+- On first launch, Rope is selected by default. The tour previews Rope or Person pointing at a sample control. Next saves the choice and Skip leaves the previous choice intact. Settings → Guide updates the companion immediately. The app icon is the original coral Kestrel mark.
+- Returning users start with the Assistant command box. Voice, screen questions, file input and Guide only share the composer. The six Settings categories group language, voice, guidance, privacy and models, provider connections and diagnostics. The tour can be replayed.
 - The companion can run without Dashboard. Its voice and typed input reach the same router. Perch shows the task planner, meetings and reminders together. The daily brief comes from routines, tasks and reminders. The former academic planner has no active view, command or IPC bridge. Upgrades leave pre-existing profile files alone.
-- An explicit user instruction can annotate a named target. Annotation text is inert. “Click it” is single-use and needs the same recently identified control. Clearing the mark also discards the target. Guide only blocks execution. Mode changes broadcast to all three surfaces.
-- An explicit correction during a saved workflow aborts the run, waits for completion and checks the cancellation generation and pending approvals before dispatching a replacement. If the old run takes more than two seconds to exit, the replacement must be repeated. Earlier edits remain in place.
+- An explicit user instruction can annotate a named target. Annotation text is inert. “Click it” is single-use and needs the same recently identified control. Clearing the mark also discards the target. On Windows a supported single left click invokes a named UI Automation button after checking its identity, visibility, window and enabled state. If invocation fails Kestrel never retries the click physically. Action speed controls the pacing of desktop input independently of guide animation. Guide only blocks execution. Mode changes broadcast to all three surfaces.
+- An explicit correction during a single workflow, desktop automation run or model response aborts the run, waits for completion and checks the cancellation generation and pending approvals before dispatching a replacement. If the old run takes more than two seconds to exit, the replacement must be repeated. Earlier edits remain in place.
+- A spoken stop cancels pending steps without locking future desktop input. The panic shortcut latches that lock until reset. A spoken stop cannot release it.
+- Regular model requests can include locally saved custom instructions. Isolated drafts and private chats exclude them. These preferences have no authority over permissions.
 - Local-model draft writing uses isolated context and validates the returned draft field. A draft is displayed for review. Sending is a separate action.
 
 ## Baseline at 23ab46f

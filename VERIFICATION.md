@@ -1,16 +1,18 @@
 # Kestrel verification report
 
-**Windows x64** · Electron 45.8.2 · Kestrel 1.0.0 · schema 4. **379/379 Node tests** passed without skips. **45/45 Electron UI and IPC checks** passed. This release was tested on Windows. The macOS and Linux columns remain UNTESTED for this version. Earlier CI results at 8a54da9 are historical.
+**Windows x64** · Electron 45.8.2 · Kestrel 1.0.0 · schema 4. **383/383 Node tests** passed without skips. **46/46 Electron UI and IPC checks** passed. This release was tested on Windows. The macOS and Linux columns remain UNTESTED for this version. Earlier CI results at 8a54da9 are historical.
 
-The [reference audit and priority list](PRIORITIES.md) records the original comparison and the [desktop update](PRIORITIES.md#desktop-assistant-update). The package contains the runtime through `07430e2`.
+The [reference audit and priority list](PRIORITIES.md) records the original comparison and the [desktop update](PRIORITIES.md#desktop-assistant-update). The package contains the runtime through `7e3dff1`.
 
-The unsigned Windows x64 installer at `dist/Kestrel Setup 1.0.0.exe` is 133,821,819 bytes. Its SHA-256 digest is `D0D1DA90CCD49BE346B00E75AD9805D43C8E84FA98153A05D05DB1481F62B0DA`. The packaged executable passed startup with a clean profile, upgrade of legacy settings, encrypted restart and handling of corrupt settings without overwriting the original. The NSIS install and uninstall processes remain UNTESTED.
+The unsigned Windows x64 installer at `dist/Kestrel Setup 1.0.0.exe` is 133,828,344 bytes. Its SHA-256 digest is `DB8F51BFC713D8EB92FD12A71368022838D5D787EA48BF974BFFF607BEC6F0E2`. The installer and executable both display the coral Kestrel bird. The packaged `assets/brand/mark.svg` matches the original in `d7402f4` byte for byte. The packaged executable passed startup with a clean profile, upgrade of legacy settings, encrypted restart and handling of corrupt settings without overwriting the original. The NSIS install and uninstall processes remain UNTESTED.
 
 ## Desktop update and regression checks
 
-- Assistant opened without the tour. The actual renderer exercised all six settings categories, eight settings groups, voice drawer and shortcut change, conflict and restore. Guide only stayed synchronized between Dashboard, Perch and companion. The [gallery run](test/gallery.electron.js) checked local answers, task creation and completion. The GIFs contain 52 frames of Assistant and 36 of Perch.
+- A new profile opened with Rope selected. The first-run test chose Person, used Next and Back, completed the tour, reloaded, replayed and skipped a new preview. Switching back to Rope in Settings updated the companion and Perch. The actual renderer exercised all six settings categories, eight settings groups, voice drawer and shortcut change, conflict and restore. Guide only stayed synchronized between Dashboard, Perch and companion. The [gallery run](test/gallery.electron.js) checked local answers, task creation and completion. The GIFs contain 33 frames of guide selection, 52 of Assistant and 36 of Perch.
+- In a controlled Windows application, “इसे क्लिक करो” invoked the recent Share button once without moving the pointer. Stale and repeated requests were rejected. Clicking × beside an annotation cleared it while the test application retained focus. The test placed a preview at the actual pointer and activated × in the renderer. Physical pointer travel and a second monitor remain UNTESTED.
+- An offline workflow stopped before its next step. With Dashboard closed, ordinary stop and the task Stop button left actions available. An emergency stop stayed locked through “bas” until the companion unlock button was clicked. A separate Dashboard unlock check passed. Commands in this test entered through the final-text path.
 - With the dashboard closed, the offline speech test used system-generated English audio. Whisper heard “Hey Kistrel” and activated. A nudge and a spoken time question produced a local time answer. The same audio was transcribed into meeting notes. A second process recovered the Hindi reminder, meeting and encrypted transcript. This used a controlled audio input. Physical microphones and ambient noise remain UNTESTED.
-- Under load the idle timer stopped an active recognition job. The regression reproduced the failure with two pending requests and passed after the fix. The real Windows TTS and warm Whisper worker round trip passed in 17.3 seconds. See BUGS 67.
+- Under load the idle timer stopped an active recognition job. The regression reproduced the failure with two pending requests and passed after the fix. The real Windows TTS and warm Whisper worker round trip took 14.9 seconds. See BUGS 67.
 - An inert annotation containing “click Send” caused zero actions. Dismissing a mark or moving a target invalidated “click it”. A fresh Hindi follow-up clicked the fixture’s Share button exactly once. Browser-close denial worked in all four corners, at top center and docked. No message was sent.
 - With a temporary authenticated loopback gateway, the revised router selected Qwen 2.5 1.5B for the private reply and isolated draft. Both yielded nonempty text and left chat history unchanged. Revoking the key blocked model chat while local arithmetic still worked. The tests also cover an empty answer and hosted providers behind loopback proxies.
 
@@ -53,7 +55,7 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Hindi and Hinglish speech recognition | T1 | Yes | Yes | UNTESTED · transcript tests only | UNTESTED | UNTESTED |
 | System speech and language selection | T1 | Yes | Yes | App · Windows synthesized WAV and reply path. Human listening and Hindi voices UNTESTED | UNTESTED | UNTESTED |
 | Voice settings migration, mute and repeat greeting | T0 | Yes | Yes | Unit · paired legacy flags. App · mute, wake and greeting | UNTESTED | UNTESTED |
-| Stop, bas, ruk jao, panic and reset | T0 | Yes | Yes | Unit · cancellation and phrases. App · panic/reset. Acoustic interruption UNTESTED | UNTESTED | UNTESTED |
+| Stop, bas, ruk jao, panic and reset | T0 | Yes | Yes | Unit · cancellation and phrases. App · stopped a workflow via final text, then checked ordinary stop, panic, speech lock preservation and manual recovery with Dashboard closed. Acoustic interruption UNTESTED | UNTESTED | UNTESTED |
 | Local voice install, pin verification and diagnostics | T0 | Yes | Cached | Unit · downloads and hashes. App · installed model detected | UNTESTED | UNTESTED |
 | EN, Hindi and Hinglish UI and command normalization | T0 | Yes | Yes | Unit and App · mixed-script requests. Partial grammar | UNTESTED | UNTESTED |
 | Typed and final transcript routing, partial speech, address filtering | T0 | Yes | Yes | App · interim approval ignored, unrelated turn dropped, known request executed | UNTESTED | UNTESTED |
@@ -108,6 +110,12 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Memory, notes, sessions and activity history | T0 | Yes | Yes | App · save note, session stats. Unit · filtering | UNTESTED | UNTESTED |
 | Recall ingestion, text search and citations | T0 | Yes | Yes | App · indexed and searched local source | UNTESTED | UNTESTED |
 | Multilingual daily brief | T0 | Yes | Yes | App · counts shown in Today. Unit · English, Hindi, Hinglish | UNTESTED | UNTESTED |
+| First-run guide, preview, replay, Skip and Settings | T0 | Yes | Yes | App · chose Person, reloaded and changed back to Rope | UNTESTED | UNTESTED |
+| Hover × beside an annotation | T0 | Yes | Yes | App · dismissed without moving focus or clicking underlying target. Unit · display edges and offsets | UNTESTED | UNTESTED |
+| Accessible button invocation without pointer movement | T0 | Yes | Yes | App · Windows UI Automation invoked Share once after Hindi follow-up. Stale target rejected. Physical input can be needed elsewhere | UNTESTED | UNTESTED |
+| Action speed | T0 | Yes | Yes | App · saved Deliberate. Unit · action delays and cancellation | UNTESTED | UNTESTED |
+| Apply custom instructions in model chat | T2 | Local model | Local model | App · saved and cleared preferences. Unit · prompt inclusion and exclusions. Model adherence UNTESTED | UNTESTED | UNTESTED |
+| Interrupt one model response with a new command | T2 | Local model | Local model | App · interrupted a local model with arithmetic and got 22. Arbitrary in-place task edits unsupported | UNTESTED | UNTESTED |
 | Assistant, navigation and settings | T0 | Yes | Yes | App · 17 views, six categories, eight groups, voice drawer, shortcut collision and recovery | UNTESTED | UNTESTED |
 | Guide only and screen mark controls | T0 | Yes | Yes | App · synchronized across three renderers, Clear marks and typed dismissal | UNTESTED | UNTESTED |
 | Named annotation and follow-up click via accessible text | T0 | Yes | Yes | App · inert note, moved target rejected, Hindi follow-up activated Share once. OCR fallback belongs to T1 | UNTESTED | UNTESTED |
@@ -160,7 +168,7 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Draft-only email | T2 | Local model | Local model | App · actual structured local draft. No email sent | UNTESTED | UNTESTED |
 | Speaker evaluation | T1 | Candidate local model | Candidate local model | Unit · evaluator arithmetic only. Enrollment and speaker recognition UNTESTED | UNTESTED | UNTESTED |
 | Programmable buttons | T0 | Yes | Yes | App · F13–F15 registration and release. Physical pad UNTESTED | UNTESTED | UNTESTED |
-| Camera mirror, emblems, noise and motion pause | T0 | Yes | Yes | App · controlled camera, synthetic left-to-right motion paused prompter, selected falcon, muted audio lifecycle | UNTESTED | UNTESTED |
+| Camera mirror, emblems, noise and motion pause | T0 | Yes | Yes | App · controlled camera, synthetic left-to-right motion paused prompter, selected the optional bird emblem, muted audio lifecycle | UNTESTED | UNTESTED |
 | Camera text | T1 | Yes | Yes | App · Windows OCR read a synthetic image. Physical camera UNTESTED | UNTESTED | UNTESTED |
 | Camera questions | T2 | Local vision model | Local vision model | App · no-model refusal. Actual vision answer UNTESTED | UNTESTED | UNTESTED |
 | Settings upgrade and recovery | T0 | Yes | Yes | App · legacy voice switches, encrypted reopening and damaged-file preservation. Installation over a user profile UNTESTED | UNTESTED | UNTESTED |
@@ -205,4 +213,4 @@ npm.cmd run dist:win
 
 ## UI sweep (D) — Windows, fresh profile
 
-The final offline run of `test/ui-sweep.electron.js` opened 17 of 17 Dashboard views and 6 of 6 Perch tabs. It checked scaling from 100% to 200% on one 150% display, a 6 px collapsed strip, a keyless time answer, denial of a browser-close request, and a weather connection error followed by working arithmetic. The automated label check found no visible control missing all of text, aria-label, title and id. This does not establish screen-reader accessibility. An eight-second idle sample reported main-process RSS 158 → 146 MB and CPU 218 ms. Multiple displays, an hour-long soak, sleep and wake, in-place installer upgrades, destructive controls and human microphone quality remain UNTESTED.
+The final offline run of `test/ui-sweep.electron.js` opened 17 of 17 Dashboard views and 6 of 6 Perch tabs. It checked scaling from 100% to 200% on one 150% display, a 6 px collapsed strip, a keyless time answer, denial of a browser-close request, and a weather connection error followed by working arithmetic. The automated label check found no visible control missing all of text, aria-label, title and id. This does not establish screen-reader accessibility. An eight-second idle sample reported main-process RSS 154 → 146 MB and CPU 344 ms. Multiple displays, an hour-long soak, sleep and wake, in-place installer upgrades, destructive controls and human microphone quality remain UNTESTED.

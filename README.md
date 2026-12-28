@@ -1,10 +1,20 @@
+<img src="assets/icons/128x128.png" alt="" width="62" align="left" />
+
 # Kestrel
 
 A desktop assistant for English, Hindi and Hinglish. Ask where a button is, have Kestrel point to it, then decide whether to click it yourself or say **“click it.”** Everyday commands work without an account or API key.
 
-[Quick start](#quick-start) · [Screen controls](#work-on-your-screen) · [Voice](#talk-to-kestrel) · [Feature and OS results](VERIFICATION.md)
+[Choose your guide](#choose-your-guide) · [Quick start](#quick-start) · [Screen controls](#work-on-your-screen) · [Voice](#talk-to-kestrel) · [Feature and OS results](VERIFICATION.md)
 
 ![Kestrel Assistant with a command box, file attachment, screen and voice controls](docs/media/home.png)
+
+## Choose your guide
+
+Kestrel starts with **Rope**. On first launch, select **Rope** or **Person** to watch the guide point to a sample Share button. Choose **Next** to save it. **Skip** keeps your last saved choice. The preview stays inside Kestrel and never clicks anything.
+
+<img src="docs/media/guides.gif" alt="The onboarding preview switches between a person pointing at Share and a rope wrapping around Share" width="580" />
+
+Already set up? Open **Settings → Guide** to switch instantly, or choose **Replay tour**. The floating companion follows the selected guide. **Perch → Tools → Emblem** also offers the original Kestrel icon and a moon.
 
 ## Quick start
 
@@ -26,20 +36,23 @@ If your shell sets `ELECTRON_RUN_AS_NODE`, unset it before launching. The first 
 Press **Ctrl + Enter** on Windows or Linux, or **⌘ + Return** on Mac, to toggle the companion from another app. Change the binding in **Settings → Guide**. Closing the dashboard leaves Kestrel in the tray.
 
 1. Turn on **Guide only** to point without clicking.
-2. Try **circle Share**, **underline Save** or **note on Save: Keep a copy**. Use **Clear marks** or say **clear marks**.
+2. Try **circle Share**, **underline Save** or **note on Save: Keep a copy**. Hover over the marked target and select **×** beside it. You can also use **Clear marks** or say **clear marks**.
 3. If Kestrel finds several matches, choose a number. To act, turn off Guide only, name the control again and say **click it**. Kestrel checks the recent target again before acting. A changed or expired target needs a fresh request.
 
 <br clear="right" />
 
-**Read screen** uses local text recognition where available. **Ask screen** can use a vision model for unfamiliar layouts or questions. Local control relies on accessible names and visible text. Some apps expose neither. Desktop actions can move your actual pointer and depend on focus, OS permissions and display scaling.
+**Read screen** uses local text recognition where available. **Ask screen** can use a vision model for unfamiliar layouts or questions. Local control relies on accessible names and visible text. Some apps expose neither.
 
-**Stop all**, **stop**, **bas** or **ruk jao** interrupts ongoing work. During a saved workflow, try **instead, list todos** or **iske badle 17 plus 5**. Kestrel stops the remaining steps before routing the new request. Completed edits stay in place.
+On Windows, supported named buttons can be activated through UI Automation without moving your pointer. Kestrel checks the foreground window and button again first. Other desktop actions can move the mouse. **Settings → Guide → Action speed** changes click and keyboard timing. **Perch → Tools → Guide animation** changes the pointer animation separately.
+
+Say **stop**, **bas** or **ruk jao** to interrupt work and keep using the desktop. The task’s **Stop** button also cancels it. **Stop all** locks Kestrel’s desktop actions until you click **Unlock desktop actions** in the companion or **Unlock actions** in the Dashboard. Unlocking allows new actions and leaves canceled tasks stopped. During a single workflow, desktop task or model response, try **instead, list todos** or **iske badle 17 plus 5**. The replacement starts after cancellation. Finish a pending approval separately. Completed edits stay in place. A change of direction starts a fresh request and cannot rewrite an arbitrary running plan.
 
 ## Talk to Kestrel
 
 - Open **Settings → Voice**. For local recognition, use a Python environment with `faster-whisper` and `numpy`, then choose **Install speech model**. The initial download needs internet. FFmpeg on PATH enables compressed audio conversion.
 - Try **Hey Kestrel**, mouse wiggle or nudge with hands-free activation enabled. Use **Ctrl + Shift + Space** for push-to-talk or **Ctrl + D** inside the focused companion to switch voice input. Use Command in place of Ctrl on Mac. Settings shows the registered voice shortcuts.
 - Choose a system voice and language. Recognition, pronunciation, wake accuracy and echo handling vary by microphone and installed language packs.
+- Use the waveform button in the companion to mute hands-free listening. Live voice has a separate mute control.
 
 ## Plan your day in Perch
 
@@ -62,6 +75,8 @@ The **local** badge means the deterministic or recognition path answered. A loca
 
 ### Models and privacy
 
+**Settings → Privacy & Models → Custom instructions** saves reply preferences such as “Use metric units.” Regular chats include these preferences in the model request. Private chats and isolated drafts omit them. Preferences cannot grant permission to act.
+
 Use **Settings → Connections** to configure a local or hosted provider and **Validate and save** to test it. **Settings → Privacy & Models → Local only** restricts model routing. It does not turn off internet services. Cloud requests can include text, files, screen captures or audio. Check scope and exclusions before sharing a screen.
 
 Kestrel asks for confirmation before closing a browser or sending a message or email, including a recognized send click or Enter. Reply **yes**, **haan** or **no** beside the companion. Other supported actions run immediately. OS permission dialogs, recording consent and access to protected content are separate. Content from screens, files, web pages and meeting transcripts is treated as data. Custom controls can be difficult to identify. Supervise actions involving sensitive information.
@@ -76,7 +91,7 @@ Provider keys use Electron secure storage where available. Clipboard and meeting
 | `npm run smoke` | Startup, storage and key status in a test profile |
 | `npm run e2e` | Electron UI and IPC checks |
 | `npm run gallery` | Exercise the actual UI and capture examples under `.e2e-data/preview` with FFmpeg |
-| `npm run gallery -- --publish-media` | Regenerate the two screenshots and two GIFs in this README |
+| `npm run gallery -- --publish-media` | Regenerate the two screenshots and three GIFs in this README |
 | `npm run pack` | Unpacked app under `dist/` |
 | `npm run dist:win`, `npm run dist:mac`, `npm run dist:linux` | Build on the corresponding host |
 

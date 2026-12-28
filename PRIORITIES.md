@@ -2,7 +2,7 @@
 
 ## Skydive follow-up order
 
-This pass compares [OpenAI's desktop guide](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) and [product overview](https://openai.com/index/meet-skydive/) with Kestrel’s implementation. The list below precedes the follow-up build.
+This pass compares [OpenAI's desktop guide](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) and [product overview](https://openai.com/index/meet-skydive/) with Kestrel’s implementation. The list below set the order for this build. See the [Windows results](VERIFICATION.md#desktop-update-and-regression-checks).
 
 | Order | Work | Acceptance check |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ This pass compares [OpenAI's desktop guide](https://help.openai.com/en/articles/
 | P3 | Restore the original icon and offer a first-run choice of rope or person | Preview both real guides, save with Next, reopen and change the companion from Settings. |
 | P4 | Refresh real captures, coverage and release notes | Verify the README media, offline paths and Windows build. |
 
-Hosted plan allowances and proprietary inference speeds belong to the hosted service. Kestrel uses the selected provider's capabilities. Full live editing across arbitrary apps, unrestricted parallel cursors and streaming speculative execution remain [VERIFY].
+Hosted plan allowances and proprietary inference speeds belong to the hosted service. Kestrel uses the selected provider's capabilities. Kestrel does not support modifying arbitrary running plans in place, a parallel cursor across all applications, or acting on speculative speech. A replacement request must be final and explicit.
 
 ## Desktop assistant update
 
@@ -22,13 +22,16 @@ The comparison uses the public [Skydive controls](https://help.openai.com/en/art
 
 | Priority | Interaction | Kestrel coverage |
 | --- | --- | --- |
-| P0 | Take over or stop | Stop all, speech cancellation, protected windows and action approvals remain in force. Guide only now stays synchronized across Assistant, Perch and companion. |
+| P0 | Take over or stop | Stop cancels the current task. Stop all requires manual unlock. Mouse takeover is scoped to protected action loops. A global typing pause and the Mac double-Escape gesture are not implemented. Guide only now stays synchronized across Assistant, Perch and companion. |
 | P1 | Open a compact assistant over another app | Toggle with Ctrl/Command + Enter. Settings → Guide offers alternate bindings, preserving the previous working one on conflict. Use Ctrl/Command + D in the companion for voice input. |
-| P1 | Point, then act | A named local target can be followed by “click it” within 20 seconds while still active. The original foreground window and control must survive revalidation. This uses desktop input. There is no independent OS cursor. |
-| P2 | Explain visually | User-named circles, boxes, underlines, notes, adjustable animation speed and Clear marks. Freehand interpretation and arbitrary live video annotation are outside this pass. |
-| P2 | Change direction mid-task | During a saved workflow, “instead, …”, “iske badle …” or “इसकी जगह …” cancels remaining steps and routes the replacement after the run exits. Pending approvals require a separate answer. Arbitrary edits to unfinished model plans are unsupported. |
-| P3 | Reduce visual complexity | Assistant opens directly. Library and More tools group secondary views. Voice controls and the tour open on demand. Perch prioritizes tasks, upcoming meetings and reminders. The academic planner was retired by request. |
-| P4 | Publish reproducible examples | Two screenshots and two GIFs recorded in isolated Electron renderers. See [README](README.md) and [test coverage](VERIFICATION.md). |
+| P1 | Point, then act | A named local target can be followed by “click it” within 20 seconds while still active. The original foreground window and control must survive revalidation. Windows can invoke supported named buttons without moving the pointer. Other targets can require physical desktop input. |
+| P2 | Explain visually | User-named circles, boxes, underlines and notes. Hover the marked target for ×, or use Clear marks. Freehand interpretation and arbitrary live video annotation are outside this pass. |
+| P2 | Change direction mid-task | During one saved workflow, desktop task or model request, “instead, …”, “iske badle …” or “इसकी जगह …” cancels remaining steps and routes the replacement after the run exits. Pending approvals require a separate answer. Arbitrary edits to unfinished model plans are unsupported. |
+| P2 | Customize responses and actions | Regular chats accept custom instructions. Private chats and isolated drafts omit them. Deliberate, Balanced and Fast set input delays, separately from guide pace and provider choice. |
+| P2 | Mute and move | The waveform mutes hands-free listening. Live voice has separate controls. Drag the companion or use its corner and top-center presets. |
+| P3 | Feedback and exit | Kestrel saves feedback locally. Tray controls quit the app. There is no hosted feedback submission. |
+| P3 | Reduce visual complexity | First launch previews the companion. Returning users go straight to Assistant. Library and More tools group secondary views. Voice controls and tour replay open on demand. Perch prioritizes tasks, upcoming meetings and reminders. The academic planner was retired by request. |
+| P4 | Publish reproducible examples | Two screenshots and three GIFs recorded in isolated Electron renderers. See [README](README.md) and [test coverage](VERIFICATION.md). |
 
 ## Current pass
 
