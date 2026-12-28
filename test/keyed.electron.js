@@ -118,6 +118,14 @@ async function run(){
   const reply=await send('Write a one sentence greeting for a new colleague.');
   console.log('reply',reply.badge,reply.text.slice(0,170));
   assert.ok(reply.badge==='AI' && reply.text.length>5);
+  const priorCalls=calls;
+  const busy=orb.webContents.executeJavaScript("window.beacon.chatSend({text:'Write a long essay about the history of railways.'})");
+  for(let i=0;i<150 && calls===priorCalls;i++) await sleep(20);
+  assert.ok(calls>priorCalls);
+  const change=await orb.webContents.executeJavaScript("window.beacon.chatSend({text:'instead, 17 plus 5'})");
+  assert.equal(change.data?.text,'22');
+  assert.equal((await busy).data?.ok,false);
+  console.log('Stopped an in-flight local model response and answered the replacement command.');
   revoked=true;
   const start=calls;
   const denial=await orb.webContents.executeJavaScript("window.beacon.chatSend({text:'Explain why birds migrate.'})");

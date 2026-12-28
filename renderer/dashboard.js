@@ -108,7 +108,7 @@ async function sendChat(rawText, extra = {}) {
   if (!text || activeStreamId!==null) return;
   addMessage(/^(?:dictate|type|लिखो|टाइप)\s/i.test(text)?'Dictation':text, 'user');
   const replyEl = addMessage('', 'assistant');
-  const id = ++streamId;
+  const id = 'dashboard-'+(++streamId);
   activeStreamId = id;
   $('chat-status').textContent = 'Working...';
   $('chat-stop').classList.remove('hidden');

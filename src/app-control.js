@@ -290,20 +290,21 @@ function createAppController({
 
         onProgress({ type: 'step_start', index: i + 1, total: steps.length, label: planItem.label, layer: planItem.layer, kind: planItem.kind });
 
+        if(stopped || signal?.aborted) return {ok:false,cancelled:true,error:'Stopped by user.',context:ctx,results};
         let out;
         if (planItem.layer === 1 && planItem.connector) {
           out = await planItem.connector.execute(st, { env, config: mergedCfg, fetchImpl, openUrl });
           // Clean fallback to Layer 3 if a connector explicitly flags plugin/API required.
           if (!out.ok && out.fallbackLayer === 3 && st.visionFallback && hands) {
             guard.markSyntheticMove();
-            out = await hands.execute(st.visionFallback);
+            out = await hands.execute(st.visionFallback,{signal});
           }
         } else if (planItem.layer === 2 && platformAdapter) {
           const ctrls = await platformAdapter.getControls({ hwnd: ctx.hwnd || 0, max: 140, timeoutMs: 8000 });
           out = ctrls.ok ? { ok: true, layer: 2, controlsCount: (ctrls.controls || []).length, verified: true } : { ok: false, error: ctrls.error || 'accessibility read failed' };
         } else if (st.handsOp && hands) {
           guard.markSyntheticMove();
-          out = await hands.execute(st.handsOp);
+          out = await hands.execute(st.handsOp,{signal});
         } else {
           out = { ok: false, layer: planItem.layer, error: 'No executable handler for layer ' + planItem.layer + ' (' + planItem.reason + ')' };
         }

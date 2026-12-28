@@ -293,6 +293,14 @@ async function speakLocalized(text, opts = {}) {
 const health = createHealth();
 const validated = new Map();
 const chatControllers = new Map();
+// Track only interactive chat and planning requests. Camera analysis is not a task.
+const interactiveTurns=new Set();
+function trackTurn(controller){
+  const {promise,resolve}=Promise.withResolvers();
+  const turn={controller,finished:promise};
+  interactiveTurns.add(turn);
+  return ()=>{interactiveTurns.delete(turn);resolve();};
+}
 let actionStopEpoch = 0;
 
 function fingerprint(p) {
@@ -2110,8 +2118,10 @@ function registerIpc() {
     const ctrl = new AbortController();
     const sidKey = 'plan-' + Date.now();
     chatControllers.set(sidKey, ctrl);
+    const finishTurn=trackTurn(ctrl);
     try {
       const llmJson = await chat.ask(prompt, { isolated: true, signal: ctrl.signal, specialist: spec, storedText: raw, maxTokens: 700 });
+      if(ctrl.signal.aborted) return {ok:false,cancelled:true,error:'Stopped.'};
       const plan = parseActionPlan(llmJson);
       if (!plan) return { ok: false, error: 'Could not form a structured plan for this request.', raw: llmJson, specialist: spec.id };
       const res = await executePlan({
@@ -2125,7 +2135,8 @@ function registerIpc() {
       beaconBubble(summary, { streaming: false });
       return { ...res, specialist: spec.id, summary };
     } finally {
-      chatControllers.delete(sidKey);
+      finishTurn();
+      if(chatControllers.get(sidKey)===ctrl) chatControllers.delete(sidKey);
     }
   });
 
@@ -2135,16 +2146,16 @@ function registerIpc() {
   // Layered App Control (Layer 1 API connectors -> Layer 2 accessibility -> Layer 3 vision)
   handle('appcontrol:connectors', () => appController.listConnectors());
   handle('appcontrol:inspect', (targetHint) => appController.inspect(targetHint || ''));
-  handle('appcontrol:run', (payload) => appController.runTask({
-    ...(payload || {}),
-    onProgress: (ev) => broadcast('appcontrol:progress', ev)
-  }));
+  handle('appcontrol:run', payload=>runExclusive(({signal})=>appController.runTask({
+    ...payload,signal,
+    onProgress:ev=>broadcast('appcontrol:progress',ev)
+  })));
   handle('appcontrol:pause', (reason) => appController.pause(reason || 'user'));
   handle('appcontrol:resume', () => appController.resume());
   handle('appcontrol:stop', (reason) => appController.stop(reason || 'user'));
 
   // Safe, observable computer-use loop (OS actions + verification + per-step consent + instant cancel)
-  handle('computeruse:run', (payload) => computerUse.run(payload || {}));
+  handle('computeruse:run', payload=>runExclusive(({signal})=>computerUse.run({...payload,signal})));
   handle('computeruse:cancel', (reason) => computerUse.cancel(reason || 'user'));
   handle('computeruse:trace', () => ({ running: computerUse.isRunning(), trace: computerUse.getTrace() }));
 
@@ -2189,14 +2200,14 @@ function registerIpc() {
     brief: () => routines.morningPlan().text,
     remember: async (text) => memory.add({ key: 'note ' + new Date().toISOString(), value: String(text || ''), source: 'intent' }),
     runRoutine: async (name) => {
-      if (activeRun) return { ok: false, message: 'A workflow is already running. Cancel it first.' };
+      if (activeRun) return { ok: false, message: 'A desktop task is already running. Cancel it first.' };
       const all = workflows.list() || [];
       const want = String(name || '').trim().toLowerCase();
       const exact = all.find(w => w.name.toLowerCase() === want);
       const matches = exact ? [exact] : want ? all.filter((w) => String(w.name || '').toLowerCase().includes(want) || String(w.id || '').toLowerCase() === want) : all;
       if (!matches.length) return { ok: false, message: want ? 'No saved workflow matches "' + name + '".' : 'There are no saved workflows.' };
       if (matches.length > 1) return { ok: false, message: 'Multiple matches: ' + matches.slice(0, 5).map((w) => w.name).join(', ') + '.' };
-      const r = await runWorkflow(opts=>workflows.run(matches[0].id, {}, opts));
+      const r = await runExclusive(opts=>workflows.run(matches[0].id, {}, opts));
       return r && r.ok ? { ok: true, runId: r.runId, message: 'Ran workflow "' + matches[0].name + '".' } : { ok: false, runId: r && r.runId, message: 'Workflow stopped: ' + ((r && r.error) || 'stopped') };
     }
   };
@@ -2362,17 +2373,18 @@ function registerIpc() {
     }
     // Only an explicit user correction can replace the active workflow. Never
     // reinterpret dictation, partial speech, approval replies or workflow text.
-    const correction = isFinal && !dictationTarget && activeRun &&
+    const correction = isFinal && !dictationTarget && (activeRun || interactiveTurns.size) &&
       /^(?:instead|change of plan|iske badle|इसकी जगह)[,:।]?\s+(.+)$/iu.exec(raw);
     if(correction){
-      const run=activeRun;
+      if(interactiveTurns.size + Number(!!activeRun)!==1) return finishReply('Several tasks are active. Stop the one you want to change first.',{ok:false});
+      const run=activeRun || interactiveTurns.values().next().value;
       if(run.controller.signal.aborted || pendingConsent.length || parseApprovalReply(correction[1])!==null)
         return finishReply('Finish or cancel the pending action first.',{ok:false});
-      run.controller.abort();
+      run.controller.abort("redirect");
       const started=Date.now();
       await run.finished;
-      if(epoch!==actionStopEpoch || activeRun || Date.now()-started>2000 || consent.listPending().length)
-        return finishReply('Workflow stopped. Please repeat the new command.',{ok:false});
+      if(epoch!==actionStopEpoch || activeRun || interactiveTurns.size || Date.now()-started>2000 || consent.listPending().length)
+        return finishReply('Task stopped. Please repeat the new command.',{ok:false});
       return routeCommand({text:correction[1],streamId,source,final:true,openMic,realtime});
     }
     // Reserve explicit literal payloads before ASR correction, reminder parsing or model routing.
@@ -2885,6 +2897,7 @@ function registerIpc() {
     const ctrl = new AbortController();
     const sidKey = String(streamId || crypto.randomUUID());
     chatControllers.set(sidKey, ctrl);
+    const finishTurn=trackTurn(ctrl);
     const useAutoSpec = !(store.get().alwaysOn && store.get().alwaysOn.autoSpecialist === false);
     const spec = useAutoSpec ? classifySpecialist(raw, currentSpecialistMode) : getSpecialist('general');
     if (useAutoSpec) {
@@ -2892,17 +2905,17 @@ function registerIpc() {
       currentSpecialistMode = spec.mode;
       if (changed) broadcast('specialist:changed', { mode: spec.mode, label: spec.label, shortLabel: spec.shortLabel, changed: true });
     }
-    let searchContext = '';
-    if (spec.needsFreshSearch && !(store.get().alwaysOn && store.get().alwaysOn.webSearchEnabled === false) && !store.get().examMode) {
-      const sr = await runWebSearch(raw);
-      if (sr.ok && sr.results && sr.results.length) {
-        searchContext = sr.results.map((x, i) => `[${i + 1}] ${x.title}: ${x.snippet}${x.url ? ' (' + x.url + ')' : ''}`).join('\n');
-      } else if (sr.error) {
-        searchContext = 'Search note: ' + sr.error + ' Do not guess current facts.';
-      }
-    }
-    const reqKind = classifyRequestKind(raw);
     try {
+      let searchContext = '';
+      if (spec.needsFreshSearch && !(store.get().alwaysOn && store.get().alwaysOn.webSearchEnabled === false) && !store.get().examMode) {
+        const sr = await runWebSearch(raw);
+        if (sr.ok && sr.results && sr.results.length) {
+          searchContext = sr.results.map((x, i) => `[${i + 1}] ${x.title}: ${x.snippet}${x.url ? ' (' + x.url + ')' : ''}`).join('\n');
+        } else if (sr.error) {
+          searchContext = 'Search note: ' + sr.error + ' Do not guess current facts.';
+        }
+      }
+      const reqKind = classifyRequestKind(raw);
       if (ctrl.signal.aborted || epoch !== actionStopEpoch) return finishReply('Stopped.');
       // Let the model choose tools for free-form action requests (not fixed patterns).
       if (reqKind === 'task' && /\b(?:click|press|type|scroll|open|close|reopen|switch|focus|search|find|go\s+back|launch|start|move|drag|select|fill|enter)\b/i.test(raw)) {
@@ -2954,6 +2967,7 @@ function registerIpc() {
         try {
           const planPrompt = buildPlannerPrompt({ specialist: spec, userText: raw, toolNames: [...new Set([...(spec.tools || []), 'actions'])] });
           const planRaw = await chat.ask(planPrompt, { signal: ctrl.signal, promptMode: 'concise', maxTokens: 700, isolated: true });
+          if (ctrl.signal.aborted || epoch!==actionStopEpoch) return finishReply('Stopped.',{ok:false});
           const plan = parseActionPlan(planRaw);
           if (plan && (plan.steps.length || plan.clarify || plan.reply)) {
             const execRes = await executePlan({ plan, tools: generalTools, consent, onProgress: (ev) => broadcast('planner:progress', ev), signal: ctrl.signal });
@@ -2980,14 +2994,16 @@ function registerIpc() {
           }
         } catch { /* fall through to normal answer */ }
       }
+      if (ctrl.signal.aborted || epoch!==actionStopEpoch) return finishReply('Stopped.',{ok:false});
       let lastRouteInfo = null;
       const answer = await chat.ask(raw, {
         signal: ctrl.signal,
         specialist: spec,
         searchContext,
-        onToken: (d) => broadcast('llm:token', { streamId, delta: d }),
+        onToken: (d) => { if(!ctrl.signal.aborted && epoch===actionStopEpoch) broadcast('llm:token', { streamId, delta: d }); },
         onRoute: (r) => { lastRouteInfo = r; broadcast('llm:route', { streamId, ...r, specialist: spec.mode, requestKind: reqKind }); }
       });
+      if (ctrl.signal.aborted || epoch!==actionStopEpoch) return finishReply('Stopped.',{ok:false});
       // Automatically promote an "Unverified" provider to verified on its first successful reply.
       const usedProv = (lastRouteInfo && lastRouteInfo.provider) || store.get().provider;
       const prevStatus = (store.get().providerStatus || {})[usedProv];
@@ -3021,9 +3037,11 @@ function registerIpc() {
       return answer;
     } catch (err) {
       if (alwaysOn) alwaysOn.onReplyFinished();
+      if (ctrl.signal.aborted) return {kind:'command',ok:false,text:'Stopped.'};
       throw err;
     } finally {
-      chatControllers.delete(sidKey);
+      finishTurn();
+      if(chatControllers.get(sidKey)===ctrl) chatControllers.delete(sidKey);
     }
   }
   handle('chat:send', payload => routeCommand({ ...payload, realtime: false }));
@@ -3062,8 +3080,8 @@ function registerIpc() {
 
   // Workflows: single permission policy (consent.js needsApproval) gates every
   // step inside hands/action-executor. No per-step confirmation prompt here.
-  async function runWorkflow(start) {
-    if(activeRun) throw Error('A workflow is already running. Cancel it first.');
+  async function runExclusive(start) {
+    if(activeRun) throw Error('A desktop task is already running. Cancel it first.');
     const controller=new AbortController();
     const {promise,resolve}=Promise.withResolvers();
     activeRun={controller,finished:promise};
@@ -3082,8 +3100,8 @@ function registerIpc() {
   handle('workflows:save', (payload) => workflows.save(payload || {}));
   handle('workflows:delete', (id) => workflows.remove(String(id || '')));
   handle('workflows:state', (runId) => workflows.runState(String(runId || '')));
-  handle('workflows:run', ({id,inputs}={})=>runWorkflow(opts=>workflows.run(String(id||''),inputs||{},opts)));
-  handle('workflows:resume', runId=>runWorkflow(opts=>workflows.resume(String(runId||''),opts)));
+  handle('workflows:run', ({id,inputs}={})=>runExclusive(opts=>workflows.run(String(id||''),inputs||{},opts)));
+  handle('workflows:resume', runId=>runExclusive(opts=>workflows.resume(String(runId||''),opts)));
   handle('workflows:cancel', () => { if (activeRun) { activeRun.controller.abort(); return true; } return false; });
 
   // Tasks supervisor

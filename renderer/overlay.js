@@ -434,7 +434,7 @@ async function send(overrideText, extra = {}) {
     showBubble('...');
   }
   setState('thinking');
-  const id = ++streamSeq;
+  const id = 'companion-'+(++streamSeq);
   activeStreamId = id;
   let acc = '';
   const offToken = beacon.on('llm:token', (d) => {
