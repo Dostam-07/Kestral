@@ -259,7 +259,7 @@ async function loadReminders() {
 async function loadBrief() {
   try {
     const r = await call(window.perch.calendarEvents({}));
-    $('morning-brief').textContent = r.studyBrief || '';
+    $('morning-brief').textContent = r.dailyBrief || '';
   } catch { /* ignore */ }
 }
 function dateKey(offset=0) {

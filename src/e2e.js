@@ -172,50 +172,7 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
   }
   check('Overlay Live Voice button clicks and displays fallback state/reason', !!(ovLive && ovLive.exists && ovState && /local whisper/i.test(ovState.state)), JSON.stringify(ovState));
 
-  // UI-level Study screen tests (nav click -> paste syllabus -> extract -> edit -> save -> calendar -> quest -> chat query)
-  await js(`document.querySelector('nav button[data-view="study"]').click()`);
-  await new Promise((r) => setTimeout(r, 350));
-  const studyActive = await js(`document.getElementById('view-study').classList.contains('active')`);
-  check('Study nav button opens Study screen', studyActive === true);
-
-  const todayIso = new Date().toISOString().slice(0, 10);
-  await js(`(() => {
-    const ta = document.getElementById('study-syllabus-text');
-    ta.value = 'Course: E2E Algorithms\\nAssignment E2E due ${todayIso}';
-    document.getElementById('study-extract-text').click();
-  })()`);
-  let reviewOpen = false;
-  for (let i = 0; i < 20; i++) {
-    await new Promise((r) => setTimeout(r, 100));
-    reviewOpen = await js(`!document.getElementById('study-review-card').classList.contains('hidden')`);
-    if (reviewOpen) break;
-  }
-  check('Study Extract button opens review/edit card before saving', reviewOpen === true);
-
-  await js(`(() => {
-    const inp = document.querySelector('#study-review-list input[type="text"]');
-    inp.value = 'Assignment E2E Edited';
-    inp.dispatchEvent(new Event('input'));
-    document.getElementById('study-review-save').click();
-  })()`);
-  let savedText = '';
-  for (let i = 0; i < 20; i++) {
-    await new Promise((r) => setTimeout(r, 100));
-    savedText = await js(`document.getElementById('study-deadlines-list').textContent`);
-    if (savedText.includes('Assignment E2E Edited')) break;
-  }
-  check('Study edited deadline saves and appears in list', savedText.includes('Assignment E2E Edited'), savedText.slice(0, 80));
-
-  // Verify impossible date (2026-02-31) is rejected inline in Study UI
-  await js(`(() => {
-    document.getElementById('study-dl-title').value = 'Bad Date Test';
-    document.getElementById('study-dl-date').value = '2026-02-31';
-    document.getElementById('study-add-form').dispatchEvent(new Event('submit', { cancelable: true }));
-  })()`);
-  await new Promise((r) => setTimeout(r, 120));
-  const badDateErr = await js(`document.getElementById('study-error').textContent`);
-  check('Study UI rejects impossible calendar date inline', /valid YYYY-MM-DD/i.test(badDateErr || ''), badDateErr);
-
+  check('No school planner in navigation or exposed command bridge',await js("!document.querySelector('[data-view=study]') && !window.kestrel.studyCommit"));
   // Verify Settings Diagnostics renders DB schema v4 + voice info cleanly
   await js(`document.querySelector('nav button[data-view="settings"]').click()`);
   let diagSnap = null;
@@ -230,10 +187,10 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
   const rot = await js(`window.kestrel.keysRotateHookToken()`);
   check('Hook token rotates cleanly without exposing raw secret', !!(rot && rot.ok && rot.data && rot.data.rotated === true && /^\.\.\./.test(rot.data.maskedHint || '') && rot.data.report && rot.data.report.summary), JSON.stringify(rot && rot.data && { rotated: rot.data.rotated, hint: rot.data.maskedHint }));
 
-  const chatDue = await js(`window.kestrel.chatSend({ text: "what's due tonight?", streamId: 901 })`);
-  check('Chat study query answers what is due tonight', chatDue.ok && chatDue.data.kind === 'study' && /Assignment E2E Edited/.test(chatDue.data.text), JSON.stringify(chatDue.data));
-  const chatPlan = await js(`window.kestrel.chatSend({ text: 'aaj ka plan batao', streamId: 902 })`);
-  check('Hinglish study query returns daily brief', chatPlan.ok && chatPlan.data.kind === 'study' && /Daily Brief/.test(chatPlan.data.text), JSON.stringify(chatPlan.data));
+  for(const text of ['aaj ka plan batao','आज का प्लान बताओ','daily brief']) {
+    const result=await js('window.kestrel.chatSend('+JSON.stringify({text})+')');
+    check('Local task brief for '+text, result.ok && /Open tasks/.test(result.data.text));
+  }
 
   // Activation triggers: unified greeting once per session, repeat triggers do not re-greet, mouse wiggle settings persist.
   await js(`window.kestrel.settingsSet({ alwaysOn: { mouseWiggle: { enabled: true, sensitivity: 7 } } })`);

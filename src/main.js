@@ -75,7 +75,6 @@ const { createComputerUseLoop } = require('./computer-use');
 const { createInventory, matchInstalledApp } = require('./app-discovery');
 const { createActionExecutor } = require('./action-executor');
 const { createPermissionsChecker } = require('./permissions-check');
-const { createStudyPlanner, findStudyQuery } = require('./study');
 const { createPerchCrypto } = require('./perch-crypto');
 const { createPerchStore } = require('./perch-store');
 const { createClipboardManager } = require('./perch-clipboard');
@@ -204,7 +203,6 @@ function liveClient() {
     }
   });
 }
-let studyPlanner = null;
 let currentSpecialistMode = 'general';
 
 let recentFrame=null;
@@ -1273,7 +1271,7 @@ async function runScreenGuidance(payload = {}) {
   const epoch = actionStopEpoch;
   const assertCurrent = () => { if (epoch !== actionStopEpoch) throw new Error('Stopped.'); };
   const s = store.get();
-  if (s.examMode) throw new Error('Screen guidance is paused while Study Lock / Exam Mode is enabled.');
+  if (s.examMode) throw new Error('Screen guidance is paused while Privacy Lock is enabled.');
   const question = String(payload.question || '').trim().slice(0, 600) || DEFAULT_QUESTION;
   if (!modelReady()) {
     const read = question === DEFAULT_QUESTION ? await runScreenAction({kind:'ocr'}) : null;
@@ -1386,7 +1384,7 @@ async function runScreenGuidance(payload = {}) {
 
 async function runScreenOcrFull(payload = {}) {
   const s = store.get();
-  if (s.examMode) throw new Error('Screen text reading is paused while Study Lock / Exam Mode is enabled.');
+  if (s.examMode) throw new Error('Screen text reading is paused while Privacy Lock is enabled.');
   if (!platformAdapter.capabilities().ocr) {
     return { ok: false, text: '', error: 'OCR unavailable: install Tesseract or enable a Windows OCR language pack.' };
   }
@@ -1500,7 +1498,7 @@ async function actOnLabel(act, selection = null) {
 
 async function runScreenAction(act = {}) {
   const s = store.get();
-  if (s.examMode) throw new Error('Screen actions are paused while Study Lock / Exam Mode is enabled.');
+  if (s.examMode) throw new Error('Screen actions are paused while Privacy Lock is enabled.');
   if (!act || !act.kind) return { ok: false, text: 'No screen action specified.' };
 
   if(guidance.only && (!['point','click','ocr'].includes(act.kind)||act.copy)) return {ok:false,text:guideNotice};
@@ -2144,30 +2142,6 @@ function registerIpc() {
   handle('realtime:text', (text) => liveClient().sendText(text));
   handle('realtime:interrupt', () => realtimeVoice?.interrupt());
 
-  // Syllabus PDF import, deadline calendar, daily brief & daily quests
-  handle('study:syllabi', () => studyPlanner.listSyllabi());
-  handle('study:preview-text', (payload) => studyPlanner.previewSyllabusText((payload && payload.text) || '', payload || {}));
-  handle('study:preview-file', async () => {
-    const r = await dialog.showOpenDialog(dashboard || undefined, { title: 'Select syllabus PDF or text', properties: ['openFile'], filters: [{ name: 'Syllabus', extensions: ['pdf', 'txt', 'md', 'docx'] }] });
-    if (r.canceled || !r.filePaths.length) return null;
-    return studyPlanner.previewSyllabusFile(r.filePaths[0]);
-  });
-  handle('study:commit', (payload) => studyPlanner.commitSyllabus(payload || {}));
-  handle('study:import-text', (payload) => studyPlanner.importSyllabusText((payload && payload.text) || '', payload || {}));
-  handle('study:import-file', async () => {
-    const r = await dialog.showOpenDialog(dashboard || undefined, { title: 'Import syllabus PDF or text', properties: ['openFile'], filters: [{ name: 'Syllabus', extensions: ['pdf', 'txt', 'md', 'docx'] }] });
-    if (r.canceled || !r.filePaths.length) return null;
-    return studyPlanner.importSyllabusFile(r.filePaths[0]);
-  });
-  handle('study:deadlines', (opts) => studyPlanner.listDeadlines(opts || {}));
-  handle('study:add-deadline', (payload) => studyPlanner.addDeadline(payload || {}));
-  handle('study:update-deadline', ({ id, patch } = {}) => studyPlanner.updateDeadline(id, patch || {}));
-  handle('study:complete-deadline', ({ id, completed } = {}) => studyPlanner.completeDeadline(id, completed !== false));
-  handle('study:remove-deadline', (id) => studyPlanner.removeDeadline(id));
-  handle('study:calendar', ({ year, month } = {}) => studyPlanner.calendarMonth(year || new Date().getFullYear(), month || (new Date().getMonth() + 1)));
-  handle('study:quests', (dateStr) => studyPlanner.ensureDailyQuests(dateStr));
-  handle('study:complete-quest', (id) => studyPlanner.completeQuest(id));
-  handle('study:daily-brief', () => studyPlanner.dailyBrief({ reminders: reminders.list(), tasks: tasks.list() }));
   handle('consent:respond', ({ id, allow } = {}) => consent.respond(id, allow));
   handle('consent:pending', () => consent.listPending());
   handle('consent:log', () => db.consentLog(100));
@@ -2398,7 +2372,7 @@ function registerIpc() {
     if (dictated) {
       pendingKal = clipChoice = null;
       if (screenChoice) stopGuideSession('dictation',true);
-      if (store.get().examMode) return finishReply('Dictation is paused in Exam Mode.',{ok:false});
+      if (store.get().examMode) return finishReply('Dictation is paused in Privacy Lock.',{ok:false});
       const options=personal.read('dictation',null);
       const destination=dictationTarget || (options?.apps ? (await getWindows({adapter:platformAdapter})).foreground : null);
       const literal=require('./dictation').format(dictated,destination?.process,options);
@@ -2414,7 +2388,7 @@ function registerIpc() {
     if(shortcut) {
       if(shortcut.error) return finishReply(shortcut.error,{ok:false});
       if(shortcut.show) return finishReply(shortcut.preview);
-      if(store.get().examMode) return finishReply('Shortcuts paused in Exam Mode.',{ok:false});
+      if(store.get().examMode) return finishReply('Shortcuts paused in Privacy Lock.',{ok:false});
       if(shortcut.item.scope) {
         const active=(await getWindows({adapter:platformAdapter})).foreground;
         if(active?.process?.toLowerCase().replace(/\.exe$/,'')!==shortcut.item.scope) return finishReply('Switch to '+shortcut.item.scope+' first.',{ok:false});
@@ -2456,7 +2430,7 @@ function registerIpc() {
       return finishReply('Numbers hidden.',{kind:'screen_action'});
     }
     if (mapCommand?.kind === 'show') {
-      if (store.get().examMode) return finishReply('Screen actions are paused in Exam Mode.',{ok:false});
+      if (store.get().examMode) return finishReply('Screen actions are paused in Privacy Lock.',{ok:false});
       const res = await actOnLabel({kind:'point',numbered:true});
       return finishReply(res.text,{kind:'screen_action',ok:res.ok,extra:{needsChoice:!!res.needsChoice}});
     }
@@ -2547,10 +2521,8 @@ function registerIpc() {
         return finishReply(msg, { kind: 'clipboard', ok, extra: { needsChoice: !!(clipRes.candidates && clipRes.candidates.length > 1), candidates: (clipRes.candidates || []).map(({id,preview})=>({id,preview})) } });
       }
     }
-    const studyQ = findStudyQuery(raw);
-    if (studyQ) {
-      const msg = studyPlanner.answerStudyQuery(studyQ.kind, { reminders: reminders.list(), tasks: tasks.list() });
-      return finishReply(msg, { kind: 'study', ok: true, extra: { query: studyQ.kind } });
+    if (/^(?:(?:show |read )?(?:my |the )?(?:daily brief|morning plan|today['’]s plan|plan for today)|aaj ka plan(?: batao)?|आज का प्लान(?: बताओ)?)\s*[?!.।]?$/iu.test(raw)) {
+      return finishReply(routines.morningPlan().text);
     }
     // Draft and send a message/email. This asks once (consent.js) and sends only after yes.
     const sendReq = parseSendCommand(raw);
@@ -3293,7 +3265,7 @@ function registerIpc() {
   });
   handle('camera:frame',async({frame,question,ai=false}={})=>{
     const epoch=actionStopEpoch;
-    if(store.get().examMode) throw Error('Camera reading is paused in Exam Mode.');
+    if(store.get().examMode) throw Error('Camera reading is paused in Privacy Lock.');
     if(ai&&!modelReady()) throw Error('Choose a vision model first. Local text reading works without an API key.');
     if(typeof frame!=='string'||frame.length>3000000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(frame)) throw Error('Invalid camera frame.');
     const image=nativeImage.createFromDataURL(frame);
@@ -3352,7 +3324,7 @@ function registerIpc() {
   handle('shelf:shots',async payload=>{
     const dir=path.join(app.getPath('userData'),'screenshots');
     if (payload?.capture) {
-      if (store.get().examMode) throw Error('Screen capture paused in Exam Mode.');
+      if (store.get().examMode) throw Error('Screen capture paused in Privacy Lock.');
       const visible=perchWin.isVisible(), previousHold=perchHoldOpen;
       perchHoldOpen=true;
       try {perchWin.hide(); await new Promise(r=>setTimeout(r,175)); await system.screenshot({displayId:perchDisplay().id});}
@@ -3417,7 +3389,7 @@ function registerIpc() {
       next: perkNextMeetingCache,
       alertMinutes: ((store.get().perch && store.get().perch.meetings && store.get().perch.meetings.alerts) || [10, 1]),
       todaysReminders: reminders.list().filter((x) => !x.fired),
-      studyBrief: studyPlanner.dailyBrief({ reminders: reminders.list(), tasks: tasks.list() }),
+      dailyBrief:routines.morningPlan().text,
       previousNotes: perkNextMeetingCache ? (() => { const m = perchCalendar.previousNotesFor(perkNextMeetingCache.title, perchStore.listMeetings(40)); return m ? { id: m.id, title: m.title, summary: m.summary } : null; })() : null
     };
   });
@@ -3923,7 +3895,6 @@ async function initCore() {
     readClipboard: readClip,
     onEvent: (ev) => broadcast('computeruse:event', ev)
   });
-  studyPlanner = createStudyPlanner({ file: path.join(userData, 'data', 'study.json') });
 
   // ----- Perch initialization -----
   perchCrypto = createPerchCrypto({ userData, safeStorage });

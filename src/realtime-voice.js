@@ -33,7 +33,7 @@ function selectRealtimeProvider(settings = {}, preferred = 'auto') {
   const mode = REALTIME_PROVIDERS.includes(preferred) ? preferred : 'auto';
   const examMode = !!settings.examMode || settings.modelMode === 'local_only';
   if (examMode || mode === 'local-whisper') {
-    return { provider: 'local-whisper', sampleRate: 16000, key: '', fallback: true, reason: examMode ? 'Local-only / Study Lock active.' : 'Offline local Whisper selected.' };
+    return { provider: 'local-whisper', sampleRate: 16000, key: '', fallback: true, reason: examMode ? 'Local only or Privacy Lock is active.' : 'Offline local Whisper selected.' };
   }
   const gemKey = getProviderKey(settings, 'gemini');
   const oaiKey = getProviderKey(settings, 'openai');

@@ -85,23 +85,6 @@ contextBridge.exposeInMainWorld('kestrel', {
   realtimeText: (text) => ipcRenderer.invoke('realtime:text', text),
   realtimeInterrupt: () => ipcRenderer.invoke('realtime:interrupt'),
 
-  // Study: syllabus PDF import, deadline calendar, daily brief & daily quests
-  studySyllabi: () => ipcRenderer.invoke('study:syllabi'),
-  studyPreviewText: (payload) => ipcRenderer.invoke('study:preview-text', payload),
-  studyPreviewFile: () => ipcRenderer.invoke('study:preview-file'),
-  studyCommit: (payload) => ipcRenderer.invoke('study:commit', payload),
-  studyImportText: (payload) => ipcRenderer.invoke('study:import-text', payload),
-  studyImportFile: () => ipcRenderer.invoke('study:import-file'),
-  studyDeadlines: (opts) => ipcRenderer.invoke('study:deadlines', opts),
-  studyAddDeadline: (payload) => ipcRenderer.invoke('study:add-deadline', payload),
-  studyUpdateDeadline: (id, patch) => ipcRenderer.invoke('study:update-deadline', { id, patch }),
-  studyCompleteDeadline: (id, completed) => ipcRenderer.invoke('study:complete-deadline', { id, completed }),
-  studyRemoveDeadline: (id) => ipcRenderer.invoke('study:remove-deadline', id),
-  studyCalendar: (payload) => ipcRenderer.invoke('study:calendar', payload),
-  studyQuests: (dateStr) => ipcRenderer.invoke('study:quests', dateStr),
-  studyCompleteQuest: (id) => ipcRenderer.invoke('study:complete-quest', id),
-  studyDailyBrief: () => ipcRenderer.invoke('study:daily-brief'),
-
   // Screen guidance, displays, marks & OCR
   screenDisplays: () => ipcRenderer.invoke('screen:displays'),
   screenGuidance: (payload) => ipcRenderer.invoke('screen:guidance', payload),
