@@ -1,8 +1,17 @@
 # Kestrel verification report
 
-**Windows x64** · Electron 45.8.2 · app 1.0.0 · schema 4. Baseline 296 tests passed. Final run **358/358 Node tests** and **47/47 Electron UI and IPC checks** passed. CI (tests, smoke, e2e, packaging) passed on Windows, macOS and Linux at 8a54da9. The separate app runs below are outside those counts. The packaged executable started with zero providers, no missing-key alert and exit code 0. The initial run found shortcut collisions. The revised build registered an alternate emergency shortcut. A successful suite does not establish full desktop compatibility.
+**Windows x64** · Electron 45.8.2 · app 1.0.0 · schema 4. Baseline 296 tests passed. Final run **376/376 Node tests** and **47/47 Electron UI and IPC checks** passed. CI (tests, smoke, e2e, packaging) passed on Windows, macOS and Linux at 8a54da9. The separate app runs below are outside those counts. This revision ran on Windows only. The packaged executable started with zero providers, no missing-key alert and exit code 0. The initial run found shortcut collisions. The revised build registered an alternate emergency shortcut. A successful suite does not establish full desktop compatibility.
 
-The [reference audit and priority list](PRIORITIES.md) precedes the implementation. The Windows artifact contains the changes through `864ce87`. Local path `dist/Kestrel Setup 1.0.0.exe`, 133,813,525 bytes. SHA-256 `42AB91430946D73E59D7378DAF872D11F47BA2C0692D930EA6B8C63CF07EC492`. The fresh packaged profile reported zero inference providers and AI unavailable. The separate key audit includes the local Agent Watch hook token.
+The [reference audit and priority list](PRIORITIES.md) precedes the implementation. Windows runtime through `2a33aae` plus the revised README. The unsigned installer `dist/Kestrel Setup 1.0.0.exe` is 133,836,126 bytes with SHA-256 `AC9C904278CB38694A4BB476CE380737F12657C3799DF3E97AE2BED4644F7379`. The matching unpacked executable passed four runs with a new profile, a legacy migration, an encrypted restart and a corrupt settings file. No installer or uninstaller was executed. The fresh packaged profile reported zero inference providers and AI unavailable. The separate key audit includes the local Agent Watch hook token.
+
+## Follow-up run
+
+Windows x64 · Intel Core i5-1235U · 8 GiB RAM · one display at 150%. Electron 45.8.2, development mode, fresh profile. The measurement started inside the Electron entry point, included application module loading, and ended after a successful renderer status round trip. It excludes launching the OS process. With Dashboard closed and a test audio device, ten one-second samples from Electron process metrics averaged **4.56% CPU and 602.39 MiB summed working set**. Shared pages can count more than once. Startup was **2,817 ms**. For 21 typed arithmetic IPC round trips, median was **0.80 ms**, 95th percentile **2.38 ms**. These exclude speech recognition, audible playback and model latency. A separate Windows window capture and OCR check took **2,968 ms**, including a 300 ms fixture focus wait. One generated 2,638 ms utterance took 5,629 ms to transcribe. These measurements describe individual runs.
+
+- The UI sweep opened all 18 Dashboard views at 100–200% zoom with no reported horizontal overflow. It opened six Perch tabs, found a six-pixel collapsed strip and denied a browser-close request. It detected no unlabeled visible controls under its automated rule. Physical drag and screen-reader use remain UNTESTED.
+- A privacy test initially lost focus and printed unrelated window text in a local test log. That output was removed. Repeating the test with the fixture handle rejected mismatches. Protected capture rechecks the window and preferences before releasing results. See BUGS 60.
+- A real encrypted settings upgrade failed on its second start. Electron returns an object from [asynchronous decryption](https://www.electronjs.org/docs/latest/api/safe-storage#safestoragedecryptstringasyncencrypted). The store now parses the result field, supports key rotation and keeps a recovery copy on the first edit after a damaged file. See BUGS 61–62.
+- Speech, camera and motion tests used controlled inputs. The no-key offline fixture blocked app networking, leaving the host online. Authenticated testing used a temporary bearer key on a loopback gateway with cached Ollama Qwen 2.5 1.5B. The first draft format returned empty content. The final structured draft returned non-empty text. Neither a private chat nor an isolated email draft appended to chat history. Draft quality, physical speech accuracy, live cloud accounts, Gemini and remote realtime remain UNTESTED.
 
 ## Runs and evidence
 
@@ -115,12 +124,50 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Provider validation, inference probes, discovery, quotas and failover | T2 | Local LLM | Local LLM | App · authenticated Qwen probe and 401. Fixture · 429. Unit · Gemini. Cloud UNTESTED | UNTESTED | UNTESTED |
 | Desktop packaging and installer | T0 | Yes | Runtime | App · built unsigned NSIS x64 installer. Packaged smoke exit 0. Install and uninstall UNTESTED | UNTESTED | UNTESTED |
 
+### Additional feature results
+
+| Feature | Tier | Without key | Offline | Windows | macOS | Linux |
+| --- | --- | --- | --- | --- | --- | --- |
+| Browser-close and send authorization | T0 | Yes | Yes | App · consent rejected at six placements. Changed composer blocked after approval. Live send UNTESTED | UNTESTED | UNTESTED |
+| Single dispatch and stop | T0 | Yes | Yes | App · covered Share received no further clicks. Paused workflow stopped. | UNTESTED | UNTESTED |
+| Numbered targets and OCR conflicts | T1 | Yes | Yes | App · Hindi selection, expiry, layout change and zero clicks in guide-only mode. Unit · conflicting OCR | UNTESTED | UNTESTED |
+| Task projects, schedule, recurrence and linked focus | T0 | Yes | Yes | App · one task ID across surfaces and restart, next occurrence created, one schedule undo | UNTESTED | UNTESTED |
+| Bookmarks and screenshot strip | T0 | Yes | Capture only | App · saved web bookmark, refused file URL and rendered captured thumbnail. Second display UNTESTED | UNTESTED | UNTESTED |
+| Meeting recovery and library | T0 | Yes | Yes | App · interrupted process, partial transcript, folders, versions, backup, separate restore, evidence jump and deletion. Long call UNTESTED | UNTESTED | UNTESTED |
+| Local replacements, app styles and exact phrases | T0 | Yes | Yes | App · “close Chrome” typed literally, native word pair typed, changed input refused. App-specific casing UNTESTED | UNTESTED | UNTESTED |
+| Alias, example steps, preview and replay | T0 | Yes | Local apps | App · Hindi alias, preview, repeat, wrong app blocked. Send example rejected | UNTESTED | UNTESTED |
+| Window positioning | T0 | Yes | Yes | App · right half placement measured with actual Windows fixture. Restricted to restored main windows | UNTESTED | UNTESTED |
+| Guide-only, outline and schedule undo | T0 | Yes | Yes | App · pointing instead of clicking, typing blocked, ordinary utility still worked. Outline pixel alignment UNTESTED | UNTESTED | UNTESTED |
+| Screen exclusion, capture off, accessibility watch | T0 | Yes | Yes | App · exclusions blocked, foreground watch detected a label and stopped before subsequent notification | UNTESTED | UNTESTED |
+| Window-scoped OCR | T1 | Yes | Yes | App · matched intended window and rejected other HWND. No desktop OCR clicks in window mode | UNTESTED | UNTESTED |
+| Private model chat and usage | T2 | Local model | Local model | App · storage count unchanged, usage panel zero requests on clean profile. Actual cloud bill UNTESTED | UNTESTED | UNTESTED |
+| Read-only MCP snapshot | T0 | Yes | Yes | App · stdio list and read, tool and URI refusal, revocation. Third-party host UNTESTED | UNTESTED | UNTESTED |
+| ICS changes, travel lead and device check | T0 | Yes | Device check only | App · live loopback feed, title change, cancellation, alert timer, test input. OAuth sync unavailable | UNTESTED | UNTESTED |
+| Draft-only email | T2 | Local model | Local model | App · actual structured local draft. No email sent | UNTESTED | UNTESTED |
+| Speaker evaluation | T1 | Candidate local model | Candidate local model | Unit · evaluator arithmetic only. Enrollment and speaker recognition UNTESTED | UNTESTED | UNTESTED |
+| Programmable buttons | T0 | Yes | Yes | App · F13–F15 registration and release. Physical pad UNTESTED | UNTESTED | UNTESTED |
+| Camera mirror, emblems, noise and motion pause | T0 | Yes | Yes | App · controlled camera, synthetic left-to-right motion paused prompter, selected falcon, muted audio lifecycle | UNTESTED | UNTESTED |
+| Camera text | T1 | Yes | Yes | App · Windows OCR read a synthetic image. Physical camera UNTESTED | UNTESTED | UNTESTED |
+| Camera questions | T2 | Local vision model | Local vision model | App · no-model refusal. Actual vision answer UNTESTED | UNTESTED | UNTESTED |
+| Settings upgrade and recovery | T0 | Yes | Yes | App · legacy voice switches, encrypted reopening and damaged-file preservation. Installation over a user profile UNTESTED | UNTESTED | UNTESTED |
+
 ## Reproduction on Windows
 
 Use a disposable desktop for the UI checks. The E2E workflow temporarily writes to the clipboard and restores prior text only. The companion test creates a temporary target window and clicks inside it. The keyed run requires an already-cached model and starts its own loopback Ollama process. All three harnesses use test profiles. Clear ELECTRON_RUN_AS_NODE first if set.
 
 ```powershell
 npm.cmd test
+foreach ($check in @('safety','approval-field','stop-run','corners','inventory')) {
+  .\node_modules\.bin\electron.cmd test/companion.electron.js --offline "--$check"
+  if ($LASTEXITCODE) { throw $check }
+}
+.\node_modules\.bin\electron.cmd test/performance.electron.js
+foreach ($check in @('library','tools','personal','shortcut','undo','privacy','mcp','calendar','watch','upgrade','recovery','pad','mirror')) {
+  .\node_modules\.bin\electron.cmd test/perch-workspace.electron.js "--$check" --mute-audio
+  if ($LASTEXITCODE) { throw $check }
+}
+.\node_modules\.bin\electron.cmd test/layout.electron.js
+.\node_modules\.bin\electron.cmd test/companion.electron.js --offline --screen-only --guide
 .\node_modules\.bin\electron.cmd test/companion.electron.js --labels
 .\node_modules\.bin\electron.cmd test/companion.electron.js --offline --voice
 .\node_modules\.bin\electron.cmd test/companion.electron.js --offline --screen-only
@@ -133,6 +180,7 @@ npm.cmd test
 .\node_modules\.bin\electron.cmd test/keyed.electron.js
 .\node_modules\.bin\electron.cmd . --e2e --use-fake-device-for-media-stream --data-dir=./.e2e-data/new-profile
 npm.cmd run dist:win
+.\test\windows-packaged.ps1
 & '.\dist\win-unpacked\Kestrel.exe' --smoke --data-dir=./.smoke-data/packaged
 ```
 
@@ -140,4 +188,4 @@ npm.cmd run dist:win
 
 ## UI sweep (D) — Windows, fresh profile
 
-The final offline run of `test/ui-sweep.electron.js` opened 18 of 18 Dashboard views and 6 of 6 Perch tabs. It checked scaling from 100% to 200% on one 150% display, a 6 px collapsed strip, a keyless time answer, denial of a browser-close request, and a weather connection error followed by working arithmetic. The automated label check found no visible control missing all of text, aria-label, title and id. This does not establish screen-reader accessibility. An eight-second idle sample reported RSS 140 → 129 MB and CPU 250 ms. Multiple displays, an hour-long soak, sleep and wake, upgrades, destructive controls and human microphone quality remain UNTESTED.
+The final offline run of `test/ui-sweep.electron.js` opened 18 of 18 Dashboard views and 6 of 6 Perch tabs. It checked scaling from 100% to 200% on one 150% display, a 6 px collapsed strip, a keyless time answer, denial of a browser-close request, and a weather connection error followed by working arithmetic. The automated label check found no visible control missing all of text, aria-label, title and id. This does not establish screen-reader accessibility. An eight-second idle sample reported main-process RSS 152 → 145 MB and CPU 250 ms. Multiple displays, an hour-long soak, sleep and wake, in-place installer upgrades, destructive controls and human microphone quality remain UNTESTED.

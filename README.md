@@ -14,13 +14,23 @@
 
 Talk to your computer in English, Hindi or Hinglish — “Hey Kestrel, what's due tonight?”, “कल सुबह 9 बजे याद दिलाना”, “point at Save”, “start my work day”. Kestrel answers aloud, shows the details on screen, opens and navigates your apps, reads your screen, takes meeting notes, keeps reminders and clipboard history, and analyses files and designs.
 
-**Kestrel works without an account and without an API key.** Everyday requests — time, maths, timers, reminders, to-dos, apps, files, clipboard, screen reading, meeting notes and saved routines — run locally with fixed logic and your operating system. Only open-ended conversation, writing, summaries and design judgement need an AI key, or a local model such as Ollama.
+**Kestrel works without an account and without an API key.** Time, maths, reminders, tasks, app controls and saved routines use fixed rules and the OS. Local speech recognition, wake detection, OCR and speech playback depend on installed models and voices. Open conversation, summaries, writing and design feedback require a language model. You can use a configured local model such as Ollama.
 
-Every answer carries a small **local** or **AI** badge, so you can see at a glance whether it came from your machine or from a model.
+**Local** answers bypass language models. Weather, exchange rates and search still need internet access. **AI** answers use a language model, including when it runs locally.
 
 No sign-in, no telemetry. Data stays on your computer unless you connect a cloud model or an online lookup.
 
 See the [P0–P4 reference comparison](PRIORITIES.md), the [product and data flow](UNDERSTANDING.md), the [full feature and test matrix](VERIFICATION.md) and the [bug log](BUGS.md). Drag the thin top strip sideways or click it to open Perch.
+
+### Try it in Perch
+
+- In **Today**, plan a recurring task or set a travel alert. In **Meetings**, search by attendee, folder or transcript text. A transcript hit opens the matching line. Notes backups contain plaintext. Restore creates separate copies.
+- In **Tools → Dictation preferences**, try the word pair `namaste = नमस्ते` and the native style. In **Teach a shortcut**, enter one example per line, such as `open Notepad`, `wait 1200`, `left notepad`. Use “preview work day” and “shortcut work day” with your chosen alias. Layout steps require one restored Windows app.
+- **Guidance and undo** enables guide-only mode. Say “show numbers”, “point at four” or “watch for Ready”. The watch only reports a matching accessibility label. Say “stop” to cancel. “Undo reschedule” restores the last unchanged task schedule.
+- **Privacy, models and cost** controls screen access and private model chat. Check the model route before sharing data. Window-only capture is available on Windows. F13–F15 pad bindings, mirror, wave-to-pause and ambient noise are optional.
+- **Share with an MCP client** creates a 15-minute read-only snapshot. Copy the configuration only into a trusted local client with Node.js. Keep it private. Stop sharing to revoke further reads.
+
+Use a separate profile for testing. See [Windows reproduction and limitations](VERIFICATION.md) before installing.
 
 ## Quick start
 

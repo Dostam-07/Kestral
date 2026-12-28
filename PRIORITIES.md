@@ -1,5 +1,26 @@
 # Kestrel reference audit and build order
 
+## Current pass
+
+The numbered audit below records the original comparison. Use this table for the subsequent implementation and Windows test status. A Windows pass means the cited scenario ran. See [feature results](VERIFICATION.md) for platform and credential limits.
+
+| Work | Implemented and exercised | Still open |
+| --- | --- | --- |
+| P0 1–2 | Single dispatch, live hit/occlusion and focused composer checks. One Share click in the fixture, none through its cover. Moving the focused input invalidated approval. | [VERIFY] A custom canvas may not expose a recipient or action. Live delivery was deliberately avoided. |
+| P0 3–4 | Cancelled workflow and late callbacks, protected model input, private-window rejection with zero inference. Added scoped capture recheck and encrypted settings reopen fixes during P3. | [VERIFY] Remaining OS race between final check and injection, physical takeover and third-party connectors. |
+| P1 5–8 | Async inventory retry, custom and Hindi shortcut discovery, numbered targets, stale and expired map rejection, exact literal input and same-window field checks. | [VERIFY] More display scales, actual non-Windows desktops and password fields in third-party apps. |
+| P1 9–12 | Fallback hotkeys, ended microphone recovery, six approval placements, local/AI badges, timed segments, interrupted meeting restart, local-only disconnect and real authenticated local inference with revoked credential. | [VERIFY] Live multilingual speakers, echo, real device change, two-hour mixed audio, remote Gemini and realtime account tests. |
+| P2 13–16 | Shared task IDs, project and schedule, recurring completion, linked focus, encrypted bookmarks, screenshots, per-display placement, prompter seeking and contrast, meeting search, revision history, notes import and export. | [VERIFY] Second physical monitor, keyboard-only survey, long recordings. Portable notes omit media and previous revisions. |
+| P2 17–20 | Dictionary, exact expansions, app profiles, user-provided script pairs, typed examples, scoped aliases, preview/repeat, Windows layout, guide-only pointing, one schedule undo, optional frame, screen scope, exclusions, usage and private model chat. | Script conversion covers registered pairs. There is no passive action recorder, arbitrary drawing tool or general undo. Private chat does not disable explicit saves or activity records. |
+| P3 21 | Read-only MCP list and read over stdio, rejected tool invocation and unknown URI, immediate revocation. | A pasted selection and an explicit snapshot. [VERIFY] Actual external client configuration. |
+| P3 22 | ICS feed refresh diff, cancellation, travel lead, active timer, input check and isolated draft reply with local Qwen. | Google and Outlook accounts, live mail and OAuth sync unavailable. Feed comparison lives in memory and identifies events primarily by UID. |
+| P3 23 | [Speaker study](SPEAKER_STUDY.md) and offline trial evaluator. | Enrollment and live false-accept measurements need consented samples. No biometric action authorization. |
+| P3 24 | Windows per-window OCR, bounded accessibility watch, ten-second scoped frame hash, local grounding and process-independent watch cancellation. Window layout uses SetWindowPos without moving the pointer. | No reusable raw frame cache. [VERIFY] Background actions in other apps and window-scoped coordinate grounding. |
+| P3 25 | Windows build, fresh profile, legacy migration, restart, corrupt-file recovery, startup and idle measurement. | [VERIFY] Actual NSIS installation and removal in a disposable VM, signed updates, device onboarding on physical hardware and other platforms. |
+| P4 26 | Optional F13–F15 desktop bindings registered and released on Windows. | [VERIFY] Physical pad, mobile pilot, Apple services, Siri, watch and phone bridge require platform access and product decisions. |
+| P4 27 | Opt-in camera mirror, one-frame local OCR, isolated vision questions, motion-based prompter pause, emblems and soft noise. | [VERIFY] Real device, vision model, real gestures and audio quality. Native widgets, OS cleanup and more languages remain separate work. |
+| P4 28 | Retained Kestrel's approval rule and assets. No hosted accounts, payment gates or copied branding. | No external performance or reliability claim adopted. |
+
 ## P0 · Prevent unintended actions and false success
 
 1. **A stale click can land in another app.** Partial, reproduced. Windows injected a Share click while the fixture title stayed unchanged. Bind a target to the original foreground window and the live control, check again at injection, respect user takeover, never retry a click blindly. A sent input is not proof of a successful action. Pass when a real fixture receives exactly one click and a second, moved or covered fixture receives none. See Opensky outcomes, Freefall readback and DeskDive target checks. Kestrel `src/main.js`, `src/hands.js`, `src/hands_win.ps1`.
