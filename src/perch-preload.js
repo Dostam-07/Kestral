@@ -60,6 +60,8 @@ contextBridge.exposeInMainWorld('perch', {
   calendarAddFeed: (payload) => invoke('calendar:add-feed', payload),
   calendarRemoveFeed: (id) => invoke('calendar:remove-feed', id),
   calendarToggleFeed: (payload) => invoke('calendar:toggle-feed', payload),
+  travel:minutes=>invoke('calendar:travel',minutes),
+  draft:text=>invoke('calendar:draft',text),
   calendarEvents: (opts) => invoke('calendar:events', opts),
   calendarSnooze: (minutes) => invoke('calendar:snooze-alerts', { minutes }),
 

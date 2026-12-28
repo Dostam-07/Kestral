@@ -22,6 +22,9 @@ const gateway = http.createServer((req,res) => {
   if (!['/v1/models','/v1/chat/completions'].includes(req.url)) {res.writeHead(404);res.end();return;}
   const out = http.request(backend+req.url,{method:req.method,headers:{'content-type':'application/json'}},r=>{
     res.writeHead(r.statusCode,{'content-type':r.headers['content-type'] || 'application/json'});
+    let bytes=0;
+    r.on('data',b=>bytes+=b.length);
+    r.on('end',()=>console.log('Response bytes',bytes));
     r.pipe(res);
   });
   out.on('error',()=>{res.writeHead(502);res.end();});
@@ -86,9 +89,15 @@ async function run(){
   const toggle=await p.webContents.executeJavaScript("window.perch.privacy({scope:'display',privateChat:true})");
   assert.ok(toggle.ok,toggle.error);
   const count=(await call('chatHistory()')).data.length;
-  const privateReply=await orb.webContents.executeJavaScript("window.beacon.chatSend({text:'Explain the color of autumn leaves in one sentence.'})");
+  const privateReply=await orb.webContents.executeJavaScript("window.beacon.chatSend({text:'Write a five-word greeting to a new colleague.'})");
+  console.log('Private response length',privateReply.data?.length);
   assert.ok(privateReply.ok,privateReply.error);
   assert.equal((await call('chatHistory()')).data.length,count);
+  const draft=await p.webContents.executeJavaScript("window.perch.draft('Hello, please let the team know what information you need for our upcoming workshop. Thanks, Jo.')");
+  console.log('Local draft',draft.ok,draft.data?.length,draft.error);
+  assert.ok(draft.ok && draft.data?.length>5,draft.error);
+  assert.equal((await call('chatHistory()')).data.length,count);
+  console.log('Draft-only reply generated without saving');
   console.log('Private local model reply left chat history unchanged');
   dashboard.close(); await sleep(400);
   assert.ok(dashboard.isDestroyed());

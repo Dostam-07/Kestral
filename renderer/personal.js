@@ -60,3 +60,27 @@ $('share').onsubmit=async e=>{
   } catch(e){out.textContent=e.message;}
 };
 $('revoke').onclick=async()=>{await call(window.perch.revoke());clearTimeout(shareTimeout);clearShare();};
+
+$('cal-refresh').onclick=()=>loadToday(true);
+$('travel-save').onclick=async()=>{
+  try {await call(window.perch.travel($('travel').value));$('preflight-result').textContent='Travel alert saved.';}
+  catch(e){$('preflight-result').textContent=e.message;}
+};
+$('preflight').onclick=async()=>{
+  const result=$('preflight-result');
+  try {
+    const s=await navigator.mediaDevices.getUserMedia({audio:true});
+    const available=s.getAudioTracks().some(t=>t.readyState==='live');
+    s.getTracks().forEach(t=>t.stop());
+    const cal=await call(window.perch.calendarEvents({}));
+    result.textContent=(available?'Microphone opened and released. ':'No active microphone. ')+(cal.next?.joinUrl?'Join link detected.':'No upcoming join link.');
+  } catch(e){result.textContent=e.message;}
+};
+$('draft-btn').onclick=async()=>{
+  $('draft-result').value='';
+  $('draft-state').textContent='Drafting…';
+  try {
+    $('draft-result').value=await call(window.perch.draft($('draft-source').value));
+    $('draft-state').textContent='AI draft · Nothing sent.';
+  }catch(e){$('draft-state').textContent=e.message;}
+};

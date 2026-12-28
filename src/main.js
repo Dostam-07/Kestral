@@ -3313,14 +3313,31 @@ function registerIpc() {
 
   // Calendar feeds & meetings
   handle('calendar:feeds', () => perchStore.listCalendarFeeds({ includeUrl: true }));
-  handle('calendar:add-feed', (payload) => { const id = perchStore.addCalendarFeed(payload || {}); refreshCalendarCache().catch(() => {}); return { id }; });
-  handle('calendar:remove-feed', (id) => { perchStore.removeCalendarFeed(id); return true; });
-  handle('calendar:toggle-feed', ({ id, enabled } = {}) => perchStore.toggleCalendarFeed(id, enabled !== false));
+  handle('calendar:add-feed', (payload) => { const id = perchStore.addCalendarFeed(payload || {}); updateAlertTimer(); refreshCalendarCache().catch(() => {}); return { id }; });
+  handle('calendar:remove-feed', (id) => { perchStore.removeCalendarFeed(id); updateAlertTimer(); return true; });
+  handle('calendar:toggle-feed', ({ id, enabled } = {}) => { const ok=perchStore.toggleCalendarFeed(id, enabled !== false); updateAlertTimer(); return ok; });
+  handle('calendar:travel',minutes=>{
+    const n=Number(minutes);
+    if(!Number.isInteger(n)||n<0||n>360) throw Error('Use 0 to 360 minutes.');
+    return personal.write('travel',n);
+  });
+  handle('calendar:draft',async input=>{
+    if(typeof input!=='string'||!input.trim()||input.length>8000) throw Error('Paste an email of up to 8,000 characters.');
+    if(!modelReady()) throw Error('Configure a language model for draft writing.');
+    const response=await chat.ask('Write a three sentence reply. Avoid inventing facts or making commitments.',{
+      promptMode:'email_draft',contextPack:input,isolated:true,noStore:true,maxTokens:160
+    });
+    let draft;
+    try { draft=JSON.parse(response).draft; } catch { /* malformed structured output */ }
+    if(typeof draft!=='string'||!draft.trim()) throw Error('The model returned no usable draft.');
+    return draft.trim();
+  });
   handle('calendar:events', async ({ refresh } = {}) => {
     const r = await perchCalendar.events({ refresh: !!refresh });
     perkNextMeetingCache = perchCalendar.nextMeeting(r.events);
     return {
       ...r,
+      travel:personal.read('travel',0),alertsActive:!!perchAlertTimer,
       today: perchCalendar.todayTimeline(r.events),
       next: perkNextMeetingCache,
       alertMinutes: ((store.get().perch && store.get().perch.meetings && store.get().perch.meetings.alerts) || [10, 1]),
@@ -3706,6 +3723,9 @@ function applyPerchSettings() {
     if (!hadFocus) perchWin.setBounds(perchBounds(perchExpanded));
     if (process.platform !== 'linux') { try { perchWin.setContentProtection(teleprompterProtected); } catch { /* ignore */ } }
   }
+  updateAlertTimer();
+}
+function updateAlertTimer(){
   const hasFeeds = !!(perchStore && perchStore.listCalendarFeeds({ includeUrl: false }).some((f) => f.enabled));
   if (hasFeeds && !perchAlertTimer) {
     perchAlertTimer = setInterval(async () => {
@@ -3715,9 +3735,10 @@ function applyPerchSettings() {
         perkNextMeetingCache = perchCalendar.nextMeeting(r.events);
         if (Date.now() < perkAlertSnoozeUntil) return;
         const leads = (store.get().perch.meetings && store.get().perch.meetings.alerts) || [10, 1];
-        const due = perchCalendar.dueAlerts(r.events, new Date(), leads, perchAlertState);
+        const travel=personal.read('travel',0);
+        const due = perchCalendar.dueAlerts(r.events, new Date(), travel?[...new Set([...leads,travel])]:leads, perchAlertState);
         for (const a of due) {
-          const body = a.event.title + ' starts in ' + a.minutesBefore + ' min' + (a.event.joinUrl ? ' - Join: ' + a.event.joinUrl : '');
+          const body = (travel===a.minutesBefore?'Travel time · ':'')+a.event.title + ' starts in ' + a.minutesBefore + ' min' + (a.event.joinUrl ? ' - Join: ' + a.event.joinUrl : '');
           try { new Notification({ title: 'Meeting soon', body }).show(); } catch { /* ignore */ }
           sendToPerch('perch:alert', { kind: 'meeting', text: body, event: a.event });
         }

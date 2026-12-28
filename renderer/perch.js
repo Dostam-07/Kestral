@@ -147,9 +147,11 @@ async function loadDisplays() {
 
 // ---------- Today ----------
 let nextMeetingTimer = null;
-async function loadToday() {
+async function loadToday(refresh=false) {
   try {
-    const r = await call(window.perch.calendarEvents({}));
+    const r = await call(window.perch.calendarEvents({refresh:refresh===true}));
+    $('travel').value=r.travel||0;
+    $('cal-changes').textContent=r.changes?.length?'Latest changes · '+r.changes.join(' • '):'';
     renderNextMeeting(r.next, r.previousNotes);
     renderTimeline(r.today || []);
     renderFeeds(await call(window.perch.calendarFeeds()));

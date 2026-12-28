@@ -83,6 +83,14 @@
           <div class="card-head"><h3 data-i18n="perch.today.meetings">Meetings</h3><button id="refresh-cal" class="ghost small" type="button">Refresh</button></div>
           <div id="next-meeting" class="stack"></div>
           <div id="today-timeline" class="stack"></div>
+          <details><summary>Prepare for a call</summary>
+            <label>Travel alert, minutes before each event (0 disables) <input id="travel" type="number" min="0" max="360" value="0"></label>
+            <button id="travel-save">Save alert</button>
+            <button id="cal-refresh">Refresh feeds</button>
+            <button id="preflight">Check microphone and link</button>
+            <p id="preflight-result" aria-live="polite"></p>
+            <p id="cal-changes"></p>
+          </details>
           <p id="cal-errors" class="muted small"></p>
           <div class="row">
             <input id="cal-url" type="url" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" aria-label="Calendar ICS URL" />
@@ -302,6 +310,12 @@
 
     <!-- TOOLS -->
     <section id="tab-tools" class="tab-panel hidden" role="tabpanel" aria-label="Quick tools">
+      <details class="card"><summary>Draft an email reply</summary>
+        <label>Mail to share with your configured model<textarea id="draft-source" rows="3"></textarea></label>
+        <button id="draft-btn">Draft with AI</button>
+        <p id="draft-state" aria-live="polite"></p>
+        <textarea id="draft-result" aria-label="Editable draft" rows="4"></textarea>
+      </details>
       <details class="card" id="sharing"><summary>Share with an MCP client</summary>
         <form id="share">
           <p>Share a read-only snapshot for 15 minutes. Any client with the configuration can read and retain it. Treat the configuration like a password.</p>

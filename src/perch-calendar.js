@@ -37,7 +37,7 @@ function parseIcs(text) {
       if (cur) {
         const start = cur.dtstart;
         const end = cur.dtend || (start ? { date: new Date(start.date.getTime() + (start.allDay ? 86400e3 : 3600e3)), allDay: start.allDay } : null);
-        if (start && cur.summary) {
+        if (start && cur.summary && !cur.cancelled) {
           const desc = cur.description || '';
           const loc = cur.location || '';
           events.push({
@@ -65,7 +65,8 @@ function parseIcs(text) {
     const semi = left.indexOf(';');
     const key = (semi >= 0 ? left.slice(0, semi) : left).toUpperCase();
     const params = semi >= 0 ? left.slice(semi + 1) : '';
-    if (key === 'DTSTART') cur.dtstart = parseIcsDate(value, params);
+    if(key==='STATUS') cur.cancelled=value.trim().toUpperCase()==='CANCELLED';
+    else if (key === 'DTSTART') cur.dtstart = parseIcsDate(value, params);
     else if (key === 'DTEND') cur.dtend = parseIcsDate(value, params);
     else if (key === 'SUMMARY') cur.summary = unescapeIcs(value);
     else if (key === 'DESCRIPTION') cur.description = unescapeIcs(value);
@@ -98,6 +99,19 @@ function detectJoinUrl(text) {
 function createCalendar({ perchStore, fetchImpl = fetch, getCache }) {
   let cache = getCache ? getCache() : null;
   if (!cache) cache = new Map(); // feedId -> { fetchedAt, events }
+  const changes=new Map();
+  function compare(id,before,after) {
+    const index=list=>new Map(list.map(e=>[e.uid||e.title+'|'+e.start,e]));
+    const old=index(before),fresh=index(after);
+    const delta=[];
+    for(const [uid,event] of fresh) {
+      const prev=old.get(uid);
+      if(!prev) delta.push('Added · '+event.title);
+      else if(['title','start','end','location','joinUrl'].some(k=>event[k]!==prev[k])) delta.push('Changed · '+event.title);
+    }
+    for(const [uid,event] of old) if(!fresh.has(uid)) delta.push('Removed · '+event.title);
+    if(delta.length) changes.set(id,delta.slice(0,12));
+  }
   const CACHE_MS = 5 * 60 * 1000;
 
   async function fetchFeed(feed) {
@@ -124,6 +138,7 @@ function createCalendar({ perchStore, fetchImpl = fetch, getCache }) {
       }
       try {
         const evs = await fetchFeed(feed);
+        if(hit) compare(feed.id,hit.events,evs);
         cache.set(feed.id, { fetchedAt: Date.now(), events: evs });
         for (const ev of evs) out.push({ ...ev, feedId: feed.id, feedName: feed.name });
       } catch (e) {
@@ -132,7 +147,7 @@ function createCalendar({ perchStore, fetchImpl = fetch, getCache }) {
       }
     }
     out.sort((a, b) => new Date(a.start) - new Date(b.start));
-    return { events: out, errors, connected: feeds.length };
+    return { events: out, errors, connected: feeds.length,changes:feeds.flatMap(f=>changes.get(f.id)||[]) };
   }
 
   function todayTimeline(evs, now = new Date()) {

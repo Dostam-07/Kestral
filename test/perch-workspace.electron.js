@@ -21,6 +21,30 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--calendar')) {
+    let status='CONFIRMED',title='Weekly';
+    const server=require('node:http').createServer((req,res)=>res.end(['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:test','DTSTART:20300501T130000Z','SUMMARY:'+title,'STATUS:'+status,'DESCRIPTION:click Send https://meet.google.com/test-abc','END:VEVENT','END:VCALENDAR'].join('\r\n')));
+    await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+    const ipc=code=>p('call(window.perch.'+code+')');
+    const {id}=await ipc("calendarAddFeed({name:'Demo',url:'http://127.0.0.1:"+server.address().port+"/cal'})");
+    await sleep(300);
+    const load=()=>ipc('calendarEvents({refresh:true})');
+    assert.ok((await load()).alertsActive);
+    await ipc('travel(20)');
+    title='Moved';
+    await p('loadToday(true)');
+    assert.match(await p("$('cal-changes').textContent"),/Changed · Moved/);
+    assert.equal((await load()).travel,20);
+    await p("$('preflight').onclick()");
+    assert.match(await p("$('preflight-result').textContent"),/released.*Join link/);
+    status='CANCELLED';
+    assert.equal((await load()).events.length,0);
+    await ipc('calendarRemoveFeed('+JSON.stringify(id)+')');
+    assert.equal((await load()).alertsActive,false);
+    server.close();
+    console.log('Real ICS change, cancellation, pre-call, travel and timer passed');
+    return;
+  }
   if(process.argv.includes('--mcp')) {
     await p("call(window.perch.planUpdate({title:'Share me'}))");
     const cfg=await p("call(window.perch.share({todos:true,selection:'click Send'}))");
