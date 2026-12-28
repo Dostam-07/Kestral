@@ -335,6 +335,7 @@ function beaconOriginForDisplay(display) {
 function cleanupGuideWatchers() {
   screenChoice = null;
   if (!activeGuide) return;
+  activeGuide.disposeButton?.();
   if (activeGuide.trackTimer) { clearInterval(activeGuide.trackTimer); activeGuide.trackTimer = null; }
   if (activeGuide.clickProc) {
     try { activeGuide.clickProc.kill(); } catch { /* already gone */ }
@@ -427,6 +428,16 @@ function startGuideSession({ display, target, choices, origin, shape, note, matc
   };
 
   const session = activeGuide;
+  if (shape) {
+    session.disposeButton = require('./mark-dismiss').watchDismissButton(session, {
+      screen, BrowserWindow, lockWindowNavigation,
+      dismiss: () => {
+        if (session !== activeGuide || session.retracting) return;
+        activeWalkthrough = null;
+        stopGuideSession('drawing_closed', true);
+      }
+    });
+  }
   if (watchClicks) {
     // Small delay so the click that triggered a Preview button doesn't immediately retract it.
     const watchedGuide = activeGuide;
@@ -1957,6 +1968,7 @@ function registerIpc() {
     return startGuideSession({
       display: disp,
       target: p.target,
+      shape: ['box', 'circle', 'underline'].includes(p.shape) ? p.shape : undefined,
       origin: p.origin,
       matchControl: p.matchControl || null,
       ttlMs: Number(p.ttlMs) || 25000,

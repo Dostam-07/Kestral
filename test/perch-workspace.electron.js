@@ -114,6 +114,18 @@ app.whenReady().then(async()=>{
     assert.deepEqual(require('electron').screen.getCursorScreenPoint(),pointer);
     console.log('UI Automation invoked Share once without moving the system pointer');
     assert.equal((await ask('click it')).ok,false);
+    const screen = require('electron').screen;
+    const display = screen.getDisplayNearestPoint(pointer);
+    const target = {x:pointer.x-display.bounds.x-15,y:pointer.y-display.bounds.y-15,width:30,height:30};
+    await dash('guideShow('+JSON.stringify({target,displayId:display.id,shape:'circle',watchClicks:false})+')');
+    for(let n=0;n<75&&!win('mark-close')?.isVisible();n++) await sleep(100);
+    assert.ok(win('mark-close')?.isVisible(),'hover the drawing to show its close button');
+    assert.ok(w.isFocused(), 'hover controls must not take focus');
+    await run('mark-close',"document.querySelector('button').click();true").catch(()=>{});
+    await sleep(350);
+    assert.equal((await dash('guideStatus()')).active,false);
+    assert.equal(await count(),1);
+    console.log('Hover dismissal left focus and Share untouched');
     console.log('Companion, inert notes, clear, stale rejection, Hindi follow-up and single use passed');
     return;
   }
