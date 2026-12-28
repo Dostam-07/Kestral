@@ -84,3 +84,13 @@ $('draft-btn').onclick=async()=>{
     $('draft-state').textContent='AI draft · Nothing sent.';
   }catch(e){$('draft-state').textContent=e.message;}
 };
+
+async function setPad(enabled){
+  try{
+    const state=await call(window.perch.pad(enabled));
+    $('pad-enabled').checked=state.enabled;
+    $('pad-status').textContent=state.enabled?'Registered keys · '+(state.keys.join(', ')||'none'):'Pad shortcuts off';
+  }catch(e){$('pad-status').textContent=e.message;}
+}
+$('pad-enabled').onchange=e=>setPad(e.target.checked);
+setPad();

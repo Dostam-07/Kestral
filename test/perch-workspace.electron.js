@@ -25,6 +25,16 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--pad')) {
+    const keys=require('electron').globalShortcut;
+    const configured=await p("call(window.perch.pad(true))");
+    assert.deepEqual(configured.keys,['F13','F14','F15']);
+    assert.ok(configured.keys.every(key=>keys.isRegistered(key)));
+    await p("call(window.perch.pad(false))");
+    assert.ok(configured.keys.every(key=>!keys.isRegistered(key)));
+    console.log('Windows F13–15 global bindings registered and removed');
+    return;
+  }
   if(process.argv.includes('--recovery')) {
     assert.equal((await dash('settingsGet()')).readState,'failed');
     await dash("settingsSet({userName:'Restored'})");

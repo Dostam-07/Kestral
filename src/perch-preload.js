@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('perch', {
   revoke:()=>invoke('resources:stop'),
   privacy:data=>invoke('personal:privacy',data),
   usage:()=>invoke('personal:usage'),
+  pad:enabled=>invoke('personal:pad',enabled),
   guide:data=>invoke('personal:guide',data),
   teach:data=>invoke('personal:teach',data),
   dictation:data=>invoke('personal:dictation',data),

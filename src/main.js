@@ -1077,6 +1077,7 @@ function validAccelerator(v, fallback) {
 }
 
 let activePanic = '', activePtt = '', dictationKey = '';
+let padKeys=[];
 function registerShortcuts() {
   globalShortcut.unregisterAll();
   const s = (store.get().shortcuts) || {};
@@ -1111,6 +1112,12 @@ function registerShortcuts() {
   };
   dictationKey = 'CommandOrControl+Alt+Shift+D';
   if (!pttOn || !reg(dictationKey, () => toggleVoiceFromHotkey(true))) dictationKey = '';
+  padKeys=[];
+  if(s.pad) {
+    if(pttOn && reg('F13',()=>toggleVoiceFromHotkey())) padKeys.push('F13');
+    if(pttOn && reg('F14',()=>toggleVoiceFromHotkey(true))) padKeys.push('F14');
+    if(reg('F15',()=>triggerKillSwitch('pad'))) padKeys.push('F15');
+  }
   console.log('[shortcuts] ' + JSON.stringify(results));
   return results;
 }
@@ -3276,6 +3283,13 @@ function registerIpc() {
     const providers=chat.providerList(settings).map(p=>({id:p.id,model:p.model,local:p.local}));
     const v=chat.computeRoute(settings,'Describe the image',{kind:'vision',needs:['vision'],longContext:false});
     return {providers,mode:settings.modelMode||'auto',vision:v.capabilities?.vision && !v.error ? v.model : '',speech:!!(await voiceStatus()).modelDir,cost:usageLedger.summary().total};
+  });
+  handle('personal:pad',enabled=>{
+    if(typeof enabled==='boolean'){
+      store.set({shortcuts:{pad:enabled}});
+      registerShortcuts();
+    }
+    return {enabled:!!store.get().shortcuts?.pad,keys:padKeys};
   });
   handle('personal:guide',data=>{
     if(!data) return guidance;
