@@ -122,3 +122,19 @@ test('first edit after damaged settings preserves the original bytes for recover
   assert.equal(fs.readFileSync(store.file+'.recovery','utf8'),'{broken');
   assert.equal(store.get().userName,'New');
 });
+
+test('continuous voice setting persists across partial updates and reopen', () => {
+  const userData = tmp();
+  const plain = { isEncryptionAvailable: () => false };
+  const first = createStore({ userData, safeStorage: plain });
+  assert.equal(first.publicSettings().alwaysOn.continuous, false, 'off by default');
+  first.set({ alwaysOn: { enabled: false, continuous: true } });
+  assert.equal(first.publicSettings().alwaysOn.continuous, true);
+  assert.equal(JSON.parse(fs.readFileSync(first.file, 'utf8')).alwaysOn.continuous, true);
+  const reopened = createStore({ userData, safeStorage: plain });
+  assert.equal(reopened.publicSettings().alwaysOn.continuous, true, 'survives restart');
+  reopened.set({ alwaysOn: { wakeWords: ['hey kestrel'] } });
+  assert.equal(reopened.publicSettings().alwaysOn.continuous, true, 'other alwaysOn saves preserve continuous');
+  reopened.set({ alwaysOn: { continuous: false } });
+  assert.equal(JSON.parse(fs.readFileSync(reopened.file, 'utf8')).alwaysOn.continuous, false);
+});

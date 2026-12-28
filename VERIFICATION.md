@@ -1,6 +1,6 @@
 # Kestrel verification report
 
-**Windows x64** · Electron 45.8.2 · Kestrel 1.0.0 · schema 4. **394/394 Node tests** passed without skips. **47/47 Electron UI and IPC checks** passed. This release was tested on Windows. The macOS and Linux columns remain UNTESTED for this version. Earlier CI results at 8a54da9 are historical.
+**Windows x64** · Electron 45.8.2 · Kestrel 1.0.0 · schema 4. **396/396 Node tests** passed without skips. **48/48 Electron UI and IPC checks** passed. This release was tested on Windows. The macOS and Linux columns remain UNTESTED for this version. Earlier CI results at 8a54da9 are historical.
 
 The [reference audit and priority list](PRIORITIES.md) records the original comparison and the [desktop update](PRIORITIES.md#desktop-assistant-update). The package contains the runtime through `7e3dff1`.
 
@@ -123,7 +123,7 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Named annotation and follow-up click via accessible text | T0 | Yes | Yes | App · inert note, moved target rejected, Hindi follow-up activated Share once. OCR fallback belongs to T1 | UNTESTED | UNTESTED |
 | Redirect a saved workflow by text | T0 | Yes | Yes | App · English, Hindi and Hinglish replaced a waiting run. No subsequent steps completed | UNTESTED | UNTESTED |
 | Edit a running workflow or task in place | T0 | Yes | Yes | App · --revise changed future steps, skipped one and rejected invalid edits. --continuous spoke “change step 2 to wait 1 second” mid-task; checkpoint and template matched expectations | UNTESTED | UNTESTED |
-| Continuous voice follow-ups | T0 | Yes | Yes | App · --continuous enabled Continuous voice, ran two commands after one wake without the wake phrase, and returned to listening after replies | UNTESTED | UNTESTED |
+| Continuous voice follow-ups | T0 | Yes | Yes | App · --continuous enabled Continuous voice, ran two commands after one wake without the wake phrase, and returned to listening after replies. --continuous-settings saved the Hands-free checkbox through the UI, applied it to the running controller and restored it after reload; unit tests cover persistence and mid-session toggling | UNTESTED | UNTESTED |
 | Overlay colour commands | T0 | Yes | Yes | App · --skydive changed background/text with ask commands, saved them and reset. Unit · English, Hinglish, hex, validation and rejected text | UNTESTED | UNTESTED |
 | Double Escape and tray current-task stop | T0 | Yes | Yes | App · --skydive stopped an active workflow with two Escape presses and confirmed a later task could run. Unit · interval, repeat, modifier and typing-target rules. Tray item present. Physical Mac gesture UNTESTED | UNTESTED | UNTESTED |
 | Pause protected loops on mouse or typing | T0 | Yes | Yes | Unit · computer-use paused before the next step, waited while active and resumed manually and automatically after idle. App · live pointer/keyboard takeover UNTESTED | UNTESTED | UNTESTED |

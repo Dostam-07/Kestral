@@ -190,7 +190,7 @@ Kestrel asks for confirmation before closing a browser or sending a message or e
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Node regression suite (394 tests) |
+| `npm test` | Node regression suite (396 tests) |
 | `npm run smoke` | Startup, storage and key status in a test profile |
 | `npm run e2e` | Electron UI and IPC checks |
 | `npm run gallery` | Exercise the actual UI and capture examples under `.e2e-data/preview` with FFmpeg |

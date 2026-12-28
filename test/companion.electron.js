@@ -105,6 +105,47 @@ async function run() {
     }
     return;
   }
+  if (process.argv.includes('--continuous-settings')) {
+    const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
+    const d = code=>dash.webContents.executeJavaScript(code);
+    const status = async()=>(await js('window.beacon.alwaysOnStatus()')).data;
+    const waitFor = async(fn,label,ms=10000)=>{
+      for(let i=0;i<ms/100;i++){ if(await fn()) return; await sleep(100); }
+      throw Error('Timed out waiting for '+label);
+    };
+    await d("document.querySelector('[data-view=settings]').click();selectSettings('voice');true");
+    await waitFor(()=>d("$('ao-continuous').checked===false"),'default Continuous voice off');
+    assert.equal((await status()).continuous,false);
+    const save = async()=>{
+      await d("$('ao-status').textContent='';$('ao-save').click();true");
+      await waitFor(()=>d("$('ao-status').textContent==='Saved.'"),'Saved.');
+    };
+    const reload = async()=>{
+      const loaded=new Promise(r=>dash.webContents.once('did-finish-load',r));
+      dash.webContents.reload();
+      await loaded;
+      await waitFor(()=>d("!!document.getElementById('ao-continuous')"),'dashboard reload');
+      await d("document.querySelector('[data-view=settings]').click();selectSettings('voice');true");
+    };
+    await d("$('ao-continuous').checked=true;true");
+    await save();
+    assert.equal(await d("$('ao-continuous').checked"),true,'checkbox stays checked after save refresh');
+    assert.equal((await status()).continuous,true,'running controller applies Continuous voice');
+    assert.equal((await call('settingsGet()')).data.alwaysOn.continuous,true);
+    await reload();
+    await waitFor(()=>d("$('ao-continuous').checked===true"),'checkbox restored checked after reload');
+    assert.equal((await status()).continuous,true);
+    await d("$('ao-continuous').checked=false;true");
+    await save();
+    assert.equal(await d("$('ao-continuous').checked"),false,'checkbox stays unchecked after save refresh');
+    assert.equal((await status()).continuous,false,'running controller clears Continuous voice');
+    assert.equal((await call('settingsGet()')).data.alwaysOn.continuous,false);
+    await reload();
+    await waitFor(()=>d("$('ao-continuous').checked===false"),'checkbox restored unchecked after reload');
+    assert.equal((await status()).continuous,false);
+    console.log('Hands-free Continuous voice save, apply and reload passed.');
+    return;
+  }
   if (process.argv.includes('--skydive')) {
     const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
     const setBg=await ask('change the background to blue');

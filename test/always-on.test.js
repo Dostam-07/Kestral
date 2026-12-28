@@ -211,6 +211,28 @@ test('continuous voice session keeps listening across commands without an idle t
   assert.equal(timers.at(-1).ms, 5000, 'turning continuous off restores the silence timeout');
 });
 
+test('turning continuous on during an active conversation cancels the silence timeout', () => {
+  const timers = [];
+  const ao = createAlwaysOnController({
+    enabled: true, continuous: false, followUpTimeoutSec: 5,
+    setTimer: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t; },
+    clearTimer: (t) => { if (t) t.cleared = true; }
+  });
+  ao.activate('wake');
+  ao.onGreetingFinished();
+  const armed = timers.at(-1);
+  assert.ok(armed, 'non-continuous session arms a silence timeout');
+  ao.updateConfig({ continuous: true });
+  assert.equal(ao.getStatus().continuous, true);
+  assert.equal(armed.cleared, true, 'enabling continuous cancels the armed timeout');
+  ao.onReplyStarted();
+  ao.onReplyFinished();
+  assert.equal(ao.getStatus().state, 'conversing');
+  assert.equal(timers.length, 1, 'no new silence timeout is armed while continuous');
+  ao.updateConfig({ continuous: false });
+  assert.equal(timers.at(-1).ms, 5000, 'disabling continuous restores the timeout');
+});
+
 test('global mouse wiggle detector respects reversals, button-held, fullscreen, sensitivity, and off switch', () => {
   let btnDown = false;
   let fsActive = false;
