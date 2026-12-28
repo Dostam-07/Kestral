@@ -37,6 +37,9 @@ contextBridge.exposeInMainWorld('perch', {
   clipboardPaste: (payload) => invoke('clipboard:paste', payload),
   clipboardVoice: (payload) => invoke('clipboard:voice', payload),
 
+  bookmarks:p=>invoke('shelf:bookmarks',p),
+  copyBookmark:name=>invoke('shelf:copy-url',name),
+  shots:p=>invoke('shelf:shots',p),
   shelfList: () => invoke('shelf:list'),
   shelfPick: () => invoke('shelf:pick'),
   shelfAdd: (paths) => invoke('shelf:add', paths),

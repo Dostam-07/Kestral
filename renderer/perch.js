@@ -357,7 +357,34 @@ async function renderClipList(query) {
 }
 
 // ---------- Shelf ----------
+async function shelfAction(fn) {
+  try { await fn(); } catch(e) { $('shelf-feedback').textContent=e.message; }
+}
+async function loadLinks(payload) {
+  const list=await call(window.perch.bookmarks(payload));
+  $('bookmarks').replaceChildren(...list.map(item=>el('div',{class:'row wrap'},[
+    el('button',{class:'ghost small',text:item.name,title:item.url,onclick:()=>window.perch.openUrl(item.url)}),
+    el('button',{class:'ghost small',text:'Copy URL',onclick:()=>shelfAction(async()=>{
+      await call(window.perch.copyBookmark(item.name));$('shelf-feedback').textContent='Link copied.';
+    })}),
+    el('button',{class:'ghost small',text:'Remove',onclick:()=>shelfAction(()=>loadLinks({...item,remove:true}))})
+  ])));
+}
+async function loadShots(capture=false) {
+  const shots=await call(window.perch.shots({capture}));
+  $('shots').replaceChildren(...shots.map(({file,thumb})=>el('button',{class:'ghost small',title:'Copy '+file,onclick:()=>shelfAction(async()=>{
+    await call(window.perch.shots({copy:file})); $('shelf-feedback').textContent='Screenshot copied.';
+  })},[el('img',{src:thumb,alt:'Copy '+file,width:132})])));
+  $('shelf-feedback').textContent=shots.length?'Select a capture to copy it.':'Captures stay on this device.';
+}
+$('bookmark-form').onsubmit=e=>{
+  e.preventDefault();
+  shelfAction(async()=>{await loadLinks({name:$('bookmark-name').value,url:$('bookmark-url').value});e.target.reset();});
+};
+$('shot-take').onclick=()=>shelfAction(()=>loadShots(true));
 async function loadShelf() {
+  shelfAction(()=>loadLinks());
+  shelfAction(()=>loadShots());
   const ul = $('shelf-list');
   clear(ul);
   const items = await call(window.perch.shelfList());

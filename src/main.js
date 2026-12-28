@@ -136,6 +136,7 @@ function resolveInstalledAppName(query) {
 }
 let perchRegionWin = null;
 let perchCrypto = null;
+let personal;
 let perchStore = null;
 let perchClipboard = null;
 let perchShelf = null;
@@ -791,7 +792,8 @@ function perchBounds(expanded = perchExpanded) {
   const area = disp.workArea;
   const w = expanded ? Math.min(860, Math.max(620, Math.round(area.width * 0.62))) : 112;
   const h = expanded ? Math.min(640, Math.max(420, area.height - 90)) : 6;
-  const anchor = store?.get().perch?.anchorX;
+  const placement=store?.get().perch || {};
+  const anchor=placement.anchors ? placement.anchors[disp.id] : placement.anchorX;
   const cx = Number.isFinite(anchor) ? anchor : area.x + area.width / 2;
   const x = Math.round(Math.max(area.x, Math.min(cx - w / 2, area.x + area.width - w)));
   const y = Math.round(area.y);
@@ -3053,7 +3055,8 @@ function registerIpc() {
   }));
   handle('perch:move', (anchorX) => {
     if (perchExpanded || !Number.isFinite(anchorX)) return false;
-    store.set({ perch: { anchorX: Math.round(anchorX) } });
+    const anchors={...store.get().perch?.anchors,[perchDisplay().id]:Math.round(anchorX)};
+    store.set({perch:{anchors}});
     resizePerch(false);
     return perchBounds(false);
   });
@@ -3154,6 +3157,34 @@ function registerIpc() {
   });
 
   // File shelf
+  handle('shelf:bookmarks',payload=>personal.bookmarks(payload));
+  handle('shelf:copy-url',async name=>{
+    const item=personal.bookmarks().find(b=>b.name===name);
+    if(!item) throw Error('Bookmark unavailable.');
+    await writeClip(item.url);
+    return true;
+  });
+  handle('shelf:shots',async payload=>{
+    const dir=path.join(app.getPath('userData'),'screenshots');
+    if (payload?.capture) {
+      if (store.get().examMode) throw Error('Screen capture paused in Exam Mode.');
+      const visible=perchWin.isVisible(), previousHold=perchHoldOpen;
+      perchHoldOpen=true;
+      try {perchWin.hide(); await new Promise(r=>setTimeout(r,175)); await system.screenshot({displayId:perchDisplay().id});}
+      finally {perchHoldOpen=previousHold;if(visible) perchWin.showInactive();}
+    }
+    if(!fs.existsSync(dir)) return [];
+    const files=fs.readdirSync(dir,{withFileTypes:true}).filter(e=>e.isFile() && /^shot-\d+\.png$/.test(e.name))
+      .map(e=>e.name).sort().reverse().slice(0,8);
+    if(payload?.copy) {
+      if(!files.includes(payload.copy)) throw Error('Capture unavailable.');
+      const img=nativeImage.createFromPath(path.join(dir,payload.copy));
+      if(img.isEmpty()) throw Error('Capture is unreadable.');
+      await clipboard.writeImage(img);
+      return true;
+    }
+    return files.map(file=>({file,thumb:nativeImage.createFromPath(path.join(dir,file)).resize({width:152}).toDataURL()}));
+  });
   handle('shelf:list', () => perchShelf.list());
   handle('shelf:pick', async () => {
     const r = await dialog.showOpenDialog(perchWin || dashboard || undefined, { title: 'Add files to the Perch shelf (references only)', properties: ['openFile', 'multiSelections'] });
@@ -3683,6 +3714,7 @@ async function initCore() {
 
   // ----- Perch initialization -----
   perchCrypto = createPerchCrypto({ userData, safeStorage });
+  personal=require('./personal').createPersonal(db,perchCrypto);
   perchStore = createPerchStore({ db, crypt: perchCrypto });
   const getForegroundApp = async () => {
     try {

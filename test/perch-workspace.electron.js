@@ -21,6 +21,22 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if (process.argv.includes('--tools')) {
+    await p("window.perch.expand('shelf')");
+    await sleep(500);
+    await p("$('bookmark-name').value='Reference';$('bookmark-url').value='https://example.org/';$('bookmark-form').requestSubmit();true");
+    await sleep(450);
+    assert.match(await p("$('bookmarks').textContent"),/Reference/);
+    assert.equal((await p("window.perch.bookmarks({name:'bad',url:'file:///test'})")).ok,false);
+    const first=await p("window.perch.shots({capture:true})");
+    assert.ok(first.data?.[0]?.thumb.startsWith('data:image/png'),first.error);
+    await p("window.perch.expand('shelf')");
+    await sleep(400);
+    await p('loadShots()');
+    assert.ok(await p("document.querySelector('#shots img').naturalWidth>0"));
+    console.log('Bookmark, protocol rejection, local screenshot thumbnail passed');
+    return;
+  }
   if (!reopen) {
     await p("$('plan-title').value='Read proofs';$('plan-project').value='Review';$('plan-repeat').value='weekly';$('plan-add').click();true");
     await sleep(450);

@@ -148,6 +148,18 @@
 
     <!-- SHELF -->
     <section id="tab-shelf" class="tab-panel hidden" role="tabpanel" aria-label="Shelf">
+      <section class="card stack">
+        <div class="card-head"><h3>Bookmarks</h3></div>
+        <form id="bookmark-form" class="row wrap">
+          <input required id="bookmark-name" aria-label="Bookmark name" placeholder="Name" maxlength="70">
+          <input required id="bookmark-url" aria-label="Bookmark web address" placeholder="https://" type="url">
+          <button class="primary small">Save link</button>
+        </form>
+        <div id="bookmarks" class="stack"></div>
+        <div class="card-head"><h3>Recent screenshots</h3><button class="ghost small" id="shot-take">Capture display</button></div>
+        <div id="shots" class="row" style="overflow-x:auto"></div>
+        <span class="muted small" id="shelf-feedback" role="status"></span>
+      </section>
       <div id="shelf-drop" class="drop-zone">
         <p data-i18n="perch.shelf.drop">Drag files here to keep a reference (not a copy).</p>
         <div class="row"><button id="shelf-pick" class="primary small" type="button" data-i18n="perch.shelf.add">Add files</button><button id="shelf-compress" class="ghost small" type="button" data-i18n="perch.shelf.compress">Compress selected</button><button id="shelf-summarize" class="ghost small" type="button" data-i18n="perch.shelf.summarize">Summarise selected</button></div>
