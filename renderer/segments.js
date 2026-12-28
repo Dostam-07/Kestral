@@ -4,6 +4,7 @@
 function captureSegments(stream, duration, deliver, report, Recorder = MediaRecorder) {
   let active, timer, running = true, tail = Promise.resolve();
   function start() {
+    const capturedAt=Date.now();
     const rec = new Recorder(stream);
     const chunks = [];
     let resolveStop;
@@ -13,7 +14,9 @@ function captureSegments(stream, duration, deliver, report, Recorder = MediaReco
     rec.onstop = () => {
       clearTimeout(timer);
       const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-      if (blob.size) tail = tail.then(() => deliver(blob)).catch(report);
+      const durationMs=Math.max(1,Date.now()-capturedAt);
+      if (blob.size) tail = tail.then(() => deliver(blob,{capturedAt,durationMs})).catch(report);
+      else if (durationMs>250) report(new Error('Missing audio segment'));
       resolveStop();
       if (running && stream.active) start();
     };

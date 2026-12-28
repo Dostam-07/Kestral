@@ -3178,6 +3178,7 @@ function registerIpc() {
 
   handle('meetings:state', () => perchMeetings.state());
   handle('meetings:start', (payload) => { const st = perchMeetings.start(payload || {}); sendToPerch('perch:meeting', st); return st; });
+  handle('meetings:gap',payload=>perchMeetings.gap(payload));
   handle('meetings:add-audio', (payload) => perchMeetings.addAudio(payload || {}));
   handle('meetings:add-line', ({ text, label } = {}) => { perchMeetings.prependTranscriptLine(text, label); return perchMeetings.state(); });
   handle('meetings:pause', (paused) => { const p = perchMeetings.setPaused(!!paused); sendToPerch('perch:meeting', perchMeetings.state()); return { paused: p, state: perchMeetings.state() }; });
@@ -3691,6 +3692,7 @@ async function initCore() {
   meetingsClipBuffer = createRollingClipBuffer({ preMs: 30000, postMs: 30000 });
   try {
     const recovered = meetingsRecorder.recoverOrphanedSessions();
+    perchStore.recoverMeetings(recovered);
     if (recovered.length) console.log('[meetings] recovered ' + recovered.length + ' orphaned recording session(s)');
   } catch { /* ignore */ }
   perchMeetings = createMeetingNotes({

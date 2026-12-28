@@ -119,7 +119,7 @@ function createMeetingNotes({
         emphasisPhrases: current.emphasisPhrases
       });
     }
-    if (current.transcript.length) perchStore.updateMeeting(id, { transcript: current.transcript });
+    perchStore.updateMeeting(id, { transcript:current.transcript,durable:true });
     if (onState) onState({ ...state(), lowDiskWarning: !!(recInfo && recInfo.lowDiskWarning) });
     return { ...state(), lowDiskWarning: !!(recInfo && recInfo.lowDiskWarning), freeBytes: recInfo ? recInfo.freeBytes : null };
   }
@@ -153,13 +153,23 @@ function createMeetingNotes({
     return state();
   }
 
-  async function addAudio({ base64, mime = 'audio/webm', label = 'mic', durationMs = 1000 }) {
+  function gap({label,capturedAt,durationMs=0}={}) {
+    if (!current || current.paused) return false;
+    const ms=Math.max(current.startedAtMs,Math.min(Date.now(),Number(capturedAt)||Date.now()));
+    const track=label==='system'?'system':'mic';
+    current.transcript.push({ts:new Date(ms).toISOString(),offsetMs:ms-current.startedAtMs,durationMs,
+      gap:true,text:'[Missing '+track+' audio or transcription]',speaker:'Kestrel',track,line:current.transcript.length+1});
+    perchStore.updateMeeting(current.id,{transcript:current.transcript});
+    return true;
+  }
+
+  async function addAudio({ base64,capturedAt, mime = 'audio/webm', label = 'mic', durationMs = 1000 }) {
     if (!current) throw new Error('No active recording.');
     if (current.paused) return { ok: true, skipped: true, reason: 'paused', text: '' };
     if (!base64) throw new Error('No audio data received.');
     const buf = Buffer.from(String(base64), 'base64');
     if (!buf.length) throw new Error('Empty audio segment.');
-    const tsMs = Date.now();
+    const tsMs = Math.max(current.startedAtMs,Math.min(Date.now(),Number(capturedAt)||Date.now()));
     const track = label === 'system' ? 'system' : 'mic';
     const speaker = track === 'mic' ? 'Me' : 'Remote';
 
@@ -189,14 +199,17 @@ function createMeetingNotes({
       });
     } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
     if (current !== session) return { ok: false, error: 'Recording ended.' };
-    if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'Transcription failed.' };
+    if (!r?.ok) {
+      gap({label,capturedAt:tsMs,durationMs});
+      return {ok:false,error:r?.error || 'Transcription failed.'};
+    }
     const text = String(r.text || '').trim();
     let emphasisHit = null;
     if (text) {
       const ts = new Date(tsMs).toISOString();
       const offsetMs = Math.max(0, tsMs - current.startedAtMs);
       const entry = {
-        ts, offsetMs, text, speaker, track,
+        ts, offsetMs, durationMs, text, speaker, track,
         chunkFile: chunkInfo && chunkInfo.chunk ? chunkInfo.chunk.file : '',
         line: current.transcript.length + 1
       };
@@ -292,8 +305,9 @@ function createMeetingNotes({
       if (manifest && Array.isArray(manifest.chunks)) {
         for (const c of manifest.chunks) {
           const buf = recorder.readChunkBuffer(snap.id, c);
-          if (!buf) continue;
+          if (!buf) {gap({label:c.track,capturedAt:c.tsMs,durationMs:c.durationMs});continue;}
           const r = await transcribe(buf, { ...settings.voice, mime: c.mime, language: mCfg.language || 'auto' }).catch(() => null);
+          if (!r?.ok) gap({label:c.track,capturedAt:c.tsMs,durationMs:c.durationMs});
           if (r && r.ok && r.text) {
             snap.transcript.push({
               ts: new Date(c.tsMs).toISOString(),
@@ -308,6 +322,9 @@ function createMeetingNotes({
       }
     }
 
+    snap.transcript.sort((a,b)=>(a.offsetMs||0)-(b.offsetMs||0));
+    snap.transcript.forEach((l,i)=>{l.line=i+1;});
+    const status=snap.transcript.some(l=>l.gap)?'partial':'done';
     const visList = perchStore.listMeetingVisuals ? perchStore.listMeetingVisuals(snap.id) : [];
     const structured = buildStructuredMinutes({
       title: snap.title,
@@ -343,7 +360,7 @@ function createMeetingNotes({
       perchStore.setMeetingMeta(snap.id, {minutes:structured,audioRetained:!!recorder});
     }
     let saved = perchStore.updateMeeting(snap.id, {
-      status: 'done',
+      status,
       endedAt: new Date().toISOString(),
       transcript: snap.transcript,
       summary,
@@ -355,7 +372,7 @@ function createMeetingNotes({
     if (clipBuffer) clipBuffer.discard();
     if (recorder) {
       perchStore.setMeetingMeta?.(snap.id,{audioRetained:!shouldDeleteAudio,diskBytes:finRec?.diskBytes || 0});
-      saved = perchStore.updateMeeting(snap.id,{status:'done',audioDeleted:shouldDeleteAudio});
+      saved = perchStore.updateMeeting(snap.id,{status,audioDeleted:shouldDeleteAudio});
     }
     current = null;
     if (onState) onState(state());
@@ -403,7 +420,7 @@ function createMeetingNotes({
     start,
     setPaused,
     updateLiveNotes,
-    addAudio,
+    addAudio, gap,
     prependTranscriptLine,
     offTheRecord,
     editTranscriptLine,

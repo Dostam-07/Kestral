@@ -9,7 +9,7 @@ fs.mkdirSync(".e2e-data", { recursive: true });
 const reopen = process.argv.find(arg=>arg.startsWith('--reopen='))?.slice(9);
 if (reopen && !/^companion-[a-zA-Z0-9]{6}$/.test(reopen)) throw Error('Use the folder name of a --voice test profile.');
 const dir = reopen ? path.resolve('.e2e-data',reopen) : fs.mkdtempSync(path.resolve('.e2e-data/companion-'));
-if (reopen) assert.ok(fs.existsSync(path.join(dir,'wake.wav')),'Use an existing --voice fixture.');
+if (reopen) assert.ok(fs.existsSync(path.join(dir,process.argv.includes('--interrupt')?'interrupt.fixture':'wake.wav')),'Use an existing --voice fixture.');
 process.argv.push('--data-dir=' + dir);
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 if (process.argv.includes('--offline')) {
@@ -39,6 +39,29 @@ async function run() {
   const js = s => orb.webContents.executeJavaScript(s);
   const ask = text => js('window.beacon.chatSend(' + JSON.stringify({ text }) + ')');
   console.log('aiReady', (await js('window.beacon.status()')).data.aiReady, 'Perch bounds', perch.getBounds());
+  if (process.argv.includes('--interrupt')) {
+    dash.close();
+    const ipc=op=>perch.webContents.executeJavaScript('window.perch.'+op);
+    if (!reopen) {
+      const saved=await ipc("meetingsStart({title:'Interruption fixture',transcript:[{text:'Before interruption',line:1}]})");
+      assert.ok(saved.data?.recording);
+      await sleep(150);
+      assert.equal(await perch.webContents.executeJavaScript("$('pill').dataset.capture"),'active');
+      await ipc('meetingsPause(true)');
+      await sleep(150);
+      assert.equal(await perch.webContents.executeJavaScript("$('pill').dataset.capture"),'paused');
+      await ipc('meetingsPause(false)');
+      fs.writeFileSync(path.join(dir,'interrupt.fixture'),'1');
+      console.log('Exiting during capture',path.basename(dir));
+    } else {
+      const item=(await ipc('meetingsList()')).data[0];
+      console.log('Restored interrupted meeting',item.status,item.transcript.length);
+      assert.equal(item.status,'partial');
+      assert.equal(item.transcript[0].text,'Before interruption');
+      assert.equal(item.transcript.at(-1).gap,true);
+    }
+    return;
+  }
   if (reopen) {
     dash.close();
     await sleep(500);

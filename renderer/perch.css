@@ -281,3 +281,6 @@ details.action summary { cursor: pointer; }
 .perch:not(.expanded) .notch:active { cursor: grabbing; }
 .perch:not(.expanded) .notch[data-kind="recording"] { background: #f4554d; }
 .perch:not(.expanded) .notch-mascot { left: 6px; width: 24px; height: 6px; border-radius: 3px; background: #5eead4; }
+
+#pill[data-capture="active"] { box-shadow:inset 0 -4px #ff505c; }
+#pill[data-capture="paused"] { box-shadow:inset 0 -4px #ffba4a; }

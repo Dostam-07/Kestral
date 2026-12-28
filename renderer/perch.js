@@ -431,6 +431,8 @@ function setRecordingUi(recording, paused = false) {
   $('meeting-mark').classList.toggle('hidden', !recording);
   $('meeting-stop').classList.toggle('hidden', !recording);
   $('meeting-cancel').classList.toggle('hidden', !recording);
+  $('pill').dataset.capture = recording ? (paused?'paused':'active') : '';
+  $('pill').title = recording ? (paused?'Meeting paused':'Recording meeting') : 'Kestrel Perch';
   $('meeting-indicator').classList.toggle('hidden', !recording);
   $('meeting-indicator').textContent = paused ? T('perch.meetings.paused', 'Paused') : T('perch.meetings.recording', 'Recording');
   $('meeting-live').classList.toggle('hidden', !recording && !$('meeting-live').children.length);
@@ -480,6 +482,13 @@ async function startRecording(opts = {}) {
         disconnectStreams.push(disp);
       } catch { /* system audio optional */ }
     }
+    for (const {stream,label} of meetingStreams) for (const track of stream.getAudioTracks()) {
+      track.addEventListener('ended',()=>{
+        if (!meetingStreams.some(item=>item.stream===stream)) return;
+        $('meeting-status').textContent=label+' disconnected. Partial recording.';
+        window.perch.meetingsGap({label,capturedAt:Date.now()}).catch(()=>{});
+      },{once:true});
+    }
     beginSegments();
     setRecordingUi(true, false);
 
@@ -502,18 +511,22 @@ function blobToBase64(blob) {
 
 function beginSegments() {
   for (const { stream, label } of meetingStreams) {
-    finishSegments.push(captureSegments(stream, SEGMENT_MS, async blob => {
+    const gap = error => {
+      $('meeting-status').textContent = error.message;
+      window.perch.meetingsGap({label,capturedAt:Date.now()}).catch(()=>{});
+    };
+    finishSegments.push(captureSegments(stream, SEGMENT_MS, async (blob,timing) => {
     if (blob.size > 0) {
       try {
         const b64 = await blobToBase64(blob);
-        const r = await call(window.perch.meetingsAddAudio({ label, base64: b64, mime: blob.type || 'audio/webm' }));
+        const r = await call(window.perch.meetingsAddAudio({ label, ...timing, base64: b64, mime: blob.type || 'audio/webm' }));
         if (r && r.deferred) $('meeting-status').textContent = r.note || 'Audio saved; transcription deferred until meeting stops.';
         else if (r && r.ok && r.text) appendTranscript((r.speaker ? r.speaker + ': ' : '') + r.text + (r.emphasisHit ? ' [marked]' : ''));
         else if (r && !r.ok) $('meeting-status').textContent = r.error || 'Transcription failed.';
         if (r && r.lowDiskWarning) $('meeting-status').textContent = T('perch.meetings.low_disk', 'Warning: low disk space for recording.');
       } catch (e) { $('meeting-status').textContent = String(e.message || e); }
     }
-    }, error => { $('meeting-status').textContent = error.message; }));
+    }, gap));
   }
 }
 
@@ -527,7 +540,7 @@ async function stopRecording() {
   try {
     const deleteAudio = $('meeting-delete-audio').checked;
     const m = await call(window.perch.meetingsStop({ deleteAudio }));
-    $('meeting-status').textContent = T('perch.meetings.saved', 'Saved.');
+    $('meeting-status').textContent = m?.status==='partial' ? 'Saved with gaps. Check the transcript.' : T('perch.meetings.saved', 'Saved.');
     setRecordingUi(false, false);
     await loadMeetings();
     if (m && m.id) showMeeting(m.id);

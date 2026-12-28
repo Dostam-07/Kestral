@@ -82,6 +82,7 @@ contextBridge.exposeInMainWorld('perch', {
   meetingsDeleteAudio: (meetingId) => invoke('meetings:delete-audio', meetingId),
   meetingsStop: (payload) => invoke('meetings:stop', payload),
   meetingsCancel: () => invoke('meetings:cancel'),
+  meetingsGap: payload=>invoke('meetings:gap',payload),
   meetingsList: () => invoke('meetings:list'),
   meetingsGet: (id) => invoke('meetings:get', id),
   meetingsApproveAction: (payload) => invoke('meetings:approve-action', payload),

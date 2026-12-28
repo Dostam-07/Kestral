@@ -324,3 +324,18 @@ test('a completed meeting is readable by another process before the debounce or 
     assert.equal(saved.summary,'Review');
   } finally { other.close(); db.close(); }
 });
+
+test('delayed audio keeps captured track times and failed chunks leave visible gaps',async()=>{
+  const x=await setup();
+  const m=createMeetingNotes({...x,transcribe:async buf=>buf.toString()==='bad'?{ok:false,error:'lost'}:{ok:true,text:buf.toString()}});
+  const id=m.start({title:'Tracks'}).id;
+  const start=Date.parse(m.state().startedAt);
+  await new Promise(done=>setTimeout(done,80));
+  for(const [label,offset,text] of [['mic',40,'later'],['system',10,'first'],['mic',60,'bad']])
+    await m.addAudio({label,capturedAt:start+offset,durationMs:10,base64:Buffer.from(text).toString('base64')});
+  const result=await m.stop({deleteAudio:false});
+  assert.deepEqual(result.transcript.map(l=>l.offsetMs),[10,40,60]);
+  assert.equal(result.transcript[2].gap,true);
+  assert.equal(result.status,'partial');
+  x.db.close();
+});

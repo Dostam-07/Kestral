@@ -230,7 +230,7 @@ function createPerchStore({ db, crypt }) {
     if (!fields.length) return hydrateMeeting(row);
     values.push(Number(id));
     db.run('UPDATE meeting_notes SET ' + fields.join(', ') + ' WHERE id = ?', values);
-    if (patch.status === 'done') {
+    if (patch.status || patch.durable) {
       const result = db.persist();
       if (!result.ok) throw new Error('Meeting could not be saved to disk. ' + result.error);
     } else db.schedulePersist();
@@ -437,6 +437,18 @@ function createPerchStore({ db, crypt }) {
     addShelfItem, listShelfItems, removeShelfItem,
     addCalendarFeed, listCalendarFeeds, removeCalendarFeed, toggleCalendarFeed,
     saveScript, listScripts, removeScript,
+    recoverMeetings(manifests) {
+      for (const row of db.all("SELECT id FROM meeting_notes WHERE status='recording'")) {
+        const record=getMeeting(row.id);
+        const manifest=manifests.find(m=>Number(m.meetingId)===row.id);
+        const transcript=record.transcript.slice();
+        transcript.push({gap:true,ts:new Date().toISOString(),track:'session',speaker:'Kestrel',
+          text:'[Interrupted recording. The end of this meeting may be missing.]',line:transcript.length+1});
+        const retained=!!manifest?.chunks?.length;
+        setMeetingMeta(row.id,{audioRetained:retained});
+        updateMeeting(row.id,{status:'partial',endedAt:manifest?.recoveredAt || new Date().toISOString(),audioDeleted:!retained,transcript});
+      }
+    },
     createMeeting, updateMeeting, getMeeting, listMeetings, removeMeeting,
     getMeetingMeta, setMeetingMeta, listMeetingSpeakers, renameMeetingSpeaker,
     addMeetingVisual, listMeetingVisuals, removeMeetingVisual,
