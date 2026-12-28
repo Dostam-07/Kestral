@@ -83,7 +83,8 @@ function createComputerUseLoop({
           } catch { /* ignore transient idle error */ }
           finally { checking = false; }
         }, 150);
-        if (timer && typeof timer.unref === 'function') timer.unref();
+        // Keep this poll timer referenced: a paused loop is still awaiting the user
+        // to go idle, so the pause must not let the event loop drain and strand the promise.
       }
     });
   }

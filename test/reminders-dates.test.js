@@ -99,8 +99,9 @@ test('"5 baje" without am/pm chooses the next sensible time instead of 05:00', (
 test('the confirmation says weekday, date and time', () => {
   const text = formatReminderWhen(new Date(2026, 0, 16, 17, 0, 0).toISOString());
   assert.match(text, /Friday/);
-  assert.match(text, /16 January 2026/);
-  assert.match(text, /5:00\s*pm/i);
+  // Locale order varies by machine (en-GB "16 January 2026" vs en-US "January 16, 2026").
+  assert.match(text, /(?:16 January 2026|January 16, 2026)/);
+  assert.match(text, /5:00\s*(?:pm|PM)/);
 });
 
 test('weekday and recurrence still parse alongside dates', () => {
