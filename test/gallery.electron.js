@@ -118,6 +118,7 @@ async function run(){
   await d("selectSettings('guideStyle');$('action-speed').value='deliberate';$('action-speed').dispatchEvent(new Event('change'))");
   await wait(d,"$('speed-note').textContent.includes('saved')");
   assert.equal(await d("kestrel.settingsGet().then(r=>r.data.actionSpeed)"),'deliberate');
+  fs.writeFileSync(path.join(out,'settings.png'),await capture(dash));
   await d("selectSettings('privacy');$('instructions').value='Use metric units.';$('instructions-save').click();true");
   await wait(d,"$('instruction-status').textContent.includes('Saved')");
   assert.equal(await d("kestrel.instructions().then(r=>r.data)"),'Use metric units.');
@@ -167,6 +168,12 @@ async function run(){
     await chat.hold(7);
   }
   chat.save();
+  await d("window.kestrel.workflowsSave({name:'morning-check',description:'Open the launch checklist and keep a screenshot',steps:[{op:'open',target:'https://example.com'},{op:'wait',ms:500},{op:'screenshot'}]})");
+  await d("window.kestrel.workflowsSave({name:'meeting-prep',description:'Summarize priorities for a customer call',steps:[{op:'ask',prompt:'Summarize top three priorities for {{meeting}}.'},{op:'copy',text:'{{meeting}}'}]})");
+  await d("document.querySelector('[data-view=workflows]').click();true");
+  await wait(d,"$('workflow-list').innerText.includes('morning-check')");
+  fs.writeFileSync(path.join(out,'workflows.png'),await capture(dash));
+  await d("document.querySelector('[data-view=chat]').click();true");
   dash.hide();
   await p("window.perch.expand('today')");
   await sleep(600);
@@ -185,6 +192,9 @@ async function run(){
   await wait(p,"$('plan-note').textContent.includes('1 completed')");
   await day.hold(8);
   day.save();
+  await p("$('plan-title').value='Send client update';$('plan-project').value='Launch';$('plan-add').click();true");
+  await wait(p,"$('today-tasks').innerText.includes('Send client update')");
+  fs.writeFileSync(path.join(out,'perch.png'),await capture(perch,{x:0,y:0,width:perch.getContentBounds().width,height:Math.min(540,perch.getContentBounds().height)}));
   await p("window.perch.collapse()");
   await b("openAsk();true");
   await sleep(500);
