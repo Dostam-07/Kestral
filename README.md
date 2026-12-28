@@ -104,6 +104,8 @@ Press **Ctrl + Enter** on Windows or Linux, or **⌘ + Return** on Mac, to toggl
 - Ask **change the background to blue**, **make the text white**, **background ka rang green karo** or **reset overlay colors**. Names, hex values and Hinglish colour commands work. The choice is saved.
 - If Kestrel finds several matches, choose a number. To act, turn off Guide only, name the control again and say **click it**. Kestrel checks the recent target again before acting. A changed or expired target needs a fresh request.
 
+<img src="docs/media/marks.gif" alt="Kestrel circles Share, underlines Save and adds a Keep a copy note on Save in a sample project brief" width="620" />
+
 **Read screen** uses local text recognition where available. **Ask screen** can use a vision model for unfamiliar layouts or questions. Local control relies on accessible names and visible text. Some apps expose neither.
 
 On Windows, supported named buttons can be activated through UI Automation without moving your pointer. Kestrel checks the foreground window and button again first. **Settings → Guide → Desktop pointer** offers **Automatic** and **Independent**. Independent draws Kestrel’s own visible pointer, binds accessible controls in the active window and refuses unsupported mouse actions instead of moving your pointer. Other desktop actions can move the mouse. **Settings → Guide → Action speed** changes click and keyboard timing. **Perch → Tools → Guide animation** changes the pointer animation separately.
@@ -194,7 +196,7 @@ Kestrel asks for confirmation before closing a browser or sending a message or e
 | `npm run smoke` | Startup, storage and key status in a test profile |
 | `npm run e2e` | Electron UI and IPC checks |
 | `npm run gallery` | Exercise the actual UI and capture examples under `.e2e-data/preview` with FFmpeg |
-| `npm run gallery -- --publish-media` | Regenerate the five screenshots and three GIFs in this README |
+| `npm run gallery -- --publish-media` | Regenerate the five screenshots and four GIFs in this README |
 | `npm run pack` | Unpacked app under `dist/` |
 | `npm run dist:win`, `npm run dist:mac`, `npm run dist:linux` | Build on the corresponding host |
 

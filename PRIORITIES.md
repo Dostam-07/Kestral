@@ -33,7 +33,7 @@ The comparison uses the public [Skydive controls](https://help.openai.com/en/art
 | P2 | Share live screen with Live Voice | Opt-in **Settings → Voice → Share screen frames with Live Voice** sends periodic frames subject to screen scope and exclusions. Gemini Live gets media chunks; OpenAI Realtime gets `input_image` items and needs an image-capable model. Off by default. Live cloud provider behaviour is UNTESTED. |
 | P3 | Feedback and exit | Kestrel saves feedback locally. Tray controls quit the app. There is no hosted feedback submission. |
 | P3 | Reduce visual complexity | First launch previews the companion. Returning users go straight to Assistant. Library and More tools group secondary views. Voice controls and tour replay open on demand. Perch prioritizes tasks, upcoming meetings and reminders. The academic planner was retired by request. |
-| P4 | Publish reproducible examples | Five screenshots and three GIFs recorded in isolated Electron renderers. See [README](README.md) and [test coverage](VERIFICATION.md). |
+| P4 | Publish reproducible examples | Five screenshots and four GIFs recorded in isolated Electron renderers. See [README](README.md) and [test coverage](VERIFICATION.md). |
 
 ## Current pass
 

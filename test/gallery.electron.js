@@ -1,6 +1,6 @@
 'use strict';
 // Captures only application renderers with isolated example data. No desktop capture.
-const {app,BrowserWindow,session,globalShortcut}=require('electron');
+const {app,BrowserWindow,session,globalShortcut,screen}=require('electron');
 const fs=require('node:fs'), path=require('node:path');
 const {setTimeout:sleep}=require('node:timers/promises');
 const assert=require('node:assert/strict');
@@ -211,5 +211,73 @@ async function run(){
   const {width,height}=orb.getContentBounds();
   fs.writeFileSync(path.join(out,'companion.png'),await capture(orb,{x:0,y,width,height:height-y}));
   console.log('Settings, voice, guide mode, local commands, planner, companion passed');
+
+  // Screen guidance marks demo: real mark overlay over a sample document window,
+  // composed only from renderer captures. No desktop capture is used.
+  try{app.setAccessibilitySupportEnabled(true);}catch{}
+  const targetWin=new BrowserWindow({x:210,y:110,width:760,height:420,show:false,frame:false,resizable:false,skipTaskbar:true,backgroundColor:'#ffffff',webPreferences:{contextIsolation:true,sandbox:true}});
+  targetWin.setBackgroundThrottling(false);
+  await targetWin.loadURL('data:text/html,'+encodeURIComponent(`<!doctype html><html><head><meta charset="utf-8"><style>
+    *{box-sizing:border-box}html,body{margin:0;height:100%}body{font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:#1c2434;background:#fff}
+    .app{height:100vh;display:flex;flex-direction:column;background:#fff;border:1px solid #d9dfeb;overflow:hidden}
+    .bar{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid #e3e8f0;background:#f8fafc}
+    .dot{width:10px;height:10px;border-radius:50%;background:#7045ee}.title{font-weight:700;font-size:16px}.sub{color:#64748b;font-size:13px}
+    .actions{margin-left:auto;display:flex;gap:10px}
+    button{font:600 14px "Segoe UI",system-ui,sans-serif;height:36px;padding:0 17px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#1e293b}
+    button.primary{background:#7045ee;border-color:#7045ee;color:#fff;min-width:96px}button.save{min-width:86px}
+    .main{padding:64px 36px 0}.eyebrow{color:#7045ee;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+    h1{margin:8px 0 12px;font-size:27px;letter-spacing:-.02em}.copy{color:#475569;max-width:560px;margin:0 0 18px}
+    .meta{display:flex;gap:10px;color:#64748b;font-size:13px}.chip{background:#f1f5f9;padding:3px 10px;border-radius:999px}
+  </style></head><body><div class="app">
+    <div class="bar"><span class="dot"></span><span class="title">Project brief</span><span class="sub">Draft · updated today</span>
+      <div class="actions"><button id="share" class="primary">Share</button><button id="save" class="save">Save</button><button id="preview">Preview</button></div></div>
+    <div class="main"><div class="eyebrow">Launch plan</div><h1>Spring release checklist</h1>
+      <p class="copy">Review the launch notes, confirm the final owner list and share the approved copy with the team before Friday.</p>
+      <div class="meta"><span class="chip">Owner: Maya</span><span class="chip">Due Friday</span><span class="chip">4 tasks</span></div></div>
+  </div></body></html>`));
+  targetWin.setContentSize(760,420);
+  targetWin.show();targetWin.focus();await sleep(550);
+  assert.ok(await targetWin.webContents.executeJavaScript('document.fonts.ready.then(()=>true)')||true);
+  const marksMovie=movie(targetWin,'marks');
+  const hideOverlay=()=>targetWin.webContents.executeJavaScript("(()=>{const el=document.getElementById('kestrel-marks-demo');if(el)el.style.display='none';return true;})()");
+  const markLayer=async()=>{
+    const marks=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/marks.html'));
+    if(!marks||marks.isDestroyed()||!marks.isVisible())return '';
+    try{
+      const tb=targetWin.getContentBounds(),mb=marks.getBounds();
+      const rect={x:Math.max(0,tb.x-mb.x),y:Math.max(0,tb.y-mb.y),width:tb.width,height:tb.height};
+      const img=await marks.webContents.capturePage(rect);
+      if(img.isEmpty())return '';
+      return 'data:image/png;base64,'+img.resize({width:tb.width,height:tb.height,quality:'best'}).toPNG().toString('base64');
+    }catch{return '';}
+  };
+  const overlayMark=async()=>{
+    const url=await markLayer();
+    if(!url){await hideOverlay();return false;}
+    await targetWin.webContents.executeJavaScript(`(()=>{let el=document.getElementById('kestrel-marks-demo');if(!el){el=document.createElement('img');el.id='kestrel-marks-demo';el.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999';document.body.appendChild(el);}el.style.display='block';el.src=${JSON.stringify(url)};return el.decode?el.decode().catch(()=>{}):new Promise(r=>setTimeout(r,80));})()`);
+    return true;
+  };
+  const holdMark=async(wait,count=1)=>{if(wait)await sleep(wait);await overlayMark();await marksMovie.hold(count);};
+  const markCommand=async text=>{
+    targetWin.focus();await sleep(180);
+    const r=await b('window.beacon.chatSend('+JSON.stringify({text})+')');
+    assert.ok(r&&r.ok&&r.data&&r.data.ok,text+': '+JSON.stringify(r));
+    console.log('mark command',text,'->',r.data.text);
+  };
+  await hideOverlay();
+  await marksMovie.hold(2);
+  await markCommand('circle Share');
+  await holdMark(0);await holdMark(90);await holdMark(90);await holdMark(160,2);
+  await markCommand('underline Save');
+  await holdMark(0);await holdMark(90);await holdMark(90);await holdMark(160,2);
+  await markCommand('note on Save: Keep a copy');
+  await holdMark(0);await holdMark(90);await holdMark(90);await holdMark(160,3);
+  await markCommand('clear marks');
+  await holdMark(80);await holdMark(180);
+  await hideOverlay();
+  await marksMovie.hold(2);
+  marksMovie.save();
+  targetWin.destroy();
+  console.log('Screen guidance marks GIF captured');
 }
 app.whenReady().then(run).then(()=>app.exit(0),err=>{console.error(err);app.exit(1);});
