@@ -287,3 +287,13 @@ details.action summary { cursor: pointer; }
 .tp-stage.high-contrast {color:white;background:black;border:2px solid white}
 .tp-stage.high-contrast .tp-text {color:white;font-weight:600}
 #tp-seek {min-width:100px;flex:1;accent-color:var(--accent)}
+
+#camera {transform:scaleX(-1)}
+#tab-tools details.card {margin-bottom:6px}
+#tab-tools summary {cursor:pointer;font-weight:600}
+#tab-tools details form {display:grid;gap:8px;margin-top:8px}
+#tab-tools details label {display:block;margin:6px 0}
+#tab-tools details textarea {display:block;width:100%}
+#tab-tools details p, #camera-panel p {font-size:12px;color:var(--muted);line-height:1.5}
+#tab-tools output {overflow-wrap:anywhere;font-size:12px}
+#tab-tools [hidden]{display:none!important}

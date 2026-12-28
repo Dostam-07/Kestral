@@ -340,6 +340,11 @@
         </form>
         <p id="usage-detail" aria-live="polite"></p>
       </details>
+      <details class="card"><summary>Companion appearance and sound</summary>
+        <label>Emblem <select id="emblem"><option value="guide">Guide</option><option value="falcon">Falcon</option><option value="night">Night</option></select></label>
+        <button id="ambient">Play soft noise</button>
+        <p>Generated on this device. Stops when you leave Tools.</p>
+      </details>
       <details class="card"><summary>Programmable buttons</summary>
         <label><input type="checkbox" id="pad-enabled"> Enable F13 to talk, F14 to dictate and F15 to stop</label>
         <p>Assign these keys on a keyboard or button pad. Press again to finish recording. Standard shortcuts stay available.</p>
@@ -393,6 +398,15 @@
           <div id="colour-result" class="small"></div>
           <pre id="tool-result" class="output hidden"></pre>
           <video id="camera" class="camera hidden" autoplay playsinline muted></video>
+          <div id="camera-panel" hidden>
+            <button id="camera-read">Read text locally</button>
+            <label>Camera question <input id="camera-question" maxlength="500"></label>
+            <p>Asking shares a single frame with your configured vision model, which may be remote.</p>
+            <button id="camera-ask">Ask AI about this frame</button>
+            <p id="camera-answer" aria-live="polite"></p>
+            <label><input type="checkbox" id="wave-pause"> Pause the prompter on a left-to-right wave</label>
+            <p>Uses local motion detection. Other movement may pause the script too.</p>
+          </div>
         </div>
         <div class="card">
           <div class="card-head"><h3 data-i18n="perch.tools.teleprompter">Teleprompter</h3></div>

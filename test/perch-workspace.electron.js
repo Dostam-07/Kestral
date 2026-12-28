@@ -25,6 +25,42 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--mirror')) {
+    await p("window.perch.expand('tools')");
+    await sleep(500);
+    await p("switchTab('tools');toggleCamera()");
+    for(let n=0;n<30 && !(await p("$('camera').videoWidth"));n++) await sleep(150);
+    assert.ok(await p("!!cameraStream && !$('camera-panel').hidden"));
+    await p("$('camera-question').value='What is this?';cameraAnswer(true)");
+    assert.match(await p("$('camera-answer').textContent"),/vision model/);
+    const ocr=await p(`const card=document.createElement('canvas');card.width=600;card.height=220;
+      const cx=card.getContext('2d');cx.fillStyle='white';cx.fillRect(0,0,600,220);
+      cx.fillStyle='black';cx.font='50px Arial';cx.fillText('Camera Evidence',40,120);
+      call(window.perch.frame({frame:card.toDataURL('image/jpeg')}))`);
+    assert.match(ocr,/Evidence/);
+    await p(`$('script-body').value='One sample sentence. '.repeat(120);
+      $('tp-start').click();
+      cx.fillStyle='black';cx.fillRect(0,0,600,220);
+      const wave=card.captureStream(24);$('camera').srcObject=wave;
+      $('wave-pause').click();true`);
+    await sleep(550);
+    assert.ok(await p("tpPlaying && !tpPaused"));
+    for(const x of [430,230,30]) {
+      await p("cx.fillStyle='white';cx.fillRect("+x+",30,125,160);true");
+      await sleep(210);
+    }
+    assert.ok(await p("tpPaused"),'left to right motion pauses prompter');
+    await p("wave.getTracks().forEach(t=>t.stop());true");
+    await p("call(window.perch.emblem('falcon'))");
+    await sleep(200);
+    assert.equal(await run('overlay','emblem'),'falcon');
+    await p("$('ambient').click();true");
+    assert.ok(await p("!!noiseContext"));
+    await p("switchTab('today');true");
+    assert.ok(await p("!cameraStream && !noiseContext && $('camera-panel').hidden"));
+    console.log('Test camera, local OCR, vision guard, emblem, noise and release passed');
+    return;
+  }
   if(process.argv.includes('--pad')) {
     const keys=require('electron').globalShortcut;
     const configured=await p("call(window.perch.pad(true))");

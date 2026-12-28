@@ -904,7 +904,7 @@ async function loadAgents() {
 }
 
 // ---------- Tools ----------
-let cameraStream = null;
+let cameraStream = null, cameraEpoch=0;
 let tpRaf = null;
 let tpPos = 0;
 let tpPlaying = false;
@@ -940,17 +940,27 @@ async function loadScripts() {
 }
 
 function stopCamera(updateBtn) {
+  cameraEpoch++;
+  $('camera-panel').hidden=true;
+  $('camera-answer').textContent=$('camera-question').value='';
+  $('wave-pause').checked=false;
+  window.dispatchEvent(new Event('mirror-ended'));
   if (cameraStream) { for (const t of cameraStream.getTracks()) t.stop(); cameraStream = null; }
   const v = $('camera');
   v.srcObject = null;
   v.classList.add('hidden');
-  if (updateBtn !== false) $('camera-toggle').textContent = T('perch.tools.camera', 'Camera mirror');
+  $('camera-toggle').textContent = T('perch.tools.camera', 'Camera mirror');
 }
 
 async function toggleCamera() {
   if (cameraStream) { stopCamera(); return; }
   try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    const epoch=++cameraEpoch;
+    const stream=await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    if(epoch!==cameraEpoch||state.activeTab!=='tools'||!state.expanded){ stream.getTracks().forEach(t=>t.stop());return; }
+    cameraStream=stream;
+    $('camera-panel').hidden=false;
+    for(const track of stream.getTracks()) track.onended=()=>{if(cameraStream===stream)stopCamera();};
     const v = $('camera');
     v.srcObject = cameraStream;
     v.classList.remove('hidden');

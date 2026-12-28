@@ -94,3 +94,74 @@ async function setPad(enabled){
 }
 $('pad-enabled').onchange=e=>setPad(e.target.checked);
 setPad();
+
+call(window.perch.emblem()).then(value=>$('emblem').value=value);
+$('emblem').onchange=()=>call(window.perch.emblem($('emblem').value));
+let noiseContext=null;
+function stopNoise(){
+  noiseContext?.close().catch(()=>{});
+  noiseContext=null;
+  $('ambient').textContent='Play soft noise';
+}
+$('ambient').onclick=()=>{
+  if(noiseContext) return stopNoise();
+  const audio=noiseContext=new AudioContext();
+  const buffer=audio.createBuffer(1,audio.sampleRate*4,audio.sampleRate);
+  const data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*0.035;
+  const filter=audio.createBiquadFilter();
+  filter.type='lowpass';
+  filter.frequency.value=1100;
+  const source=audio.createBufferSource();
+  source.buffer=buffer;
+  source.loop=true;
+  source.connect(filter).connect(audio.destination);
+  source.start();
+  $('ambient').textContent='Stop noise';
+};
+async function cameraAnswer(ai) {
+  const epoch=cameraEpoch, video=$('camera'), answer=$('camera-answer');
+  if(!cameraStream||!video.videoWidth) {answer.textContent='Wait for the camera to start.';return;}
+  const question=$('camera-question').value.trim();
+  if(ai&&!question){answer.textContent='Enter a question first.';return;}
+  const c=document.createElement('canvas');
+  const ratio=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
+  c.width=video.videoWidth*ratio;c.height=video.videoHeight*ratio;
+  c.getContext('2d').drawImage(video,0,0,c.width,c.height);
+  answer.textContent='Reading frame…';
+  try {
+    const text=await call(window.perch.frame({ai,question,frame:c.toDataURL('image/jpeg',0.88)}));
+    if(cameraEpoch===epoch) answer.textContent=(ai?'AI · ':'Local · ')+text;
+  }catch(e){if(cameraEpoch===epoch) answer.textContent=e.message;}
+}
+$('camera-read').onclick=()=>cameraAnswer(false);
+$('camera-ask').onclick=()=>cameraAnswer(true);
+let waveTimer;
+window.addEventListener('mirror-ended',()=>{
+  clearInterval(waveTimer);
+  if(!state.expanded||state.activeTab!=='tools') stopNoise();
+});
+window.perch.on('kill:triggered',stopNoise);
+$('wave-pause').onchange=()=>{
+  clearInterval(waveTimer);
+  if(!$('wave-pause').checked) return;
+  const c=document.createElement('canvas');
+  c.width=36;c.height=24;
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  let last,stage=0,until=0;
+  waveTimer=setInterval(()=>{
+    if(!cameraStream||!tpPlaying||tpPaused){last=null;stage=0;return;}
+    ctx.drawImage($('camera'),0,0,36,24);
+    const pixels=ctx.getImageData(0,0,36,24).data;
+    const zones=[0,0,0];
+    if(last) for(let i=0;i<pixels.length;i+=4){
+      if(Math.abs(pixels[i+1]-last[i+1])>38) zones[2-Math.floor((i/4%36)/12)]++;
+    }
+    last=pixels;
+    if(Date.now()>until) stage=0;
+    if(zones[stage]>24 && zones[stage]>Math.max(...zones.filter((_,i)=>i!==stage))*1.2){
+      if(stage===0) until=Date.now()+1400;
+      if(++stage===3){setPromptPaused(true);stage=0;}
+    }
+  },90);
+};

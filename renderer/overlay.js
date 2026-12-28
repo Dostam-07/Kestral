@@ -212,6 +212,9 @@ let state = 'idle';
 let aoState = 'off';
 let aoEnabled = false;
 let aoMuted = false;
+let emblem='guide';
+beacon.on('beacon:emblem',value=>emblem=value);
+beacon.emblem().then(r=>{if(r.ok) emblem=r.data;});
 let guideStyle = 'rope';
 let t = 0;
 let activeStreamId = null;
@@ -247,7 +250,16 @@ function draw() {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(breath, breath);
-  if (guideStyle === 'stick' && typeof GuideStick !== 'undefined') {
+  if(emblem==='falcon'){
+    ctx.fillStyle='#86edd6';
+    ctx.fill(new Path2D('M-29 -17 L-7 -10 L1 -16 L10 -15 L17 -9 L8 -8 L27 -19 L20 1 L6 9 L-4 24 L-7 8 L-22 1 Z'));
+    ctx.fillStyle='#154940';
+    ctx.fill(new Path2D('M-29 -17 L-5 -5 L-7 8 L-22 1 Z M27 -19 L4 0 L6 9 L20 1 Z'));
+    ctx.fillRect(5,-13,3,3);
+  } else if(emblem==='night'){
+    ctx.fillStyle='#f4d789';
+    ctx.fill(new Path2D('M5 -24 A24 24 0 1 0 23 11 A25 25 0 0 1 5 -24 M15 -19 L17 -12 L24 -10 L17 -8 L15 -1 L13 -8 L6 -10 L13 -12 Z'));
+  } else if (guideStyle === 'stick' && typeof GuideStick !== 'undefined') {
     GuideStick.drawEmblem(ctx, 0, 2, 74);
   } else if (typeof GuideRope !== 'undefined') {
     GuideRope.drawEmblem(ctx, 0, 0, 82);

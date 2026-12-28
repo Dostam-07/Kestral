@@ -6,13 +6,14 @@ const CHANNELS = [
   'beacon:bubble', 'beacon:corner', 'task:event', 'kill:triggered', 'voice:toggle', 'guide:style',
   'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'settings:changed',
   'realtime:event', 'realtime:audio', 'realtime:transcript', 'keys:expiry-report', 'perch:meeting',
-  'privacy:changed','consent:event'
+  'beacon:emblem','privacy:changed','consent:event'
 ];
 
 contextBridge.exposeInMainWorld('beacon', {
   chatSend: (payload) => ipcRenderer.invoke('chat:send', payload),
   chatCancel: (streamId) => ipcRenderer.invoke('chat:cancel', streamId),
   settingsGet: () => ipcRenderer.invoke('settings:get'),
+  emblem:()=>ipcRenderer.invoke('personal:emblem'),
   status: () => ipcRenderer.invoke('app:status'),
   dictationTarget: () => ipcRenderer.invoke('voice:dictationTarget'),
   voiceTranscribe: (payload) => ipcRenderer.invoke('voice:transcribe', payload),
