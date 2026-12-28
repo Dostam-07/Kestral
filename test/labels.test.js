@@ -87,3 +87,15 @@ test('number map filters private, duplicated and noninteractive controls in read
   assert.equal(numberCommand('open 2 tabs'),null);
   assert.equal(numberCommand('click 4 then send'),null);
 });
+
+test('app inventory keeps shortcuts during timeout and retries missing Store names',async()=>{
+  const {createInventory}=require('../src/app-discovery');
+  let n=0;
+  const index=createInventory({windows:true,shortcuts:()=>[{name:'नमस्ते Studio',kind:'shortcut'}],
+    load:async()=>{if (++n===1) throw Error('ETIMEDOUT');return [{name:'Calc One',kind:'store'}];}});
+  assert.equal((await index.search('नमस्ते'))[0].name,'नमस्ते Studio');
+  await assert.rejects(()=>index.search('Calc One'),/timed out/i);
+  assert.equal((await index.search('Calc One'))[0].kind,'store');
+  assert.deepEqual(await index.search('not installed'),[]);
+  assert.equal(n,2);
+});

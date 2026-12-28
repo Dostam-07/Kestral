@@ -72,7 +72,7 @@ const { classifyRequestKind, parseActionPlan, buildPlannerPrompt, runWebSearch, 
 const { parseNewsQuery, parseReadNewsRequest, fetchTopNews, readNewsArticle, formatHeadlinesReply, formatArticleReply } = require('./news');
 const { createAppController } = require('./app-control');
 const { createComputerUseLoop } = require('./computer-use');
-const { discoverInstalledApps, matchInstalledApp, loadWindowsApps, mergeAppEntries } = require('./app-discovery');
+const { createInventory, matchInstalledApp } = require('./app-discovery');
 const { createActionExecutor } = require('./action-executor');
 const { createPermissionsChecker } = require('./permissions-check');
 const { createStudyPlanner, findStudyQuery } = require('./study');
@@ -125,26 +125,8 @@ let perchExpanded = false;
 let perchVisible = true;
 let perchHoldOpen = false;
 let teleprompterProtected = false;
-let installedAppsCache = { at: 0, list: [] };
-let pendingAppScan = null;
-// App search can wait for the slow path: the synchronous Start Menu scan gives up
-// after 7 s, which intermittently drops Store apps. Retry asynchronously once and
-// keep the merged list in the cache so later searches are instant.
-async function searchableApps() {
-  const current = getInstalledAppsCached();
-  if (process.platform !== 'win32' || current.some((a) => a.kind === 'store')) return current;
-  pendingAppScan = pendingAppScan || loadWindowsApps().finally(() => { pendingAppScan = null; });
-  const fresh = await pendingAppScan;
-  if (!fresh.length) throw new Error('Windows could not list installed apps. Please try again.');
-  installedAppsCache = { at: Date.now(), list: mergeAppEntries(fresh, current) };
-  return installedAppsCache.list;
-}
-function getInstalledAppsCached() {
-  if (!installedAppsCache.list.length || Date.now() - installedAppsCache.at > 5 * 60 * 1000) {
-    try { installedAppsCache = { at: Date.now(), list: discoverInstalledApps() }; } catch { /* ignore */ }
-  }
-  return installedAppsCache.list;
-}
+const appInventory = createInventory();
+const getInstalledAppsCached = appInventory.list;
 // Resolve a spoken app name against installed applications (for the intent router).
 function resolveInstalledAppName(query) {
   try {
@@ -2382,7 +2364,7 @@ function registerIpc() {
         network: !store.get().examMode && store.get().alwaysOn.webSearchEnabled !== false,
         fetch: electronFetch,
         search: async (kind, query) => {
-          if (kind === 'app') return (await searchableApps()).map(a => a.name).filter(n => n.toLowerCase().includes(query));
+          if (kind === 'app') return (await appInventory.search(query)).map(a => a.name);
           const matches = new Set();
           for (const key of ['desktop','documents','downloads','pictures','music','videos']) {
             const dir = app.getPath(key);
@@ -3598,7 +3580,7 @@ async function initCore() {
     platformAdapter,
     hands,
     consent,
-    discoverApps: () => getInstalledAppsCached(),
+    discoverApps: getInstalledAppsCached, refreshApps: appInventory.refresh,
     shellOpenUrl: (u) => shell.openExternal(u),
     shellOpenPath: (p) => shell.openPath(p),
     specialFolders: {
@@ -3952,6 +3934,7 @@ app.whenReady().then(async () => {
   }
   createTray();
   registerShortcuts();
+  appInventory.refresh().catch(()=>{});
   syncPointerGuard();
   app.on('second-instance', () => openDashboard());
   console.log('[start] userData=' + app.getPath('userData'));

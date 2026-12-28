@@ -55,7 +55,7 @@ function createActionExecutor({
   platformAdapter,
   hands = null,
   consent = null,
-  discoverApps = () => [],
+  discoverApps = () => [], refreshApps = null,
   shellOpenUrl = null,
   shellOpenPath = null,
   specialFolders = {},
@@ -177,7 +177,14 @@ function createActionExecutor({
     const perm = await requestPermission('open_app', 'Open ' + app, { app, signal });
     if (!perm.allowed) return { ok: false, verified: false, cancelled: true, reason: perm.reason, error: 'Not approved (' + (perm.reason || 'denied') + ').' };
     if (isStopped(epoch)) return STOPPED;
-    const entry = findEntry(app);
+    let entry = findEntry(app);
+    if (refreshApps && (!entry || cleanName(entry.name)!==cleanName(app))) {
+      try { appCache=await refreshApps(); appCacheAt=Date.now(); entry=findEntry(app); }
+      catch (e) {
+        if (!entry && !PROCESS_HINTS[app.toLowerCase()]) return {ok:false,error:e.message};
+      }
+      if (signal?.aborted || isStopped(epoch)) return STOPPED;
+    }
     const launchName = entry ? entry.name : app;
     // If the app is already open and we are switching/focusing, bring that window forward.
     const existing = await findAppWindow(launchName, entry);

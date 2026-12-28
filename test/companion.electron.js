@@ -17,6 +17,14 @@ if (process.argv.includes('--offline')) {
   app.whenReady().then(() => session.defaultSession.enableNetworkEmulation({ offline: true }));
   require('node:net').Socket.prototype.connect = function () { throw new Error('Offline test'); };
 }
+if (process.argv.includes('--inventory')) {
+  process.env.APPDATA=dir;
+  const shortcuts=path.join(dir,'Microsoft','Windows','Start Menu','Programs');
+  fs.mkdirSync(shortcuts,{recursive:true});
+  for (const name of ['नमस्ते Studio','Skylark Studio']) {
+    assert.ok(require('electron').shell.writeShortcutLink(path.join(shortcuts,name+'.lnk'),{target:process.execPath}));
+  }
+}
 require('../src/main');
 async function run() {
   const windows = {};
@@ -66,6 +74,14 @@ async function run() {
   }
   const pj = s => perch.webContents.executeJavaScript('window.perch.'+s);
   if (process.argv.includes('--voice')) await dash.webContents.executeJavaScript("window.kestrel.settingsSet({voice:{language:'en',model:'base'}})");
+  if (process.argv.includes('--inventory')) {
+    for(const name of ['नमस्ते Studio','Skylark Studio','Calculator','noappabcxyz']) {
+      const r=await ask('find app '+name);
+      console.log(name,r.data.text);
+      assert.ok(r.data.text.toLowerCase().includes(name==='noappabcxyz'?'no local matches':name.toLowerCase()));
+    }
+    return;
+  }
   if (process.argv.includes('--stop-run')) {
     const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
     const wf=await call("workflowsSave({name:'Stop test',steps:[{op:'wait',ms:1800},{op:'wait',ms:20}]})");

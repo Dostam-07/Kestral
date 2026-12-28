@@ -136,7 +136,7 @@ function parseStartApps(stdout) {
   return out;
 }
 
-function discoverInstalledApps({ platform = process.platform, env = process.env, homedir = os.homedir(), spawnImpl = spawnSync } = {}) {
+function discoverInstalledApps({ includeStore=true, platform = process.platform, env = process.env, homedir = os.homedir(), spawnImpl = spawnSync } = {}) {
   const out = [];
   if (platform === 'win32') {
     const dirs = [
@@ -144,7 +144,7 @@ function discoverInstalledApps({ platform = process.platform, env = process.env,
       path.join(env.APPDATA || path.join(homedir, 'AppData', 'Roaming'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
     ];
     for (const d of dirs) scanDirEntries(d, '.lnk', out, 0);
-    for (const a of discoverWindowsStoreApps({ spawnImpl, env })) out.push(a);
+    if (includeStore) for (const a of discoverWindowsStoreApps({ spawnImpl, env })) out.push(a);
   } else if (platform === 'darwin') {
     for (const d of ['/Applications', '/System/Applications', path.join(homedir, 'Applications'), path.join(homedir, 'Applications', 'Utilities')]) scanDirEntries(d, '.app', out, 0);
   } else {
@@ -274,7 +274,41 @@ function matchInstalledApp(query, apps = []) {
   return bestScore >= 55 ? best : null;
 }
 
-module.exports = {
+// Shortcuts are usable immediately. Store discovery is asynchronous and shared by callers.
+function createInventory({windows=process.platform==='win32',shortcuts=()=>discoverInstalledApps({includeStore:false}),load=loadWindowsApps}={}) {
+  let current, expires=0, complete=false, pending;
+  function list() {
+    if (!current || (Date.now()>=expires && !pending)) {
+      current=shortcuts();
+      complete=!windows;
+      expires=Date.now()+300000;
+    }
+    return current;
+  }
+  async function refresh() {
+    list();
+    if (complete) return current;
+    if (!pending) pending=load().then(fresh=>{
+      if (!fresh.length) throw Error('empty app catalog');
+      current=mergeAppEntries(fresh,current);
+      complete=true;
+      return current;
+    }).catch(e=>{
+      if (e.killed || /timed? ?out/i.test(e.code || e.message)) throw Error('Windows app discovery timed out. Please try again.');
+      throw Error('Windows could not finish listing apps. Please try again.');
+    }).finally(()=>{pending=null;});
+    return pending;
+  }
+  async function search(query) {
+    const filter=a=>a.name.toLowerCase().includes(query.toLowerCase());
+    const found=list().filter(filter);
+    if (found.length || complete) return found;
+    return (await refresh()).filter(filter);
+  }
+  return {list,search,refresh};
+}
+
+module.exports = { createInventory,
   discoverInstalledApps, discoverWindowsStoreApps, loadWindowsApps, mergeAppEntries, matchInstalledApp, normalizeQuery, normalizeText,
   levenshtein, similarity, SYNONYMS, ALIASES
 };
