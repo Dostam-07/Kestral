@@ -83,6 +83,8 @@ function createHands({
   spawnImpl = spawn,
   scriptsDir = __dirname,
   env = process.env,
+  independentCursor = () => false,
+  showCursor = null,
   actionSpeed = () => 'balanced',
   idleGuardMs = 500,
   strictPasswordCheck = false,
@@ -242,6 +244,12 @@ function createHands({
     const op = v.op;
     // These fields are derived from the live accessibility tree only.
     delete op.invokeId;
+    delete op.invokeType;
+    const strict = platform === 'win32' && independentCursor();
+    op.independent = strict;
+    const unsupported = () => ({ok:false,refused:true,reason:'independent_cursor',
+      error:'Independent cursor cannot do that here. Your pointer stayed in place.'});
+    if (strict && ['mouse.scroll','mouse.drag'].includes(op.op)) return unsupported();
 
     // Pace input before validation of live focus. Never delay an approved send.
     if (!preApproved && /^(?:mouse\.click|keys\.(?:press|chord|text|slow))$/.test(op.op)) {
@@ -321,17 +329,25 @@ function createHands({
       targetWindowTitle = front?.title || targetWindowTitle;
       if (click && adapter.getControls) {
         const { controls = [] } = await adapter.getControls({ hwnd:front?.hwnd || 0, max: 400 });
-        const live = controls.filter(c => c.x <= op.x && c.y <= op.y && c.x+c.width > op.x && c.y+c.height > op.y)
-          .sort((a,b) => a.width*a.height - b.width*b.height)[0];
+        const under = controls.filter(c => c.x <= op.x && c.y <= op.y && c.x+c.width > op.x && c.y+c.height > op.y)
+          .sort((a,b) => a.width*a.height - b.width*b.height);
+        // Nested captions can cover a button's centre. The native hit test
+        // also walks up the live tree to this exact runtime identity.
+        const live = targetElement?.runtimeId ? under.find(c=>c.runtimeId===targetElement.runtimeId) : under[0];
         if (live?.name && targetElement?.name && live.name !== targetElement.name) {
           return {ok:false,refused:true,reason:'target_changed',error:'The visible control changed. No click sent.'};
         }
-        if (platform==='win32' && targetHwnd && targetElement?.runtimeId && targetElement.type==='Button') {
-          if (!live || live.runtimeId!==targetElement.runtimeId || live.enabled===false ||
+        if (platform==='win32' && targetHwnd && targetElement?.runtimeId) {
+          if (!live || live.type!==targetElement.type || live.enabled===false ||
               ['x','y','width','height'].some(key=>live[key]!==targetElement[key])) {
             return {ok:false,refused:true,reason:'target_changed',error:'The button changed. No click sent.'};
           }
-          if (!op.double && (!op.button || op.button==='left') && live.name) op.invokeId=live.runtimeId;
+        }
+        if (platform==='win32' && front?.hwnd && live?.runtimeId && live.enabled!==false &&
+            !op.double && (!op.button || op.button==='left') && live.name &&
+            /^(Button|Hyperlink|MenuItem|CheckBox|RadioButton|TabItem|ListItem|Edit|ComboBox|TreeItem)$/.test(live.type)) {
+          op.invokeId=live.runtimeId;
+          op.invokeType=live.type;
         }
         targetElement = live?.name ? live : targetElement || live;
         if (targetElement && isPasswordElement(targetElement)) return { ok: false, refused: true, reason: 'password_field', error: 'Cannot click a password field.' };
@@ -340,6 +356,7 @@ function createHands({
         op.expectedHwnd = Number(front.hwnd);
         op.expectedLabel = targetElement?.name || '';
       }
+      if (strict && click && !op.invokeId) return unsupported();
       const detailParts = [];
       if (targetWindowTitle) detailParts.push('Target window: ' + targetWindowTitle);
       if (unverifiableFocus) detailParts.push('WARNING: could not verify focused input is not a password field.');
@@ -402,7 +419,16 @@ function createHands({
 
     // 5) Execute through platform adapter.
     if (generation !== killCount || killed || signal?.aborted) return {ok:false,refused:true,reason:'kill_switch',error:'Stopped.'};
-    const res = await runPlatformOp(op);
+    if (strict && op.op==='mouse.click' && !op.invokeId) return unsupported();
+    if (strict && op.op==='mouse.move') {
+      if (!showCursor) return unsupported();
+      showCursor(op);
+      return {ok:true,op:op.op,method:'virtual'};
+    }
+    const clear = op.invokeId && showCursor ? showCursor(op) : null;
+    let res;
+    try { res = await runPlatformOp(op); }
+    finally { clear?.(); }
     onLog({ event: res.ok ? 'executed' : 'failed', op: op.op, ok: !!res.ok, error: res.error || '' });
     return res;
   }

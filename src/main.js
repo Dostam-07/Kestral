@@ -428,7 +428,7 @@ function startGuideSession({ display, target, choices, origin, shape, note, matc
   };
 
   const session = activeGuide;
-  if (shape) {
+  if (shape && shape !== 'cursor') {
     session.disposeButton = require('./mark-dismiss').watchDismissButton(session, {
       screen, BrowserWindow, lockWindowNavigation,
       dismiss: () => {
@@ -486,6 +486,21 @@ function startGuideSession({ display, target, choices, origin, shape, note, matc
 
   broadcast('guide:state', { active: true, style, target: localTarget, origin: resolvedOrigin });
   return { active: true, style, target: localTarget, origin: resolvedOrigin, escRegistered };
+}
+
+let cursorPosition;
+function showActionCursor(op) {
+  const point = screen.screenToDipPoint({x:Math.round(op.x), y:Math.round(op.y)});
+  const display = screen.getDisplayNearestPoint(point);
+  const x = point.x - display.bounds.x, y = point.y - display.bounds.y;
+  const origin = cursorPosition?.display === display.id ? cursorPosition : undefined;
+  cursorPosition = { x, y, display:display.id };
+  startGuideSession({ display, origin, shape:'cursor', target:{x:x-8,y:y-8,width:16,height:16},
+    watchClicks:false, ttlMs:op.op==='mouse.move' ? 3500 : 15000 });
+  const session = activeGuide;
+  return () => setTimeout(() => {
+    if (activeGuide === session && !session.retracting) stopGuideSession('cursor_done', true);
+  }, 240);
 }
 
 function sendToMarks(channel, value) {
@@ -1618,6 +1633,7 @@ function registerIpc() {
   });
   handle('settings:set', (patch) => {
     if (patch && 'customInstructions' in patch) throw Error('Use the custom instructions editor.');
+    if (patch?.independentCursor !== undefined && (process.platform !== 'win32' || typeof patch.independentCursor !== 'boolean')) throw Error('Independent cursor requires Windows.');
     if (patch?.actionSpeed!==undefined && !['deliberate','balanced','fast'].includes(patch.actionSpeed)) throw Error('Unknown action speed.');
     if (patch && patch.modelMode !== undefined && !MODES.includes(patch.modelMode)) throw new Error('Unknown model selection mode.');
     if (patch && patch.spendingLimitUsd !== undefined) { const v = Number(patch.spendingLimitUsd); if (!Number.isFinite(v) || v < 0) throw new Error('Spending limit must be 0 or more.'); }
@@ -3917,7 +3933,8 @@ async function initCore() {
   voiceWorker = createVoiceWorker();
   consent = createConsentManager({ db, notify: (e) => handleConsentEvent(e) });
   // Every path (hands, tasks, app-control, agent-planner, workflows, main) shares this single consent manager.
-  hands = createHands({ onLockChange: locked => broadcast('kill:locked', locked), actionSpeed:()=>store.get().actionSpeed, adapter: platformAdapter, consent, clipboardWrite: writeClip, onLog: (e) => db.logActivity('automation', e.event + (e.op ? ' ' + e.op : ''), e.reason || e.error || '') });
+  hands = createHands({ independentCursor:()=>store.get().independentCursor, showCursor:showActionCursor,
+    onLockChange: locked => broadcast('kill:locked', locked), actionSpeed:()=>store.get().actionSpeed, adapter: platformAdapter, consent, clipboardWrite: writeClip, onLog: (e) => db.logActivity('automation', e.event + (e.op ? ' ' + e.op : ''), e.reason || e.error || '') });
   actionExecutor = createActionExecutor({
     platformAdapter,
     hands,

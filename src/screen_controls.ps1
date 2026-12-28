@@ -47,7 +47,7 @@ try {
       if ($name.Length -gt 100) { $name = $name.Substring(0, 100) }
       $type = ([string]$c.ControlType.ProgrammaticName).Replace('ControlType.', '')
       $runtimeId = ''
-      if ($type -eq 'Button') {
+      if ($type -in @('Button','Hyperlink','MenuItem','CheckBox','RadioButton','TabItem','ListItem','Edit','ComboBox','TreeItem')) {
         try { $runtimeId = $e.GetRuntimeId() -join ',' } catch {}
       }
       [void]$controls.Add(@{

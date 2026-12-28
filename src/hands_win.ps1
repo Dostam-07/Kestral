@@ -173,19 +173,35 @@ try {
         }
         if (-not $found) { throw 'The target label changed. Please name the control again.' }
         if ($op.invokeId) {
-          if ($c.IsOffscreen -or $c.ControlType -ne [System.Windows.Automation.ControlType]::Button) {
-            throw 'Button no longer visible.'
+          $type = $c.ControlType.ProgrammaticName.Replace('ControlType.', '')
+          if ($c.IsOffscreen -or $type -ne $op.invokeType) { throw 'The control changed.' }
+          $uia = switch ($type) {
+            { $_ -in 'Button','Hyperlink','MenuItem' } { [System.Windows.Automation.InvokePattern]::Pattern }
+            'CheckBox' { [System.Windows.Automation.TogglePattern]::Pattern }
+            { $_ -in 'RadioButton','TabItem','ListItem','TreeItem' } { [System.Windows.Automation.SelectionItemPattern]::Pattern }
+            'ComboBox' { [System.Windows.Automation.ExpandCollapsePattern]::Pattern }
           }
           $pattern = $null
-          if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
-            # Do not retry with a physical click after an ambiguous invocation.
+          if (($type -eq 'Edit' -and $c.IsKeyboardFocusable) -or
+              ($uia -and $el.TryGetCurrentPattern($uia, [ref]$pattern))) {
+            # Never retry an attempted accessibility action as a physical click.
             [WinHands]::CheckPoint($op.x,$op.y,$op.expectedHwnd,$false)
-            $pattern.Invoke()
+            switch ($type) {
+              'Edit' { $el.SetFocus() }
+              'CheckBox' { $pattern.Toggle() }
+              'ComboBox' {
+                if ($pattern.Current.ExpandCollapseState -eq 'Expanded') { $pattern.Collapse() }
+                else { $pattern.Expand() }
+              }
+              { $_ -in 'RadioButton','TabItem','ListItem','TreeItem' } { $pattern.Select() }
+              default { $pattern.Invoke() }
+            }
             @{ ok = $true; op = 'mouse.click'; method = 'invoke' } | ConvertTo-Json -Compress
             exit 0
           }
         }
       }
+      if ($op.independent) { throw 'This control does not support the independent cursor. No click sent.' }
       if (-not [WinHands]::SetCursorPos([int]$op.x, [int]$op.y)) { throw "SetCursorPos failed (target may be elevated or off-screen)" }
       Start-Sleep -Milliseconds 25
       $btn = if ($op.button) { [string]$op.button } else { 'left' }

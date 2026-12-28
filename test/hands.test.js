@@ -245,3 +245,28 @@ test('deliberate input can be cancelled during pacing before any desktop access'
   ctrl.abort();
   assert.equal((await job).reason,'kill_switch');
 });
+
+test('independent cursor binds live controls, preserves send approval, refuses physical fallback', async () => {
+  const {cm, requests}=makeConsent(false);
+  const {spawnImpl,calls}=makeSpawn();
+  const control={name:'Updates',type:'CheckBox',enabled:true,x:10,y:20,width:60,height:40,runtimeId:'1,2'};
+  const adapter={getWindows:async()=>({foreground:{hwnd:7,title:'Test'}}),getControls:async()=>({controls:[control]})};
+  const hands=createHands({adapter,platform:'win32',actionSpeed:()=> 'fast',independentCursor:()=>true,consent:cm,spawnImpl});
+  const click={op:'mouse.click',x:40,y:40};
+  assert.ok((await hands.execute(click,{targetElement:{...control},targetHwnd:7})).ok);
+  const native=JSON.parse(calls[0].stdin);
+  assert.equal(native.invokeId,'1,2');
+  assert.equal(native.invokeType,'CheckBox');
+  assert.equal(native.independent,true);
+  const old={...control};
+  control.runtimeId='1,3';
+  assert.equal((await hands.execute(click,{targetElement:old,targetHwnd:7})).ok,false);
+  control.type='Button'; control.name='Send';
+  assert.equal((await hands.execute(click)).ok,false);
+  assert.equal(requests.length,1);
+  control.type='Pane'; control.name='Canvas';
+  for(const op of [click,{...click,double:true},{op:'mouse.scroll',deltaY:120},{op:'mouse.drag',fromX:1,fromY:2,toX:30,toY:40}]) {
+    assert.equal((await hands.execute({...op,invokeId:'forged',invokeType:'Button',independent:false})).ok,false);
+  }
+  assert.equal(calls.length,1);
+});

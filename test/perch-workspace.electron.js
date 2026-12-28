@@ -71,6 +71,42 @@ app.whenReady().then(async()=>{
     console.log('Windows F13–15 global bindings registered and removed');
     return;
   }
+  if(process.argv.includes('--cursor')){
+    app.setAccessibilitySupportEnabled(true);
+    await p("window.perch.collapse()");
+    await run('dashboard',`const pointerSelect=document.getElementById('desktop-pointer');
+      pointerSelect.value='independent';pointerSelect.dispatchEvent(new Event('change'));true`);
+    await sleep(500);
+    assert.equal((await dash('settingsGet()')).independentCursor,true);
+    const w=new BrowserWindow({frame:false,alwaysOnTop:true,width:540,height:360});
+    await w.loadURL('data:text/html,'+encodeURIComponent(`<title>Cursor check</title>
+      <style>body {margin:40px} input,a,button {display:block;font-size:24px;margin:15px;width:230px;height:36px} input[type=checkbox],input[type=radio]{width:36px}</style>
+      <input aria-label="Updates" type="checkbox"><input aria-label="Blue" type="radio">
+      <a href="#opened" onclick="window.openedLink=true;return false" aria-label="Details">Details</a>
+      <input aria-label="Subject"><button onclick="window.hit=1">Share</button>`));
+    w.show();w.focus();await sleep(550);
+    const screen=require('electron').screen;
+    const pointer=screen.getCursorScreenPoint();
+    for(const [name,verify] of [['Updates','document.querySelector("input").checked'],['Blue','document.querySelector("[type=radio]").checked'],['Details','window.openedLink===true'],['Subject','document.activeElement.ariaLabel==="Subject"'],['Share','window.hit===1']]){
+      const result=await ask('click '+name);
+      assert.match(result.text,/without moving your pointer/,name+': '+result.text);
+      await sleep(100);
+      assert.ok(await w.webContents.executeJavaScript(verify),name);
+      assert.deepEqual(screen.getCursorScreenPoint(),pointer);
+      console.log('Pointer unchanged:',name);
+    }
+    const point=screen.dipToScreenPoint({x:w.getBounds().x+45,y:w.getBounds().y+35});
+    const move=await dash('handsExecute('+JSON.stringify({op:{op:'mouse.move',...point}})+')');
+    assert.equal(move.method,'virtual');
+    await sleep(400);
+    assert.equal(await run('marks',"shape"),'cursor');
+    assert.ok(w.isFocused());
+    const bad=await dash('handsExecute('+JSON.stringify({op:{op:'mouse.click',...point,double:true}})+')');
+    assert.equal(bad.reason,'independent_cursor');
+    assert.deepEqual(screen.getCursorScreenPoint(),pointer);
+    console.log('Visible independent cursor and unsupported-action refusal passed');
+    return;
+  }
   if(process.argv.includes('--annotations')){
     app.setAccessibilitySupportEnabled(true);
     await p('window.perch.collapse()');

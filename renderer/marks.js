@@ -119,6 +119,23 @@ function drawFrame() {
     smoothTarget.label = rawTarget.label;
   }
 
+  if (shape === 'cursor') {
+    const tx = smoothTarget.x + smoothTarget.width/2, ty = smoothTarget.y + smoothTarget.height/2;
+    ctx.save();
+    ctx.translate(lerp(origin.x,tx,progress), lerp(origin.y,ty,progress));
+    ctx.fillStyle='#ef485f';
+    ctx.strokeStyle='white';
+    ctx.shadowColor='#24123480';
+    ctx.shadowBlur=5;
+    ctx.lineWidth=2;
+    ctx.lineJoin='round';
+    ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(9,26);ctx.lineTo(13,14);ctx.lineTo(26,10);
+    ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.restore();
+    rafId=requestAnimationFrame(drawFrame);
+    return;
+  }
   if(shape){
     const {x,y,width,height}=smoothTarget;
     ctx.save();
@@ -225,7 +242,7 @@ marksApi.on('marks:show', (payload) => {
   clearChoices();
   shape=payload.shape||'';
   caption.textContent=payload.note||'';
-  extendMs=payload.pace==='slow'?1000:payload.pace==='fast'?190:540;
+  extendMs=shape==='cursor'?220:payload.pace==='slow'?1000:payload.pace==='fast'?190:540;
   outline=!!payload.outline;
   (payload.choices || []).forEach((box,i) => {
     const tag = document.createElement('div');

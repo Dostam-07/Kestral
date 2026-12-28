@@ -1697,7 +1697,20 @@ document.addEventListener('keydown',e=>{
 (async function loadPreferences(){
   const speed=$('action-speed'),instructions=$('instructions');
   try {
-    speed.value=(await unwrap(kestrel.settingsGet())).actionSpeed;
+    const prefs=await unwrap(kestrel.settingsGet());
+    speed.value=prefs.actionSpeed;
+    if ((await unwrap(kestrel.status())).platform==='win32') {
+      $('cursor-options').hidden=false;
+      const pointer=$('desktop-pointer');
+      pointer.value=prefs.independentCursor?'independent':'auto';
+      pointer.onchange=async()=>{
+        const independentCursor=pointer.value==='independent';
+        try {
+          await unwrap(kestrel.settingsSet({independentCursor}));
+          say('pointer-help',independentCursor?'Kestrel will skip unsupported mouse actions and leave your pointer in place.':'Kestrel can use your mouse when a control requires it.');
+        } catch(error) {pointer.value=independentCursor?'auto':'independent';say('pointer-help',error.message);}
+      };
+    }
     instructions.value=await unwrap(kestrel.instructions());
   } catch(error){say('instruction-status',error.message);}
   speed.onchange=async()=>{
