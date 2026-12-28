@@ -3426,8 +3426,8 @@ function registerIpc() {
   handle('calendar:draft',async input=>{
     if(typeof input!=='string'||!input.trim()||input.length>8000) throw Error('Paste an email of up to 8,000 characters.');
     if(!modelReady()) throw Error('Configure a language model for draft writing.');
-    const response=await chat.ask('Write a three sentence reply. Avoid inventing facts or making commitments.',{
-      promptMode:'email_draft',contextPack:input,isolated:true,noStore:true,maxTokens:160
+    const response=await chat.ask('Write a reply of at most 60 words. Avoid inventing facts or making commitments. Return only a JSON object with a draft string.',{
+      promptMode:'email_draft',contextPack:input,isolated:true,noStore:true,maxTokens:384
     });
     let draft;
     try { draft=JSON.parse(response).draft; } catch { /* malformed structured output */ }

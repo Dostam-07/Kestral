@@ -112,3 +112,36 @@ test('createLLM picks tier model and reports readiness', () => {
   assert.equal(llm.model, 'sm');
   assert.equal(createLLM({ settings: { ...s, apiKeys: {} } }).ready, false);
 });
+
+test('local email drafting requires one string field without changing ordinary JSON requests', () => {
+  const opts={model:'qwen2.5:1.5b',baseURL:'http://127.0.0.1:11500/v1',json:'email_draft'};
+  for(const provider of ['custom','ollama']){
+    const format=buildRequest(provider,opts).body.response_format;
+    assert.equal(format.type,'json_schema');
+    assert.deepEqual(format.json_schema.schema.required,['draft']);
+    assert.equal(format.json_schema.schema.properties.draft.type,'string');
+    assert.equal(format.json_schema.schema.additionalProperties,false);
+  }
+  assert.equal(buildRequest('custom',{...opts,json:true}).body.response_format.type,'json_object');
+  assert.equal(buildRequest('openai',opts).body.response_format.type,'json_object');
+  assert.equal(buildRequest('custom',{...opts,baseURL:'https://example.org/v1'}).body.response_format.type,'json_object');
+  assert.equal(buildRequest('custom',{...opts,json:false}).body.response_format,undefined);
+});
+
+test('draft schema downgrade is confined to a local format rejection and never retries authentication', async () => {
+  const bodies=[];
+  const options={provider:'custom',baseURL:'http://localhost:32123/v1',model:'draft',json:'email_draft'};
+  const answer=await stream({...options,fetchImpl:async (_url,req)=>{
+    bodies.push(JSON.parse(req.body));
+    if(bodies.length===1) return new Response('unsupported response_format',{status:400});
+    return Response.json({choices:[{message:{content:'{"draft":"Thank you."}'}}]});
+  }});
+  assert.equal(JSON.parse(answer).draft,'Thank you.');
+  assert.deepEqual(bodies.map(b=>b.response_format.type),['json_schema','json_object']);
+  let count=0;
+  await assert.rejects(stream({...options,fetchImpl:async()=>{
+    count++;
+    return new Response('invalid credentials',{status:401});
+  }}),e=>e.status===401);
+  assert.equal(count,1);
+});

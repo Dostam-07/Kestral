@@ -73,3 +73,29 @@ test('chat without a key fails with a clear error', async () => {
   await assert.rejects(() => chat.ask('hi'), /no API key for gemini/);
   db.close();
 });
+
+test('auto uses the selected loopback model for short text, retaining the catalog for other tasks', () => {
+  const config = {provider:'custom',modelMode:'auto', providers:{
+    custom:{baseUrl:'http://127.0.0.1:33003/v1',model:'qwen2.5:1.5b',apiKey:'local'}
+  }};
+  const chat=createChat({store:{get:()=>config},catalog:{get:()=>({models:[{id:'deepseek-r1:70b'},{id:'qwen2.5:1.5b'}]})}});
+  for(const request of ['Write a one sentence greeting','Write a thank you letter']){
+    const result=chat.computeRoute(config,request);
+    assert.equal(result.model,'qwen2.5:1.5b');
+    assert.equal(result.pool[0].models.length,2);
+  }
+  assert.equal(chat.computeRoute({...config,modelMode:'max_quality'},'Write a greeting').model,'deepseek-r1:70b');
+});
+
+test('a private request with no visible model text cannot succeed or leave a saved answer', async () => {
+  const SQL=await initSqlJs();
+  const db=createDb({SQL,dir:tmp()});
+  try {
+    const chat=createChat({
+      store:fakeStore({baseURLs:{openai:'http://localhost:11122'}}),db,
+      fetchImpl:async()=>Response.json({choices:[{message:{content:''}}]})
+    });
+    await assert.rejects(chat.ask('Write a greeting',{isolated:true}),/no visible text/);
+    assert.deepEqual(chat.history(),[]);
+  } finally { db.close(); }
+});

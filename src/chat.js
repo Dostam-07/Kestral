@@ -11,7 +11,7 @@ function requireSafeContext(...values) {
 const { createHealth } = require('./provider-health');
 const createLLM = options => require('./llm').createLLM(options);
 const streamWithFailover = (...args) => require('./llm').streamWithFailover(...args);
-const { resolveConfig, getSpec } = require('./providers');
+const { resolveConfig, getSpec, isLoopback } = require('./providers');
 const { route, fallbacksFor, buildPool } = require('./routing');
 const { classifyTask } = require('./taskclassifier');
 const { classifyModel, normalizePricing } = require('./models');
@@ -161,7 +161,16 @@ function createChat({ store, db, memory, privateChat=()=>false, fetchImpl, healt
       const sum = Object.entries(u).reduce((a, [, v]) => a + (Number(v.todayUsd) || 0), 0);
       if (sum >= limit) return { error: 'Daily spending limit reached ($' + sum.toFixed(4) + ' of $' + limit + '). Raise it in Settings or wait until tomorrow.', task, pool };
     }
-    const r = route({ providers: pool.map((p) => ({ id: p.id, label: p.label, local: p.local, configuredModel: p.configuredModel, manual: p.manual, models: p.models })), mode, task, usage: u, spendingLimitUsd: limit, overrides, autoFallback: settings.autoFallback !== false });
+    let r = route({ providers: pool.map((p) => ({ id: p.id, label: p.label, local: p.local, configuredModel: p.configuredModel, manual: p.manual, models: p.models })), mode, task, usage: u, spendingLimitUsd: limit, overrides, autoFallback: settings.autoFallback !== false });
+    // A local model server may advertise every download on disk. Preserve the
+    // chosen provider, but don't load an unrelated reasoning model for short text.
+    const picked = pool.find(p=>p.id===r.provider);
+    if (picked?.configuredModel && (picked.local || picked.id==='custom') && picked.configuredModel!==r.model &&
+        ['auto','local_only'].includes(mode) && isLoopback(new URL(picked.cfg.baseUrl).hostname) &&
+        ['general','email_draft'].includes(task.kind) && !task.longContext && !task.needs.length) {
+      const preferred=route({providers:[{...picked,manual:true}],mode:'manual',task,overrides});
+      if (!preferred.error) r={...preferred,reason:'Configured local model for short text'};
+    }
     return { ...r, task, pool, overrides, u };
   }
 
@@ -205,7 +214,8 @@ function createChat({ store, db, memory, privateChat=()=>false, fetchImpl, healt
   async function ask(text, { onToken, signal, onRoute, imageDataUrl, screenContext, vision, storedText, promptMode, contextPack, ctaControls = null, specialist = null, searchContext = '', maxTokens = 700, project = null, idleTimeoutMs = 45000, isolated = false, noStore = isolated } = {}) {
     if(privateChat()) { isolated=true; noStore=true; }
     const settings = store.get();
-    const routed = computeRoute(settings, text, vision ? { kind: 'vision', needs: ['vision'], longContext: false } : null);
+    const routed = computeRoute(settings, text, vision ? { kind: 'vision', needs: ['vision'], longContext: false } :
+      promptMode==='email_draft' ? {kind:'email_draft',needs:[],longContext:false} : null);
     if (routed.error) {
       if (!routed.pool || !routed.pool.length) throw new Error('no API key for ' + settings.provider + ': add one in Settings');
       throw new Error(routed.error);
@@ -277,7 +287,7 @@ function createChat({ store, db, memory, privateChat=()=>false, fetchImpl, healt
           let lastErr;
           for (let i = 0; i < keys.length; i++) {
             const llm = createLLM({ settings, fetchImpl, provider: c.provider, model: c.model, apiKey: keys[i] });
-            try { return await llm.stream({ ...args, idleTimeoutMs, json:effectiveMode==='email_draft' }); }
+            try { return await llm.stream({ ...args, idleTimeoutMs, json:effectiveMode==='email_draft' ? 'email_draft' : false }); }
             catch (e) {
               lastErr = e;
               if (e && e.status === 401 && i < keys.length - 1) continue;
@@ -368,6 +378,7 @@ function createChat({ store, db, memory, privateChat=()=>false, fetchImpl, healt
       if(!noStore && !privateChat()) db.addMessage(sid, 'assistant', '[error] ' + e.message, 'error');
       throw e;
     }
+    if (!answer?.trim()) throw Error('The model returned no visible text. Try a different model or a shorter request.');
     if (!noStore && !privateChat()) db.addMessage(sid, 'assistant', answer);
 
     // Optional non-blocking model-written summary when uncovered history grows.

@@ -28,6 +28,11 @@ const gateway = http.createServer((req,res) => {
     r.pipe(res);
   });
   out.on('error',()=>{res.writeHead(502);res.end();});
+  if(req.method==='POST'){
+    let body='';
+    req.on('data',chunk=>body+=chunk);
+    req.on('end',()=>console.log('Requested model',JSON.parse(body).model));
+  }
   req.pipe(out);
 });
 fs.mkdirSync('.e2e-data',{recursive:true});
@@ -91,7 +96,7 @@ async function run(){
   const count=(await call('chatHistory()')).data.length;
   const privateReply=await orb.webContents.executeJavaScript("window.beacon.chatSend({text:'Write a five-word greeting to a new colleague.'})");
   console.log('Private response length',privateReply.data?.length);
-  assert.ok(privateReply.ok,privateReply.error);
+  assert.ok(privateReply.ok && privateReply.data?.trim().length>0,privateReply.error);
   assert.equal((await call('chatHistory()')).data.length,count);
   const draft=await p.webContents.executeJavaScript("window.perch.draft('Hello, please let the team know what information you need for our upcoming workshop. Thanks, Jo.')");
   console.log('Local draft',draft.ok,draft.data?.length,draft.error);

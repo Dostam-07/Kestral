@@ -3,7 +3,7 @@
 // Anthropic, and Gemini. No vendor SDKs required.
 // Providers and their base URLs come from ./providers.
 
-const { getSpec } = require('./providers');
+const { getSpec, isLoopback } = require('./providers');
 
 const OLD_BASE = {
   openai: 'https://api.openai.com/v1',
@@ -53,7 +53,15 @@ function buildRequest(provider, opts) {
 
   if (kind === 'openai') {
     const body = { model, messages: openAiMessages(system, turns, imageDataUrl), max_tokens: maxTokens, stream };
-    if (json) body.response_format = { type: 'json_object' };
+    if (json === 'email_draft' && (getSpec(provider)?.local || provider==='custom') && isLoopback(new URL(base).hostname)) {
+      body.response_format = {
+        type: 'json_schema',
+        json_schema: { name: 'email_draft', strict: true, schema: {
+          type: 'object', properties: { draft: { type: 'string' } },
+          required: ['draft'], additionalProperties: false
+        }}
+      };
+    } else if (json) body.response_format = { type: 'json_object' };
     if (opts.includeUsage && stream) body.stream_options = { include_usage: true };
     if (provider === 'nvidia') Object.assign(body, extra || {}, { reasoning_effort: 'none' });
     else if (extra) Object.assign(body, extra);
@@ -183,7 +191,14 @@ async function stream({ provider, apiKey, model, system, turns, imageDataUrl, ma
   }
   resetIdle();
   try {
-    const res = await fetchImpl(req.url, { method: 'POST', redirect: 'manual', headers: { ...req.headers, accept: 'text/event-stream' }, body: JSON.stringify(req.body), signal: localCtrl.signal });
+    const post = body => fetchImpl(req.url, { method: 'POST', redirect: 'manual', headers: { ...req.headers, accept: 'text/event-stream' }, body: JSON.stringify(body), signal: localCtrl.signal });
+    let res = await post(req.body);
+    // Older local servers can reject the schema before producing any text.
+    if (req.body.response_format?.type === 'json_schema' && [400,422].includes(res.status)) {
+      const detail = (await res.text()).slice(0,300);
+      if (!/json_schema|response_format/i.test(detail)) throw errorFor(provider,res.status,detail);
+      res = await post({...req.body, response_format:{type:'json_object'}});
+    }
     if (res.status >= 300 && res.status < 400) {
       throw errorFor(provider, res.status, 'Refused HTTP redirect from provider endpoint');
     }
