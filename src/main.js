@@ -136,6 +136,7 @@ function resolveInstalledAppName(query) {
 }
 let perchRegionWin = null;
 let perchCrypto = null;
+let labelWatch;
 let resources,personal,meetingLibrary,spokenShortcuts,undoPlan;
 let privacy={exclude:'',scope:'display',privateChat:false};
 function enforceCapture(windows,onlyActive=false) {
@@ -476,6 +477,7 @@ function sendToMarks(channel, value) {
 
 // Unified kill switch: halts automation, tasks, workflows, chat streams, TTS, marks, and pending consents.
 function triggerKillSwitch(reason = 'kill_switch') {
+  labelWatch?.cancel();
   spokenShortcuts?.clear();
   actionStopEpoch += 1;
   activeWalkthrough = null;
@@ -2365,6 +2367,11 @@ function registerIpc() {
       undoPlan=null;
       return finishReply('Restored the previous task schedule.');
     }
+    const watch=/^(?:watch for|notify me when you see|nazar rakho|नज़र रखो)\s+(.{1,80})$/i.exec(raw);
+    if(watch){
+      try{return finishReply(await labelWatch.start(watch[1]));}
+      catch(e){return finishReply(e.message,{ok:false});}
+    }
     if(guidance.only && !numberCommand(clean(raw))) {
       const action=parseScreenAction(clean(raw));
       if(action && ['click','point','ocr'].includes(action.kind) && !action.copy) {
@@ -3258,6 +3265,8 @@ function registerIpc() {
     if(!['display','window','off'].includes(data.scope)) throw Error('Choose a capture scope.');
     privacy=personal.write('privacy',{scope:data.scope,exclude:String(data.exclude||'').trim().slice(0,2000),privateChat:!!data.privateChat});
     lastChatReplyText=lastChatUserText='';
+    recentFrame=null;
+    labelWatch.cancel();
     stopGuideSession('privacy',true);
     broadcast('privacy:changed',{privateChat:privacy.privateChat});
     return privacy;
@@ -3870,6 +3879,17 @@ async function initCore() {
   guidance=personal.read('guide',guidance);
   spokenShortcuts=require('./shortcuts').createShortcuts(personal,workflows);
   meetingLibrary=require('./meeting-library').createLibrary(perchStore,personal);
+  labelWatch=require('./watch').createWatch({
+    inspect:async()=>{
+      if(store.get().examMode) throw Error('Screen access paused.');
+      const windows=await getWindows({adapter:platformAdapter});
+      enforceCapture(windows,true);
+      protectScreenContext(windows);
+      return windows.foreground;
+    },
+    controls:hwnd=>getControls({adapter:platformAdapter,hwnd,timeoutMs:5000,max:400}),
+    notify:msg=>beaconBubble(msg)
+  });
   resources=require('./resources').createResources(tasks,meetingLibrary);
   const getForegroundApp = async () => {
     try {

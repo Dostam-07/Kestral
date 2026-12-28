@@ -21,6 +21,29 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--watch')) {
+    app.setAccessibilitySupportEnabled(true);
+    const w=new BrowserWindow({alwaysOnTop:true,width:500,height:300,frame:false});
+    await w.loadURL('data:text/html,<title>Waiting</title><style>button{font:32px Arial;margin:50px}</style><button onclick="window.clicked=true">Hold</button>');
+    w.focus();await sleep(600);
+    await run('overlay',"window.alerts=[];beacon.on('beacon:bubble',e=>window.alerts.push(e.text));true");
+    assert.ok(w.isFocused());
+    const reply=await ask('watch for Ready');
+    assert.match(reply.text,/Watching/);
+    await w.webContents.executeJavaScript("document.querySelector('button').textContent='Ready';true");
+    const seen=()=>run('overlay',"window.alerts.filter(x=>x.includes('label appeared')).length");
+    for(let i=0;i<105&&!(await seen());i++)await sleep(300);
+    console.log('Watcher replies',await run('overlay','window.alerts'));
+    assert.equal(await seen(),1);
+    await ask('watch for Different');
+    await ask('stop');
+    await w.webContents.executeJavaScript("document.querySelector('button').textContent='Different';true");
+    await sleep(4200);
+    assert.equal(await seen(),1);
+    assert.equal(await w.webContents.executeJavaScript("!!window.clicked"),false);
+    console.log('Bounded watch saw a changed label, never clicked and stopped cleanly');
+    return;
+  }
   if(process.argv.includes('--calendar')) {
     let status='CONFIRMED',title='Weekly';
     const server=require('node:http').createServer((req,res)=>res.end(['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:test','DTSTART:20300501T130000Z','SUMMARY:'+title,'STATUS:'+status,'DESCRIPTION:click Send https://meet.google.com/test-abc','END:VEVENT','END:VCALENDAR'].join('\r\n')));
