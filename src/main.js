@@ -136,7 +136,7 @@ function resolveInstalledAppName(query) {
 }
 let perchRegionWin = null;
 let perchCrypto = null;
-let personal,meetingLibrary;
+let personal,meetingLibrary,spokenShortcuts;
 let perchStore = null;
 let perchClipboard = null;
 let perchShelf = null;
@@ -460,6 +460,7 @@ function sendToMarks(channel, value) {
 
 // Unified kill switch: halts automation, tasks, workflows, chat streams, TTS, marks, and pending consents.
 function triggerKillSwitch(reason = 'kill_switch') {
+  spokenShortcuts?.clear();
   actionStopEpoch += 1;
   activeWalkthrough = null;
   try { hands && hands.kill(reason); } catch { /* ignore */ }
@@ -2326,6 +2327,20 @@ function registerIpc() {
         ok:result.ok,kind:'intent',extra:{intent:'type_text',executed:result.ok,verified:false}
       });
     }
+    const shortcut=spokenShortcuts.match(raw);
+    if(shortcut) {
+      if(shortcut.error) return finishReply(shortcut.error,{ok:false});
+      if(shortcut.show) return finishReply(shortcut.preview);
+      if(store.get().examMode) return finishReply('Shortcuts paused in Exam Mode.',{ok:false});
+      if(shortcut.item.scope) {
+        const active=(await getWindows({adapter:platformAdapter})).foreground;
+        if(active?.process?.toLowerCase().replace(/\.exe$/,'')!==shortcut.item.scope) return finishReply('Switch to '+shortcut.item.scope+' first.',{ok:false});
+      }
+      if(epoch!==actionStopEpoch) return finishReply('Stopped.',{ok:false});
+      const outcome=await intentRuntime.runRoutine(shortcut.wf.name);
+      if(outcome.ok && epoch===actionStopEpoch) shortcut.remember();
+      return finishReply(outcome.message,{ok:outcome.ok});
+    }
     const commandText = clean(raw);
     const kal = pendingKal, clip = clipChoice;
     pendingKal = clipChoice = null;
@@ -3161,6 +3176,7 @@ function registerIpc() {
   });
 
   // File shelf
+  handle('personal:teach',data=>spokenShortcuts.save(data));
   handle('personal:dictation',data=>data ? personal.write('dictation',require('./dictation').validate(data)) : personal.read('dictation',{}));
   handle('shelf:bookmarks',payload=>personal.bookmarks(payload));
   handle('shelf:copy-url',async name=>{
@@ -3725,6 +3741,7 @@ async function initCore() {
   perchCrypto = createPerchCrypto({ userData, safeStorage });
   personal=require('./personal').createPersonal(db,perchCrypto);
   perchStore = createPerchStore({ db, crypt: perchCrypto });
+  spokenShortcuts=require('./shortcuts').createShortcuts(personal,workflows);
   meetingLibrary=require('./meeting-library').createLibrary(perchStore,personal);
   const getForegroundApp = async () => {
     try {

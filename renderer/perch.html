@@ -302,6 +302,16 @@
 
     <!-- TOOLS -->
     <section id="tab-tools" class="tab-panel hidden" role="tabpanel" aria-label="Quick tools">
+      <details class="card"><summary>Teach a shortcut</summary>
+        <form id="teach">
+          <label>New workflow name <input name="name" required></label>
+          <label>Spoken alias <input name="alias" required placeholder="work day"></label>
+          <label>Only from this app (optional) <input name="scope" placeholder="notepad"></label>
+          <label>Example commands, one per line<textarea name="examples" rows="4" required placeholder="open Notepad&#10;wait 1200&#10;left notepad"></textarea></label>
+          <p>Wait uses milliseconds. Left and right position one restored Windows app. Say “preview work day”, “shortcut work day” or “again” within 30 seconds. Workflow steps are stored locally as plain text.</p>
+          <button type="submit">Save shortcut</button> <output aria-live="polite"></output>
+        </form>
+      </details>
       <details class="card"><summary>Dictation preferences</summary>
         <form id="dictation-settings">
           <p>Dictated words stay out of the companion thread. Expansions only type text. Script conversion uses your word pairs.</p>

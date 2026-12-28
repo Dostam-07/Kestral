@@ -21,6 +21,18 @@ app.whenReady().then(async()=>{
   const ask=text=>run('overlay','window.beacon.chatSend('+JSON.stringify({text})+')').then(r=>r.data);
   await p("window.perch.expand('today')");
   await sleep(650);
+  if(process.argv.includes('--shortcut')) {
+    const teach=data=>p('window.perch.teach('+JSON.stringify(data)+')');
+    assert.equal((await teach({name:'test',alias:'demo',examples:'send test'})).ok,false);
+    assert.ok((await teach({name:'test',alias:'मेरी सुबह',examples:'wait 30\nwait 50'})).ok);
+    assert.match((await ask('preview मेरी सुबह')).text,/2. Wait 50/);
+    assert.match((await ask('शॉर्टकट मेरी सुबह')).text,/Ran workflow/);
+    assert.match((await ask('again')).text,/Ran workflow/);
+    assert.ok((await teach({name:'scoped',alias:'restricted',examples:'wait 30',scope:'nonexistent'})).ok);
+    assert.equal((await ask('shortcut restricted')).ok,false);
+    console.log('Preview, Hindi alias, replay, app scope and restricted steps passed');
+    return;
+  }
   if(process.argv.includes('--personal')) {
     await p("window.perch.expand('tools')");
     await p("const prefs=$('dictation-settings');prefs.elements.scripts.value='namaste = नमस्ते';prefs.elements.style.value='native';prefs.requestSubmit();true");

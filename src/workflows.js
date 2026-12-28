@@ -11,7 +11,7 @@ const { parseCommand } = require('./commands');
 
 const MAX_STEPS = 20;
 const MAX_INPUT = 5000;
-const OPS = new Set(['open', 'wait', 'screenshot', 'copy', 'ask', 'expect']);
+const OPS = new Set(['layout', 'open', 'wait', 'screenshot', 'copy', 'ask', 'expect']);
 const PLACEHOLDER = /\{\{([a-z][a-z0-9_]{0,31})\}\}/gi;
 
 function validateSteps(steps) {
@@ -24,6 +24,7 @@ function validateSteps(steps) {
       if (!PLACEHOLDER.test(step.target) && (!probe || probe.action === 'invalid')) throw new Error('open target is not a URL or app name: ' + step.target);
       PLACEHOLDER.lastIndex = 0;
     }
+    if(step.op==='layout' && (!/^[\p{L}\p{N}_. -]{1,80}$/u.test(step.app)||!['left','right'].includes(step.side)||step.caption!==undefined)) throw Error('Invalid window layout.');
     if (step.op === 'wait') {
       const ms = Number(step.ms);
       if (!Number.isFinite(ms) || ms < 0 || ms > 30000) throw new Error('wait needs 0 to 30000 ms.');
@@ -132,6 +133,7 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
           res = await require('./commands').executeCommand(openCmd, system, {});
         }
         else if (step.op === 'wait') { await waitAbortable(Number(step.ms), signal); res = { ok: true, action: 'wait' }; }
+        else if (step.op === 'layout') res=await require('./shortcuts').arrange(step,signal);
         else if (step.op === 'screenshot') res = await require('./commands').executeCommand({ action: 'screenshot' }, system, {});
         else if (step.op === 'copy') {
           res = await require('./commands').executeCommand({ action: 'copy', text: step.text }, system, {});

@@ -19,3 +19,5 @@ function bindPersonal(id,load,save) {
   }).catch(e=>output.textContent=e.message);
 }
 bindPersonal('dictation-settings',()=>call(window.perch.dictation()),data=>call(window.perch.dictation(data)));
+
+bindPersonal('teach',async()=>({}),data=>call(window.perch.teach(data)));
