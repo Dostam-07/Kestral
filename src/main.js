@@ -295,9 +295,9 @@ const validated = new Map();
 const chatControllers = new Map();
 // Track only interactive chat and planning requests. Camera analysis is not a task.
 const interactiveTurns=new Set();
-function trackTurn(controller){
+function trackTurn(controller,steering){
   const {promise,resolve}=Promise.withResolvers();
-  const turn={controller,finished:promise};
+  const turn={controller,finished:promise,steering};
   interactiveTurns.add(turn);
   return ()=>{interactiveTurns.delete(turn);resolve();};
 }
@@ -1684,6 +1684,7 @@ function registerIpc() {
           muted: patch.alwaysOn.muted,
           wakeWords: patch.alwaysOn.wakeWords,
           greeting: patch.alwaysOn.greeting,
+          continuous: patch.alwaysOn.continuous,
           followUpTimeoutSec: patch.alwaysOn.followUpTimeoutSec
         });
       }
@@ -2412,6 +2413,19 @@ function registerIpc() {
         return { kind: 'intent', source: 'voice', intent: addressee.intent, confidence: addressee.confidence, dropped: true, reason: addressee.reason, ok: true, executed: false, text: msg };
       }
     }
+    const edit = isFinal && !dictationTarget && require('./task-edits').taskEdit(raw);
+    if (edit) {
+      const run=activeRun || interactiveTurns.values().next().value;
+      if (!run || run.controller.signal.aborted || interactiveTurns.size+Number(!!activeRun)!==1)
+        return finishReply('I need one active task to change.',{ok:false});
+      if (pendingConsent.length || parseApprovalReply(edit.body || '')!==null)
+        return finishReply('Finish or cancel the pending action first.',{ok:false});
+      const handleEdit=edit.kind==='adjust'?run.steering?.adjust:run.steering?.edit;
+      if (!handleEdit) return finishReply('I can’t edit this task in place. Use “instead” to replace it.',{ok:false});
+      try {
+        return finishReply(handleEdit(edit.kind==='adjust'?edit.body:edit),{kind:'task_edit'});
+      } catch(error) { return finishReply(error.message,{ok:false}); }
+    }
     // Only an explicit user correction can replace the active workflow. Never
     // reinterpret dictation, partial speech, approval replies or workflow text.
     const correction = isFinal && !dictationTarget && (activeRun || interactiveTurns.size) &&
@@ -2938,7 +2952,8 @@ function registerIpc() {
     const ctrl = new AbortController();
     const sidKey = String(streamId || crypto.randomUUID());
     chatControllers.set(sidKey, ctrl);
-    const finishTurn=trackTurn(ctrl);
+    const steering={};
+    const finishTurn=trackTurn(ctrl,steering);
     const useAutoSpec = !(store.get().alwaysOn && store.get().alwaysOn.autoSpecialist === false);
     const spec = useAutoSpec ? classifySpecialist(raw, currentSpecialistMode) : getSpecialist('general');
     if (useAutoSpec) {
@@ -2965,7 +2980,7 @@ function registerIpc() {
         let attempted = false;
         try {
           const loop = await runToolLoop({
-            text: raw,
+            text: raw, steering,
             system: (spec && spec.instructions ? spec.instructions + '\n' : '')
               + 'You are Kestrel on the user computer. Use the tools to actually perform the request, one step at a time. '
               + 'Check each tool result (ok/message) before continuing; if a step fails, say so plainly. '
@@ -2984,10 +2999,10 @@ function registerIpc() {
             onStep: (s) => broadcast('planner:progress', { step: s.name, ok: s.ok, message: s.message })
           });
           if (epoch !== actionStopEpoch || ctrl.signal.aborted) return finishReply('Stopped.', {ok:false});
-          if (!loop.ok && (attempted || loop.blocked)) return finishReply(loop.error || 'Action stopped.', {
+          if (!loop.ok && (attempted || loop.blocked || steering.revised)) return finishReply(loop.error || 'Action stopped.', {
             ok:false,kind:'task',extra:{steps:loop.steps,needsChoice:!!loop.needsChoice}
           });
-          if (loop.ok && loop.steps.length) {
+          if (loop.ok && (loop.steps.length || steering.revised)) {
             const summary = loop.steps.map((s) => (s.ok ? s.message : 'Failed: ' + s.message)).filter(Boolean);
             const msg = loop.text || summary.join('\n') || 'Done.';
             lastChatReplyText = msg;
@@ -3002,7 +3017,7 @@ function registerIpc() {
           }
         } catch {
           if (epoch !== actionStopEpoch || ctrl.signal.aborted) return finishReply('Stopped.', {ok:false});
-          if (attempted) return finishReply('The model stopped responding after a tool request. Check the last step before trying again.',{ok:false,kind:'task'});
+          if (attempted || steering.revised) return finishReply('The model stopped responding after a tool request. Check the last step before trying again.',{ok:false,kind:'task'});
           // Only an untouched request can safely go through a second planner.
         }
         try {
@@ -3125,10 +3140,11 @@ function registerIpc() {
     if(activeRun) throw Error('A desktop task is already running. Cancel it first.');
     const controller=new AbortController();
     const {promise,resolve}=Promise.withResolvers();
-    activeRun={controller,finished:promise};
+    const steering={};
+    activeRun={controller,finished:promise,steering};
     try {
       return await start({
-        signal:controller.signal,
+        steering,signal:controller.signal,
         authorize:action=>consent.request({action,summary:'Workflow step · '+action,signal:controller.signal}),
         events:e=>broadcast('workflow:event',e)
       });
@@ -4099,6 +4115,7 @@ async function initCore() {
     followUpTimeoutSec: aoCfg.followUpTimeoutSec || 30,
     enabled: !!aoCfg.enabled,
     muted: !!aoCfg.muted,
+    continuous: !!aoCfg.continuous,
     onState: (st) => {
       broadcast('alwayson:state', { ...st, specialist: currentSpecialistMode, specialistLabel: getSpecialist(currentSpecialistMode).label });
       if (st.state === 'listening' || st.state === 'greeting' || st.state === 'idle' || st.state === 'muted' || st.state === 'off') {

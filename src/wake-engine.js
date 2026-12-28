@@ -290,6 +290,7 @@ function createAlwaysOnController({
   followUpTimeoutSec = DEFAULT_FOLLOWUP_TIMEOUT_SEC,
   enabled = false,
   muted = false,
+  continuous = false,
   onState = () => {},
   onGreet = () => {},
   onUtterance = () => {},
@@ -303,7 +304,8 @@ function createAlwaysOnController({
     greeting: String(greeting || DEFAULT_GREETING),
     followUpTimeoutMs: Math.max(5, Number(followUpTimeoutSec) || DEFAULT_FOLLOWUP_TIMEOUT_SEC) * 1000,
     enabled: !!enabled,
-    muted: !!muted
+    muted: !!muted,
+    continuous: !!continuous
   };
   let state = cfg.muted ? 'muted' : (cfg.enabled ? 'idle_wake' : 'off');
   let silenceTimer = null;
@@ -320,6 +322,7 @@ function createAlwaysOnController({
 
   function armSilence() {
     clearSilence();
+    if (cfg.continuous) return;
     silenceTimer = setTimer(() => {
       if (state === 'conversing') {
         setState(cfg.muted ? 'muted' : (cfg.enabled ? 'idle_wake' : 'off'), 'silence_timeout');
@@ -335,6 +338,7 @@ function createAlwaysOnController({
       reason,
       enabled: cfg.enabled,
       muted: cfg.muted,
+      continuous: cfg.continuous,
       listening: state === 'idle_wake' || state === 'conversing',
       conversing: state === 'conversing',
       lastWakeAt,
@@ -456,6 +460,10 @@ function createAlwaysOnController({
         setState(cfg.enabled ? 'idle_wake' : 'off', 'config');
       }
     }
+    if (patch.continuous !== undefined) {
+      cfg.continuous = !!patch.continuous;
+      if (state === 'conversing') armSilence();
+    }
     if (patch.muted !== undefined) setMuted(patch.muted);
     return getStatus();
   }
@@ -465,6 +473,7 @@ function createAlwaysOnController({
       state,
       enabled: cfg.enabled,
       muted: cfg.muted,
+      continuous: cfg.continuous,
       listening: state === 'idle_wake' || state === 'conversing',
       conversing: state === 'conversing',
       sessionActive: isSessionActive(),

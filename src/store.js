@@ -60,6 +60,7 @@ const DEFAULTS = {
     muted: false,
     wakeWords: DEFAULT_WAKE_WORDS.slice(),
     greeting: 'At your service, master.',
+    continuous: false,
     followUpTimeoutSec: 45,
     mouseWiggle: { ...DEFAULT_MOUSE_WIGGLE },
     autoSpecialist: true,
@@ -397,6 +398,7 @@ function createStore({ userData, safeStorage, filename = 'settings.json' }) {
         muted: !!(s.alwaysOn && s.alwaysOn.muted),
         wakeWords: migrateLegacyWakeWords(s.alwaysOn && s.alwaysOn.wakeWords).wakeWords,
         greeting: (s.alwaysOn && s.alwaysOn.greeting) || DEFAULTS.alwaysOn.greeting,
+        continuous: !!(s.alwaysOn && s.alwaysOn.continuous),
         followUpTimeoutSec: Number(s.alwaysOn && s.alwaysOn.followUpTimeoutSec) || 30,
         mouseWiggle: {
           enabled: !(s.alwaysOn && s.alwaysOn.mouseWiggle && s.alwaysOn.mouseWiggle.enabled === false),

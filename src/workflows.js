@@ -110,7 +110,7 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
   }
 
   // Execute bound steps from index; checkpoint after each step.
-  async function execute(runId, workflow, steps, startIndex, { signal, events, authorize } = {}) {
+  async function execute(runId, workflow, steps, startIndex, { signal, events, authorize, steering } = {}) {
     const state = loadState();
     const cp = state[runId] || { runId, workflowId: workflow.id, index: startIndex, results: [], status: 'running', startedAt: now() };
     cp.steps = steps;
@@ -121,6 +121,20 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
         cp.status = 'cancelled'; cp.index = i; cp.updatedAt = now(); state[runId] = cp; saveState(state);
         return { ok: false, cancelled: true, runId, error: 'Cancelled at step ' + (i + 1), results: cp.results };
       }
+      if (steering) steering.edit = edit => {
+        const at=edit.number===undefined ? i+1 : edit.number-1;
+        if (signal?.aborted || at<=i || at>=steps.length) throw Error('Choose a step that has not started yet.');
+        if (steps[at].op==='expect' || steps[at+1]?.op==='expect') throw Error('Leave the verification and its step together.');
+        const next=steps.slice();
+        if (edit.kind==='skip') next.splice(at,1);
+        else next[at]=require('./task-edits').workflowStep(edit.body);
+        validateSteps(next);
+        // Persist this run's changed steps before acknowledging the edit.
+        saveState({...state,[runId]:{...cp,steps:next,index:i,status:'running',updatedAt:now()}});
+        cp.steps=steps=next;
+        emit({type:'edited',runId,index:at,change:edit.kind,total:steps.length});
+        return (edit.kind==='skip'?'Skipped':'Updated')+' step '+(at+1)+' for this run.';
+      };
       const step = steps[i];
       emit({ type: 'step', runId, index: i, op: step.op });
       let res;

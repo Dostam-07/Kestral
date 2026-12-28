@@ -961,6 +961,7 @@ async function loadProviderView() {
       if ($('mw-sens-val')) $('mw-sens-val').textContent = sv + ' / 10';
     }
     if ($('ao-greeting')) $('ao-greeting').value = s.alwaysOn.greeting || 'At your service, master.';
+    if ($('ao-continuous')) $('ao-continuous').checked = !!s.alwaysOn.continuous;
     if ($('ao-timeout')) $('ao-timeout').value = s.alwaysOn.followUpTimeoutSec || 30;
     if ($('ao-auto-spec')) $('ao-auto-spec').checked = s.alwaysOn.autoSpecialist !== false;
     if ($('ao-web-search')) $('ao-web-search').checked = s.alwaysOn.webSearchEnabled !== false;
@@ -1453,6 +1454,7 @@ if ($('ao-save')) {
             sensitivity: $('mw-sensitivity') ? Number($('mw-sensitivity').value) || 5 : 5
           },
           greeting: $('ao-greeting').value.trim() || 'At your service, master.',
+          continuous: $('ao-continuous') ? $('ao-continuous').checked : false,
           followUpTimeoutSec: Math.max(5, Number($('ao-timeout').value) || 30),
           autoSpecialist: $('ao-auto-spec').checked,
           webSearchEnabled: $('ao-web-search').checked

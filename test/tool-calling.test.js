@@ -203,3 +203,36 @@ test('a model cannot volunteer a clipboard read for an unrelated task', async()=
   assert.equal(reads,0);
   assert.equal(r.ok,false);
 });
+
+test('a revised goal drops stale proposed calls and keeps completed tool results exactly once',async()=>{
+  const steering = {};
+  const calls=[];
+  const res=await runToolLoop({
+    text:'Open the project and add a note',steering,
+    toolCall:async ({history})=>{
+      if(history.length===1) return {calls:[{id:'1',name:'open'},{id:'2',name:'old'}]};
+      assert.deepEqual(history.map(h=>h.role),['user','assistant_tool','tool','user']);
+      assert.equal(history[1].calls.length,1);
+      assert.match(history.at(-1).text,/keep the project/i);
+      return {calls:[],text:'Done.'};
+    },
+    execute:async name=>{calls.push(name);steering.adjust('Keep the project but skip the note');return {ok:true};}
+  });
+  assert.ok(res.ok);
+  assert.deepEqual(calls,['open']);
+  assert.equal(steering.adjust,undefined);
+});
+
+test('discard a stale tool proposal when a direction arrives during inference', async()=>{
+  const steering={};
+  let requests=0;
+  const result=await runToolLoop({text:'Open a project',steering,
+    toolCall:async({history})=>{
+      if(++requests===1){steering.adjust('use the archive instead');return {calls:[{name:'old'}]};}
+      assert.match(history.at(-1).text,/archive/);
+      return {text:'Revised',calls:[]};
+    },execute:()=>{throw Error('obsolete action');}
+  });
+  assert.equal(result.text,'Revised');
+  assert.equal(result.steps.length,0);
+});

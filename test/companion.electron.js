@@ -105,6 +105,82 @@ async function run() {
     }
     return;
   }
+  if (process.argv.includes('--continuous')) {
+    const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
+    const tts = require('../src/tts').createTTS();
+    const audio = async (text,name) => {
+      const file=path.join(dir,name+'.wav');
+      const made=await tts.synthesizeWav(text,file,{lang:'en'});
+      assert.ok(made.ok,made.error);
+      return fs.readFileSync(file).toString('base64');
+    };
+    assert.ok((await call('settingsSet({alwaysOn:{continuous:true}})')).ok);
+    const status=async()=>(await js('window.beacon.alwaysOnStatus()')).data;
+    assert.equal((await status()).continuous,true);
+    const waitStatus=async(test,label,ms=90000)=>{
+      for(let i=0;i<ms/100;i++){ const st=await status(); if(test(st)) return st; await sleep(100); }
+      throw Error('Timed out waiting for '+label+': '+JSON.stringify(await status()));
+    };
+    const say = async (text,name) => js('window.beacon.alwaysOnAudio('+JSON.stringify({audioBase64:await audio(text,name),mime:'audio/wav'})+')');
+    const wakeBase=await audio('Hey Kestrel!','continuous-wake');
+    await js('window.beacon.voiceTranscribe('+JSON.stringify({audioBase64:wakeBase,mime:'audio/wav'})+')');
+    const wake=await js('window.beacon.alwaysOnAudio('+JSON.stringify({audioBase64:wakeBase,mime:'audio/wav'})+')');
+    assert.equal(wake.data.action,'woke',JSON.stringify(wake));
+    await waitStatus(st=>st.state==='conversing','greeting');
+    const first=await say('What time is it right now?','continuous-first');
+    console.log('continuous first',first.data?.action,first.data?.transcript);
+    assert.equal(first.data.action,'follow_up');
+    let reply='';
+    for(let i=0;i<900;i++){ reply=await js("miniThread.lastElementChild?.textContent||''"); if(/\d+:\d\d/.test(reply)) break; await sleep(100); }
+    assert.match(reply,/\d+:\d\d/,'first voice command answered');
+    await waitStatus(st=>st.state==='conversing','listening after first reply');
+    const second=await say('17 plus 5','continuous-second');
+    console.log('continuous second',second.data?.action,second.data?.transcript);
+    assert.equal(second.data.action,'follow_up');
+    for(let i=0;i<900;i++){ reply=await js("miniThread.lastElementChild?.textContent||''"); if(/22/.test(reply)) break; await sleep(100); }
+    assert.match(reply,/22/,'second voice command ran without the wake word');
+    await waitStatus(st=>st.state==='conversing','listening after second reply');
+    const editAudio=await audio('change step 2 to wait 1 second','continuous-edit');
+    const wf=await call("workflowsSave({name:'Voice edit',steps:[{op:'wait',ms:20000},{op:'wait',ms:4000},{op:'wait',ms:400}]})");
+    const run=call('workflowsRun({id:'+JSON.stringify(wf.data.id)+'})');
+    await sleep(350);
+    const edit=await js('window.beacon.alwaysOnAudio('+JSON.stringify({audioBase64:editAudio,mime:'audio/wav'})+')');
+    console.log('continuous edit',edit.data?.action,edit.data?.transcript);
+    assert.equal(edit.data.action,'follow_up');
+    const out=(await run).data;
+    assert.ok(out.ok,out.error);
+    const checkpoint=(await call('workflowsState('+JSON.stringify(out.runId)+')')).data;
+    assert.deepEqual(checkpoint.steps.map(step=>step.ms),[20000,1000,400]);
+    assert.equal(checkpoint.results.length,3);
+    const template=(await call('workflowsList()')).data.find(s=>s.id===wf.data.id);
+    assert.deepEqual(template.steps.map(step=>step.ms),[20000,4000,400]);
+    await sleep(600);
+    const after=await status();
+    assert.equal(after.state,'conversing');
+    assert.equal(after.continuous,true);
+    console.log('Continuous voice follow-ups and spoken mid-task edit passed.');
+    return;
+  }
+  if (process.argv.includes('--revise')) {
+    const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
+    const wf=await call("workflowsSave({name:'Edit test',steps:[{op:'wait',ms:20},{op:'wait',ms:2600},{op:'wait',ms:6000},{op:'wait',ms:7000},{op:'wait',ms:30}]})");
+    const run=call('workflowsRun({id:'+JSON.stringify(wf.data.id)+'})');
+    await sleep(500);
+    assert.equal((await ask('change step 1 to wait 2 seconds')).data.ok,false);
+    const edit=await ask('change step 3 to wait 1 second');
+    assert.equal(edit.data.ok,true,edit.data.text);
+    assert.equal((await ask('स्टेप 4 छोड़ो')).data.ok,true);
+    assert.equal((await ask('change step 5 to send email')).data.ok,false);
+    const out=(await run).data;
+    assert.ok(out.ok);
+    const checkpoint=(await call('workflowsState('+JSON.stringify(out.runId)+')')).data;
+    assert.deepEqual(checkpoint.steps.map(step=>step.ms),[20,2600,1000,30]);
+    assert.equal(checkpoint.results.length,4);
+    const template=(await call('workflowsList()')).data.find(s=>s.id===wf.data.id);
+    assert.deepEqual(template.steps.map(step=>step.ms),[20,2600,6000,7000,30]);
+    console.log('Edited and skipped future steps in place, preserved prior work, checkpoint and template.');
+    return;
+  }
   if (process.argv.includes('--stop-run')) {
     const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
     const wf=await call("workflowsSave({name:'Stop test',steps:[{op:'wait',ms:1800},{op:'wait',ms:20}]})");

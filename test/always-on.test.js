@@ -175,6 +175,42 @@ test('always-on controller: wake -> greeting -> follow-ups -> silence timeout / 
   assert.equal(mutedRes.audioAllowedOut, false);
 });
 
+test('continuous voice session keeps listening across commands without an idle timeout', () => {
+  const timers = [];
+  const utterances = [];
+  const ao = createAlwaysOnController({
+    enabled: true, continuous: true, followUpTimeoutSec: 5,
+    onUtterance: (u) => utterances.push(u),
+    setTimer: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t; },
+    clearTimer: (t) => { if (t) t.cleared = true; }
+  });
+  ao.activate('wake');
+  ao.onGreetingFinished();
+  assert.equal(ao.getStatus().state, 'conversing');
+  assert.equal(ao.getStatus().continuous, true);
+  assert.equal(timers.length, 0, 'continuous mode must not arm a silence timeout');
+  const first = ao.handleTranscript('17 plus 5');
+  assert.equal(first.action, 'follow_up');
+  ao.onReplyStarted();
+  ao.onReplyFinished();
+  assert.equal(ao.getStatus().state, 'conversing');
+  const second = ao.handleTranscript('what time is it');
+  assert.equal(second.action, 'follow_up');
+  ao.onReplyFinished();
+  assert.equal(ao.getStatus().state, 'conversing');
+  assert.equal(timers.length, 0);
+  assert.deepEqual(utterances.map((u) => u.text), ['17 plus 5', 'what time is it']);
+  const bye = ao.handleTranscript('goodbye');
+  assert.equal(bye.action, 'goodbye');
+  assert.equal(ao.getStatus().state, 'idle_wake');
+  ao.activate('nudge');
+  ao.handleTranscript('17 plus 5');
+  ao.onReplyFinished();
+  ao.updateConfig({ continuous: false });
+  assert.equal(ao.getStatus().state, 'conversing');
+  assert.equal(timers.at(-1).ms, 5000, 'turning continuous off restores the silence timeout');
+});
+
 test('global mouse wiggle detector respects reversals, button-held, fullscreen, sensitivity, and off switch', () => {
   let btnDown = false;
   let fsActive = false;

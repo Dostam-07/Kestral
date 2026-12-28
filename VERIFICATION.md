@@ -1,6 +1,6 @@
 # Kestrel verification report
 
-**Windows x64** · Electron 45.8.2 · Kestrel 1.0.0 · schema 4. **383/383 Node tests** passed without skips. **46/46 Electron UI and IPC checks** passed. This release was tested on Windows. The macOS and Linux columns remain UNTESTED for this version. Earlier CI results at 8a54da9 are historical.
+**Windows x64** · Electron 45.8.2 · Kestrel 1.0.0 · schema 4. **387/387 Node tests** passed without skips. **46/46 Electron UI and IPC checks** passed. This release was tested on Windows. The macOS and Linux columns remain UNTESTED for this version. Earlier CI results at 8a54da9 are historical.
 
 The [reference audit and priority list](PRIORITIES.md) records the original comparison and the [desktop update](PRIORITIES.md#desktop-assistant-update). The package contains the runtime through `7e3dff1`.
 
@@ -112,14 +112,16 @@ T0 uses rules and the OS. T1 adds local recognition or speech. T2 uses an LLM, e
 | Multilingual daily brief | T0 | Yes | Yes | App · counts shown in Today. Unit · English, Hindi, Hinglish | UNTESTED | UNTESTED |
 | First-run guide, preview, replay, Skip and Settings | T0 | Yes | Yes | App · chose Person, reloaded and changed back to Rope | UNTESTED | UNTESTED |
 | Hover × beside an annotation | T0 | Yes | Yes | App · dismissed without moving focus or clicking underlying target. Unit · display edges and offsets | UNTESTED | UNTESTED |
-| Accessible button invocation without pointer movement | T0 | Yes | Yes | App · Windows UI Automation invoked Share once after Hindi follow-up. Stale target rejected. Physical input can be needed elsewhere | UNTESTED | UNTESTED |
+| Accessible button invocation without pointer movement | T0 | Yes | Yes | App · Windows UI Automation invoked Share once after Hindi follow-up in Independent pointer mode with the pointer unchanged (--cursor). Unsupported mouse actions refused. Physical input can be needed elsewhere | UNTESTED | UNTESTED |
 | Action speed | T0 | Yes | Yes | App · saved Deliberate. Unit · action delays and cancellation | UNTESTED | UNTESTED |
 | Apply custom instructions in model chat | T2 | Local model | Local model | App · saved and cleared preferences. Unit · prompt inclusion and exclusions. Model adherence UNTESTED | UNTESTED | UNTESTED |
-| Interrupt one model response with a new command | T2 | Local model | Local model | App · interrupted a local model with arithmetic and got 22. Arbitrary in-place task edits unsupported | UNTESTED | UNTESTED |
+| Interrupt one model response with a new command | T2 | Local model | Local model | App · interrupted a local model with arithmetic and got 22. Unit · revised goal kept completed results once and dropped stale proposed calls | UNTESTED | UNTESTED |
 | Assistant, navigation and settings | T0 | Yes | Yes | App · 17 views, six categories, eight groups, voice drawer, shortcut collision and recovery | UNTESTED | UNTESTED |
 | Guide only and screen mark controls | T0 | Yes | Yes | App · synchronized across three renderers, Clear marks and typed dismissal | UNTESTED | UNTESTED |
 | Named annotation and follow-up click via accessible text | T0 | Yes | Yes | App · inert note, moved target rejected, Hindi follow-up activated Share once. OCR fallback belongs to T1 | UNTESTED | UNTESTED |
 | Redirect a saved workflow by text | T0 | Yes | Yes | App · English, Hindi and Hinglish replaced a waiting run. No subsequent steps completed | UNTESTED | UNTESTED |
+| Edit a running workflow or task in place | T0 | Yes | Yes | App · --revise changed future steps, skipped one and rejected invalid edits. --continuous spoke “change step 2 to wait 1 second” mid-task; checkpoint and template matched expectations | UNTESTED | UNTESTED |
+| Continuous voice follow-ups | T0 | Yes | Yes | App · --continuous enabled Continuous voice, ran two commands after one wake without the wake phrase, and returned to listening after replies | UNTESTED | UNTESTED |
 | Diary, draft, overview, knowledge map | T0 | Yes | Yes | App · diary save. Overview and map UI UNTESTED | UNTESTED | UNTESTED |
 | Speaking coach transcript metrics and trends | T0 | Yes | Yes | App · local score. Trends UI UNTESTED | UNTESTED | UNTESTED |
 | Tour, local feedback outbox, autostart | T0 | Yes | Yes | App · tour status. Autostart and feedback delivery UNTESTED. Outbox stays local | UNTESTED | UNTESTED |
