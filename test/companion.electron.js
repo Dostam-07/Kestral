@@ -160,6 +160,23 @@ async function run() {
     win.destroy();
     return;
   }
+  if (process.argv.includes('--corners')) {
+    for (const pos of ['tl','tr','bl','br','island','dock']) {
+      await js(pos==='dock'?'window.beacon.dockToNotch(true)':"window.beacon.setCorner('"+pos+"')");
+      await sleep(250);
+      const prompt=ask('close Chrome');
+      for(let i=0;i<50 && !await js('!!activeConsentId');i++) await sleep(100);
+      const rect=await js("(()=>{const r=document.getElementById('consent-deny').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
+      const frame=orb.getBounds();
+      const area=require('electron').screen.getDisplayMatching(frame).bounds;
+      await js("window.beacon.chatSend({text:'nahi',source:'voice'})");
+      assert.equal((await prompt).data.ok,false);
+      console.log('denied',pos,rect);
+      assert.ok(rect.w>0 && rect.h>0 && frame.x+rect.x>=area.x && frame.y+rect.y>=area.y &&
+        frame.x+rect.x+rect.w<=area.x+area.width && frame.y+rect.y+rect.h<=area.y+area.height);
+    }
+    return;
+  }
   if (process.argv.includes('--safety')) {
     app.setAccessibilitySupportEnabled(true);
     const win = new BrowserWindow({frame:false,width:480,height:260,alwaysOnTop:true});

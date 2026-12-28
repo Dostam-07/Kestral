@@ -1442,8 +1442,8 @@ const liveVoiceDash = (typeof LiveVoice !== 'undefined' && $('lv-start')) ? Live
       const rows = (snap.transcripts || []).map((t) => {
         const div = document.createElement('div');
         div.className = 'lv-line ' + (t.role || 'assistant');
-        const prefix = t.role === 'user' ? 'You: ' : (t.role === 'system' ? 'Action: ' : 'Kestrel: ');
-        div.textContent = prefix + t.text;
+        div.textContent = LiveVoice.line(t);
+        div.dataset.answerSource = t.role==='assistant'?'AI':t.role==='system'?'local':'';
         return div;
       });
       box.replaceChildren(...rows);

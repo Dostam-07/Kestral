@@ -796,7 +796,7 @@ const liveVoice = (typeof LiveVoice !== 'undefined') ? LiveVoice.create(beacon, 
   onBeforeMicStart: () => { if (typeof stopWakeMic === 'function') stopWakeMic(); },
   onState: (snap) => {
     if (liveDot) liveDot.className = 'listen-dot ' + snap.state;
-    if (liveStateEl) liveStateEl.textContent = (LIVE_LABELS[snap.state] || snap.state) + (snap.muted ? ' (muted)' : '');
+    if (liveStateEl) liveStateEl.textContent = (LIVE_LABELS[snap.state] || snap.state) + (snap.active && snap.provider ? ' · '+snap.provider : '') + (snap.muted ? ' (muted)' : '');
     if (liveToggleBtn) {
       liveToggleBtn.textContent = snap.active ? 'End' : 'Live';
       liveToggleBtn.classList.toggle('muted', snap.active);
@@ -815,7 +815,7 @@ const liveVoice = (typeof LiveVoice !== 'undefined') ? LiveVoice.create(beacon, 
       const last = snap.transcripts && snap.transcripts[snap.transcripts.length - 1];
       const msg = (snap.state === 'fallback' || snap.state === 'error')
         ? snap.reason
-        : (last ? ((last.role === 'user' ? 'You: ' : '') + last.text) : (snap.reason || ''));
+        : (last ? LiveVoice.line(last) : (snap.reason || ''));
       liveTranscriptEl.textContent = msg || '';
       liveTranscriptEl.classList.toggle('hidden', !msg);
     }

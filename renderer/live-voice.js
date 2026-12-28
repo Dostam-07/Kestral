@@ -378,5 +378,9 @@
     return { start, stop, setMuted, interrupt, snapshot, destroy, isActive: () => active, isMuted: () => muted };
   }
 
-  root.LiveVoice = { create, resampleToPcm16, parseSampleRate, int16FromBase64, base64FromInt16 };
+  function line(t) {
+    const source = t.role==='user'?'You':t.role==='system'?'local':'AI';
+    return source+' · '+t.text;
+  }
+  root.LiveVoice = { line, create, resampleToPcm16, parseSampleRate, int16FromBase64, base64FromInt16 };
 })(typeof window !== 'undefined' ? window : globalThis);
