@@ -100,3 +100,12 @@ test('LiveVoice resamples PCM16 to provider sample rate and parses audio mime ra
   // Regression BUG-019: malformed base64 returns empty Int16Array instead of throwing.
   assert.equal(LiveVoice.int16FromBase64('!!!not-valid-base64!!!').length, 0);
 });
+
+test('local-only changes stop an established live connection before the next audio frame',async()=>{
+  const settings={providers:{gemini:{apiKey:'local-test-key'}}};
+  const rv=createRealtimeVoice({getSettings:()=>settings,WebSocketImpl:FakeWS});
+  await rv.connect();
+  settings.modelMode='local_only';
+  assert.equal(rv.sendAudioPcm16('AA==',16000).ok,false);
+  assert.equal(rv.status().connected,false);
+});

@@ -1564,6 +1564,9 @@ function registerIpc() {
         syncPointerGuard();
       }
     }
+    if (patch?.modelMode==='local_only' || patch?.examMode || patch?.voice?.enabled===false) {
+      realtimeVoice?.disconnect('local_only');
+    }
     if (patch && (patch.provider || patch.modelMode || patch.manualProvider || patch.manualModel)) health.reset();
     broadcast('settings:changed', store.publicSettings());
     return store.publicSettings();
@@ -3591,7 +3594,7 @@ async function initCore() {
     platformAdapter,
     hands,
     consent,
-    discoverApps: getInstalledAppsCached, refreshApps: appInventory.refresh,
+    discoverApps: () => getInstalledAppsCached(), refreshApps: appInventory.refresh,
     shellOpenUrl: (u) => shell.openExternal(u),
     shellOpenPath: (p) => shell.openPath(p),
     specialFolders: {

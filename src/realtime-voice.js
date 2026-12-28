@@ -335,7 +335,13 @@ function createRealtimeVoice({
     });
   }
 
+  function enforcePrivacy() {
+    if (!ws) return;
+    const cfg=getSettings();
+    if (cfg.modelMode==='local_only' || cfg.examMode || cfg.voice?.enabled===false) disconnect('local_only');
+  }
   function sendAudioPcm16(base64Pcm, sampleRate = 16000) {
+    enforcePrivacy();
     if (!ws || state !== 'connected') return { ok: false, fallback: true, error: 'Not connected to cloud realtime; use local Whisper.' };
     const payload = activeProvider === 'gemini-live'
       ? buildGeminiAudioChunk(base64Pcm, sampleRate)
@@ -345,6 +351,7 @@ function createRealtimeVoice({
   }
 
   function sendText(text) {
+    enforcePrivacy();
     if (!ws || state !== 'connected') return { ok: false, error: 'Not connected.' };
     const t = String(text || '').trim();
     if (!t) return { ok: false, error: 'Empty text.' };

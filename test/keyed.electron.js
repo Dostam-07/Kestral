@@ -72,6 +72,16 @@ async function run(){
   assert.match(blocked.error,/private window/i);
   assert.equal(calls,beforePrivate);
   privateWindow.destroy();
+  const call=expr=>dashboard.webContents.executeJavaScript('window.kestrel.'+expr);
+  const beforeMode=calls;
+  await call("settingsSet({modelMode:'local_only'})");
+  const live=await call("realtimeConnect({preferred:'gemini-live'})");
+  assert.equal(live.data?.provider,'local-whisper');
+  const arithmetic=await orb.webContents.executeJavaScript("window.beacon.chatSend({text:'17 plus 5'})");
+  assert.equal(arithmetic.data?.text,'22');
+  assert.equal(calls,beforeMode);
+  console.log('Local-only mode forced local speech and no inference for arithmetic.');
+  await call("settingsSet({modelMode:'auto'})");
   dashboard.close(); await sleep(400);
   assert.ok(dashboard.isDestroyed());
   const send=text=>orb.webContents.executeJavaScript('send('+JSON.stringify(text)+').then(()=>({badge:miniThread.lastElementChild.dataset.answerSource,text:miniThread.lastElementChild.textContent}))');
