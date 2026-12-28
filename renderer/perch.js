@@ -972,8 +972,11 @@ function startPrompt() {
     const end = script.scrollHeight;
     if (tpPos >= end) { stopPrompt(); return; }
     script.style.transform = 'translateY(' + (-tpPos) + 'px)' + ($('tp-mirror').checked ? ' scaleX(-1)' : '');
+    $('tp-seek').max = Math.max(0,end-1);
+    $('tp-seek').value = Math.floor(tpPos);
     const status = Math.floor(100*tpPos/end) + '% · ' + speed + ' px/s' +
       (tpPaused ? ' · Paused' : mic ? (moving ? ' · Mic active' : ' · Listening') : '');
+    $('tp-seek').setAttribute('aria-valuetext',Math.floor(tpPos)+' of '+end+' pixels');
     if ($('tp-progress').textContent !== status) $('tp-progress').textContent = status;
     tpRaf = requestAnimationFrame(step);
   };
@@ -1254,6 +1257,8 @@ function wire() {
   });
   $('tp-voice').addEventListener('change',syncMeter);
   $('tp-pause').addEventListener('click',()=>setPromptPaused(!tpPaused));
+  $('tp-seek').oninput=()=>{tpPos=Number($('tp-seek').value);};
+  $('tp-contrast').onchange=()=>$('tp-stage').classList.toggle('high-contrast',$('tp-contrast').checked);
   $('tp-reset').addEventListener('click',()=>{tpPos=0;});
   $('tp-protect').addEventListener('change',()=>{
     if (tpPlaying) window.perch.teleprompterProtection($('tp-protect').checked).catch(()=>{});

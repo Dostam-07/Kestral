@@ -284,3 +284,6 @@ details.action summary { cursor: pointer; }
 
 #pill[data-capture="active"] { box-shadow:inset 0 -4px #ff505c; }
 #pill[data-capture="paused"] { box-shadow:inset 0 -4px #ffba4a; }
+.tp-stage.high-contrast {color:white;background:black;border:2px solid white}
+.tp-stage.high-contrast .tp-text {color:white;font-weight:600}
+#tp-seek {min-width:100px;flex:1;accent-color:var(--accent)}

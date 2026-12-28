@@ -145,6 +145,10 @@ async function run() {
     await runScript("$('tp-reset').click(); $('tp-font').value=42; $('tp-speed').value=90; true");
     await sleep(200);
     assert.equal(await runScript('tpPos'),0);
+    await runScript("$('tp-seek').value=75;$('tp-seek').dispatchEvent(new Event('input'));$('tp-contrast').click();true");
+    await sleep(200);
+    assert.equal(await runScript('tpPos'),75);
+    assert.equal(await runScript("getComputedStyle($('tp-stage')).backgroundColor"),'rgb(0, 0, 0)');
     assert.equal(await runScript("$('tp-text').style.fontSize"),'42px');
     await runScript("$('tp-pause').click(); $('tp-voice').click();true");
     for(let n=0;n<40 && !await runScript('!!tpMeter');n++) await sleep(150);
