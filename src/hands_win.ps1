@@ -140,6 +140,13 @@ function IsExtendedVk([byte]$vk) {
 }
 
 try {
+  if ($op.expectedField) {
+    Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+    $focus = [System.Windows.Automation.AutomationElement]::FocusedElement
+    if (!$focus -or $focus.Current.IsPassword -or ($focus.GetRuntimeId() -join ',') -ne $op.expectedField) {
+      throw 'The approved field changed. Nothing sent.'
+    }
+  }
   if ($op.expectedHwnd -and [WinHands]::GetForegroundWindow().ToInt64() -ne [long]$op.expectedHwnd) {
     throw "The target window changed before input."
   }

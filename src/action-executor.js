@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { matchInstalledApp } = require('./app-discovery');
+const { fieldIdentity } = require('./sensitive');
 const { matchLabels } = require('./labels');
 
 const BROWSER_PROC_RE = /\b(chrome|chromium|msedge|edge|firefox|brave|opera|vivaldi|arc|safari)\b/i;
@@ -663,6 +664,14 @@ function createActionExecutor({
     if (inChatApp && !isMailApp && /[\r\n\t]/.test(body)) {
       return {ok:false,verified:false,draft:body,error:'I kept the draft. Typing line breaks or tabs here could send extra messages or move focus.'};
     }
+    const readField = async () => platformAdapter?.getFocusedControl?.().catch(()=>null);
+    const initial = inChatApp ? await readField() : null;
+    const sameField = async (checkDraft=false) => {
+      if (!platformAdapter?.getFocusedControl) return true;
+      const current = await readField();
+      return !!fieldIdentity(initial) && fieldIdentity(current) === fieldIdentity(initial)
+        && (!checkDraft || initial.value === current.value);
+    };
     const summary = 'Send “' + body.slice(0, 120) + '” in the current chat or draft for ' + to + '? Check the recipient in ' + (fg?.title || 'the target window') + ' first.';
     const perm = await requestPermission('send_message', summary, {
       detail: 'Draft to ' + to + ': ' + body.slice(0, 400),
@@ -685,10 +694,10 @@ function createActionExecutor({
     // Type the message into the focused chat/mail window, then send it.
     // Approval was just granted, so do not ask a second time for these keystrokes.
     const windowTitle = fg.title || appContext;
-    if (!(await ensureFront(fg, epoch))) {
+    if (!(await ensureFront(fg, epoch)) || !(await sameField(true)) || isStopped(epoch)) {
       return { ok: false, verified: false, recipient: to, draft: body, error: 'I could not bring ' + windowTitle + ' back to the front, so nothing was typed or sent.' };
     }
-    const typed = await runHandsOp({ op: 'keys.text', text: body }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
+    const typed = await runHandsOp({ op: 'keys.text', text: body, expectedField:initial?.runtimeId }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
     if (!typed || !typed.ok) return { ok: false, verified: false, recipient: to, draft: body, error: (typed && (typed.error || 'Could not type the message.')) || 'Could not type the message.' };
     await sleep(250);
     // Mail: Ctrl+Enter (Cmd+Enter on macOS) sends. A mail is only called sent when
@@ -697,10 +706,10 @@ function createActionExecutor({
       const keys = platform === 'darwin' ? ['cmd', 'enter'] : ['ctrl', 'enter'];
       const chordLabel = platform === 'darwin' ? 'Cmd+Enter' : 'Ctrl+Enter';
       // The prompt can take focus while the text is typed; aim the send keys again.
-      if (!(await ensureFront(fg, epoch))) {
+      if (!(await ensureFront(fg, epoch)) || !(await sameField()) || isStopped(epoch)) {
         return { ok: false, verified: false, recipient: to, draft: body, error: 'I typed the mail, but ' + windowTitle + ' went to the background before I could send it. Nothing was sent.' };
       }
-      const sent = await runHandsOp({ op: 'keys.chord', keys }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
+      const sent = await runHandsOp({ op: 'keys.chord', keys, expectedField:initial?.runtimeId }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
       if (!sent || !sent.ok) return { ok: false, verified: false, recipient: to, draft: body, error: (sent && (sent.error || ('Could not press ' + chordLabel + ' to send.'))) || ('Could not press ' + chordLabel + ' to send.') };
       if (await waitForComposeWindowGone(fg, epoch)) {
         return { ok: true, verified: true, recipient: to, draft: body, app: windowTitle, message: 'Sent the message to ' + to + ' via ' + windowTitle + ' (compose window closed).' };
@@ -711,10 +720,10 @@ function createActionExecutor({
       };
     }
     const beforeHash = typeof captureHash === 'function' ? await captureHash().catch(() => null) : null;
-    if (!(await ensureFront(fg, epoch))) {
+    if (!(await ensureFront(fg, epoch)) || !(await sameField()) || isStopped(epoch)) {
       return {ok:false,verified:false,recipient:to,draft:body,error:'The conversation changed. I did not press Send.'};
     }
-    const sent = await runHandsOp({ op: 'keys.press', key: 'enter' }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
+    const sent = await runHandsOp({ op: 'keys.press', key: 'enter', expectedField:initial?.runtimeId }, { target: windowTitle, targetWindowTitle: windowTitle, targetHwnd:fg.hwnd, signal, preApproved: true });
     if (!sent || !sent.ok) return { ok: false, verified: false, recipient: to, draft: body, error: (sent && (sent.error || 'Could not press Enter to send.')) || 'Could not press Enter to send.' };
     await sleep(400);
     const changed = await screenChanged(beforeHash);

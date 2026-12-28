@@ -11,7 +11,7 @@ const { spawn } = require('child_process');
 const { createPlatformAdapter } = require('./platform');
 const { needsApproval } = require('./consent');
 const { scanSecrets } = require('./secrets');
-const { isPasswordElement } = require('./sensitive');
+const { fieldIdentity, isPasswordElement } = require('./sensitive');
 
 const ALLOWED_OPS = new Set([
   'keys.chord', 'keys.text', 'keys.slow', 'keys.press', 'keys.copy',
@@ -299,10 +299,14 @@ function createHands({
         return { ok: false, refused: true, reason: 'focus_lost', error: 'The target window changed. Please try again.' };
       }
       targetWindowTitle = front?.title || targetWindowTitle;
-      if (click && !targetElement && adapter.getControls) {
-        const { controls = [] } = await adapter.getControls({ max: 240 });
-        targetElement = controls.filter(c => c.x <= op.x && c.y <= op.y && c.x+c.width > op.x && c.y+c.height > op.y)
+      if (click && adapter.getControls) {
+        const { controls = [] } = await adapter.getControls({ hwnd:front?.hwnd || 0, max: 400 });
+        const live = controls.filter(c => c.x <= op.x && c.y <= op.y && c.x+c.width > op.x && c.y+c.height > op.y)
           .sort((a,b) => a.width*a.height - b.width*b.height)[0];
+        if (live?.name && targetElement?.name && live.name !== targetElement.name) {
+          return {ok:false,refused:true,reason:'target_changed',error:'The visible control changed. No click sent.'};
+        }
+        targetElement = live?.name ? live : targetElement || live;
         if (targetElement && isPasswordElement(targetElement)) return { ok: false, refused: true, reason: 'password_field', error: 'Cannot click a password field.' };
       }
       if (platform === 'win32' && click && front?.hwnd) {
@@ -313,6 +317,10 @@ function createHands({
       if (targetWindowTitle) detailParts.push('Target window: ' + targetWindowTitle);
       if (unverifiableFocus) detailParts.push('WARNING: could not verify focused input is not a password field.');
       const targetName = String(op.target || op.targetName || op.accessibleName || target || (targetElement && (targetElement.name || targetElement.label)) || '');
+      const checkField = !click && sensitiveKey && adapter.getFocusedControl &&
+        needsApproval(op.op,{payload:op,focusedApp:front?.process,targetWindowTitle});
+      const beforeField = checkField ? await adapter.getFocusedControl() : null;
+      if (generation !== killCount || signal?.aborted) return {ok:false,refused:true,error:'Stopped.'};
       const approval = await consent.request({
         action: op.op,
         summary: (embeddedEnter ? 'Type with Enter (may send a message). ' : '') + summarizeOp(click ? { ...op, target: targetElement?.name || targetName } : op),
@@ -326,6 +334,14 @@ function createHands({
         signal
       });
       if (front && approval.allowed && !approval.auto) {
+        if (checkField) {
+          const field = await adapter.getFocusedControl();
+          if (!fieldIdentity(beforeField) || fieldIdentity(field) !== fieldIdentity(beforeField) ||
+              field.value !== beforeField.value) {
+            return {ok:false,refused:true,reason:'focus_lost',error:'The focused field or draft changed. Nothing sent.'};
+          }
+          op.expectedField = beforeField.runtimeId;
+        }
         const after = await foreground();
         if (!after || after.hwnd !== front.hwnd || after.title !== front.title) {
           return { ok: false, refused: true, reason: 'focus_lost', error: 'The window changed during approval. Nothing sent.' };

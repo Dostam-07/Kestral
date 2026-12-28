@@ -44,4 +44,8 @@ function isPasswordElement(el) {
   return PASSWORD_CONTROL_RE.test(hint);
 }
 
-module.exports = { checkSensitiveScreen, isPasswordElement, SENSITIVE_PROCESS_RE, SENSITIVE_TITLE_RE, PASSWORD_CONTROL_RE };
+function fieldIdentity(field) {
+  if (!field?.ok || isPasswordElement(field)) return '';
+  return JSON.stringify([field.runtimeId,field.type,field.automationId,field.name]);
+}
+module.exports = { fieldIdentity, checkSensitiveScreen, isPasswordElement, SENSITIVE_PROCESS_RE, SENSITIVE_TITLE_RE, PASSWORD_CONTROL_RE };

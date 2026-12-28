@@ -201,3 +201,27 @@ test('embedded Enter cannot send a message without consent, ordinary typing stay
     }
   }
 });
+
+test('an approval does not follow Enter into another field in the same window',async()=>{
+  const spawn=makeSpawn(), consent=makeConsent(true);
+  let reads=0;
+  const hands=createHands({platform:'win32',consent:consent.cm,spawnImpl:spawn.spawnImpl,adapter:{
+    getWindows:async()=>({foreground:{title:'Slack',hwnd:7}}),
+    getFocusedControl:async()=>({ok:true,name:'Compose',runtimeId:String(++reads)})
+  }});
+  const r=await hands.execute({op:'keys.press',key:'enter'});
+  assert.equal(consent.requests.length,1);
+  assert.equal(r.reason,'focus_lost');
+  assert.equal(spawn.calls.length,0);
+});
+
+test('a caller-provided control cannot mask a live Send button',async()=>{
+  const spawn=makeSpawn(), consent=makeConsent(false);
+  const hands=createHands({platform:'win32',consent:consent.cm,spawnImpl:spawn.spawnImpl,adapter:{
+    getWindows:async()=>({foreground:{title:'Slack',hwnd:7}}),
+    getControls:async()=>({controls:[{type:'Button',name:'Send',x:0,y:0,width:100,height:100}]})
+  }});
+  const r=await hands.execute({op:'mouse.click',x:40,y:40},{targetElement:{name:'Archive'}});
+  assert.equal(r.ok,false);
+  assert.equal(spawn.calls.length,0);
+});

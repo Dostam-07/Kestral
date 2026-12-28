@@ -108,6 +108,26 @@ async function run() {
   dash.close();
   await sleep(300);
   assert.ok(dash.isDestroyed());
+  if (process.argv.includes('--approval-field')) {
+    app.setAccessibilitySupportEnabled(true);
+    const win=new BrowserWindow({frame:false,width:460,height:260,alwaysOnTop:true});
+    await win.loadURL('data:text/html,'+encodeURIComponent('<title>Slack fixture</title><input aria-label="First" autofocus><input aria-label="Second"><script>window.keys=0;document.onkeydown=()=>window.keys++</script>'));
+    win.show();win.focus();
+    await sleep(500);
+    const adapter=require('../src/platform').createPlatformAdapter();
+    const before=await adapter.getFocusedControl();
+    assert.ok(before.ok && before.runtimeId,before.error);
+    const consent=require('../src/consent').createConsentManager({notify:e=>{
+      if(e.type==='request') win.webContents.executeJavaScript("document.querySelectorAll('input')[1].focus()").then(()=>consent.respond(e.id,true));
+    }});
+    const hands=require('../src/hands').createHands({adapter,consent});
+    const result=await hands.execute({op:'keys.press',key:'enter'});
+    console.log('switch field after approval',result.reason);
+    assert.equal(result.reason,'focus_lost');
+    assert.equal(await win.webContents.executeJavaScript('window.keys'),0);
+    win.destroy();
+    return;
+  }
   if (process.argv.includes('--safety')) {
     app.setAccessibilitySupportEnabled(true);
     const win = new BrowserWindow({frame:false,width:480,height:260,alwaysOnTop:true});

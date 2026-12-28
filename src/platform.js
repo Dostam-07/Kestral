@@ -521,7 +521,7 @@ function createPlatformAdapter({
         '  $t = ([string]$c.ControlType.ProgrammaticName).Replace("ControlType.", "")',
         '  $n = if ($c.IsPassword) { "[password field]" } else { [string]$c.Name }',
         '  $val = ""; if (-not $c.IsPassword) { try { $vp = $el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern); $val = [string]$vp.Current.Value } catch {} }',
-        '  @{ ok=$true; type=$t; name=$n.Substring(0, [Math]::Min(100, $n.Length)); automationId=[string]$c.AutomationId; isPassword=[bool]$c.IsPassword; value=$val; windowTitle="" } | ConvertTo-Json -Compress',
+        '  @{ ok=$true; runtimeId=($el.GetRuntimeId() -join ","); type=$t; name=$n.Substring(0, [Math]::Min(100, $n.Length)); automationId=[string]$c.AutomationId; isPassword=[bool]$c.IsPassword; value=$val; windowTitle="" } | ConvertTo-Json -Compress',
         '} catch { @{ ok=$false; error=[string]$_.Exception.Message } | ConvertTo-Json -Compress }'
       ].join('; ');
       const r = await runCmd(winPowerShellExe(), ['-NoProfile', '-NonInteractive', '-Command', ps], { spawnImpl, timeoutMs: 5000 });
