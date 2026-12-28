@@ -81,6 +81,9 @@ kestrel.on('locale:changed', (payload) => {
 });
 
 // --- kill switch ---
+function showLock(locked) { $('rail-unlock').classList.toggle('hidden', !locked); }
+kestrel.on('kill:locked', showLock);
+$('rail-unlock').addEventListener('click', () => kestrel.resetKillSwitch());
 $('rail-kill').addEventListener('click', async () => {
   await kestrel.killSwitch('rail_button');
   say('chat-status', tr('chat.killed', 'Kill switch triggered. Active tasks, automation, and speech stopped.'));
@@ -1606,6 +1609,7 @@ if (analyzeDrop) {
   try { const loc = await unwrap(kestrel.localeGet()); if (loc && loc.dict) applyLocale(loc.dict, loc.lang); } catch { /* ignore */ }
   try {
     const st = await unwrap(kestrel.status());
+    showLock(st.killed);
     $('app-version').textContent = st.version;
     const select=$('assist-key');
     const display=key=>key.replace('CommandOrControl',st.platform==='darwin'?'⌘':'Ctrl').replace('Return','↵').replaceAll('+',' ');

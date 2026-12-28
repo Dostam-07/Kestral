@@ -78,7 +78,13 @@ async function runE2E({ dashboard, beacon, getMarksWin, getPerchWin, app, readCl
   const ks = await js(`window.kestrel.killSwitch('e2e')`);
   const stAfter = await js('window.kestrel.status()');
   check('kill switch halts automation until reset', ks.ok && stAfter.data.killed === true, String(stAfter.data && stAfter.data.killed));
-  await js('window.kestrel.resetKillSwitch()');
+  const unlocked = await js(`(async () => {
+    const button = document.getElementById('rail-unlock');
+    if (!button.getClientRects().length) return false;
+    button.click();
+    return !(await window.kestrel.status()).data.killed && !button.getClientRects().length;
+  })()`);
+  check('Dashboard unlocks future actions after a stop', unlocked);
 
   // Corrupt DB/settings protection check + DB stats
   const dbs = await js('window.kestrel.dbStats()');

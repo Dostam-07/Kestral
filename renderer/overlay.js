@@ -475,6 +475,11 @@ async function send(overrideText, extra = {}) {
 document.getElementById('quick-send').addEventListener('click', () => send());
 if (quickCloseBtn) quickCloseBtn.addEventListener('click', () => { closeAsk(); beacon.ttsStop(); });
 document.getElementById('open-dash').addEventListener('click', () => beacon.openDashboard());
+const unlockButton = document.getElementById('quick-unlock');
+function showLock(locked) { unlockButton.classList.toggle('hidden', !locked); }
+beacon.on('kill:locked', showLock);
+beacon.status().then(result => { if (result.ok) showLock(result.data.killed); });
+unlockButton.addEventListener('click', () => beacon.resetKillSwitch());
 document.getElementById('kill-btn').addEventListener('click', () => beacon.killSwitch('beacon'));
 document.getElementById('task-stop').addEventListener('click', () => beacon.killSwitch('task_pill'));
 const clearButton=document.getElementById('quick-clear');

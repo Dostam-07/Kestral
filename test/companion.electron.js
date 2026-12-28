@@ -130,10 +130,23 @@ async function run() {
     assert.equal(state.data.status,'cancelled');
     assert.equal(state.data.results.length,0);
     assert.equal((await js('window.beacon.status()')).data.killed,false,'spoken stop must leave future commands usable');
+    dash.close();
+    await sleep(250);
+    assert.ok(dash.isDestroyed() || !dash.isVisible());
+    await ask('stop');
+    assert.equal((await js('window.beacon.status()')).data.killed,false);
     await js("window.beacon.killSwitch('panic')");
     await ask('bas');
     assert.equal((await js('window.beacon.status()')).data.killed,true,'speech must not clear panic');
     assert.equal((await ask('17 plus 5')).data.text,'22');
+    await js("openAsk()");
+    await sleep(500);
+    assert.ok(await js("document.querySelector('#quick-unlock')?.getClientRects().length"), 'show emergency recovery in companion');
+    await js("document.querySelector('#quick-unlock').click()");
+    await sleep(200);
+    assert.equal((await js('window.beacon.status()')).data.killed,false);
+    assert.equal(await js("document.querySelector('#quick-unlock').getClientRects().length"),0);
+    console.log('Emergency lock survives speech, then clears from the companion');
     return;
   }
   const initial = perch.getBounds();

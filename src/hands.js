@@ -86,6 +86,7 @@ function createHands({
   actionSpeed = () => 'balanced',
   idleGuardMs = 500,
   strictPasswordCheck = false,
+  onLockChange = () => {},
   onLog = () => {}
 } = {}) {
   let killed = false;
@@ -93,6 +94,7 @@ function createHands({
   let killCount = 0;
 
   function kill(reason = 'kill_switch') {
+    const wasKilled = killed;
     if (reason !== 'stop_command') killed = true;
     killCount++;
     for (const child of activeChildren) {
@@ -102,12 +104,14 @@ function createHands({
     if (consent && typeof consent.cancelAll === 'function') {
       consent.cancelAll(reason);
     }
+    if (killed !== wasKilled) onLockChange(killed);
     onLog({ event: 'kill', reason, at: Date.now() });
     return { ok: true, killed, reason };
   }
 
   function resetKillSwitch() {
     killed = false;
+    onLockChange(false);
     return { ok: true, killed: false };
   }
 

@@ -6,7 +6,7 @@ const EVENT_CHANNELS = [
   'beacon:open-ask', 'workflow:event',
   'voice:toggle', 'voice:state', 'voice:install-done',
   'consent:event', 'task:event', 'proactive:event',
-  'focus:event', 'kill:triggered', 'guide:changed', 'tts:state', 'guide:state', 'guide:style', 'locale:changed',
+  'focus:event', 'kill:triggered', 'kill:locked', 'guide:changed', 'tts:state', 'guide:state', 'guide:style', 'locale:changed',
   'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'appcontrol:progress', 'computeruse:event',
   'realtime:event', 'realtime:audio', 'realtime:transcript', 'keys:expiry-report'
 ];

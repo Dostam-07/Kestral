@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const CHANNELS = [
   'llm:token', 'llm:done', 'llm:route', 'beacon:open-ask', 'beacon:layout', 'beacon:docked',
-  'beacon:bubble', 'beacon:corner', 'task:event', 'kill:triggered', 'guide:changed', 'guide:state', 'voice:toggle', 'guide:style',
+  'beacon:bubble', 'beacon:corner', 'task:event', 'kill:triggered', 'kill:locked', 'guide:changed', 'guide:state', 'voice:toggle', 'guide:style',
   'alwayson:state', 'alwayson:utterance', 'specialist:changed', 'planner:progress', 'settings:changed',
   'realtime:event', 'realtime:audio', 'realtime:transcript', 'keys:expiry-report', 'perch:meeting',
   'beacon:emblem','privacy:changed','consent:event'
@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('beacon', {
   taskPlanRun: (payload) => ipcRenderer.invoke('task:plan-run', payload),
   ttsStop: () => ipcRenderer.invoke('tts:stop'),
   killSwitch: (reason) => ipcRenderer.invoke('app:kill', reason),
+  resetKillSwitch: () => ipcRenderer.invoke('app:kill-reset'),
   consentRespond: (id, allow) => ipcRenderer.invoke('consent:respond', { id, allow }),
   openDashboard: () => ipcRenderer.invoke('app:open-dashboard'),
   setCorner: (corner) => ipcRenderer.invoke('beacon:set-corner', corner),

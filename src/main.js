@@ -3905,7 +3905,7 @@ async function initCore() {
   voiceWorker = createVoiceWorker();
   consent = createConsentManager({ db, notify: (e) => handleConsentEvent(e) });
   // Every path (hands, tasks, app-control, agent-planner, workflows, main) shares this single consent manager.
-  hands = createHands({ actionSpeed:()=>store.get().actionSpeed, adapter: platformAdapter, consent, clipboardWrite: writeClip, onLog: (e) => db.logActivity('automation', e.event + (e.op ? ' ' + e.op : ''), e.reason || e.error || '') });
+  hands = createHands({ onLockChange: locked => broadcast('kill:locked', locked), actionSpeed:()=>store.get().actionSpeed, adapter: platformAdapter, consent, clipboardWrite: writeClip, onLog: (e) => db.logActivity('automation', e.event + (e.op ? ' ' + e.op : ''), e.reason || e.error || '') });
   actionExecutor = createActionExecutor({
     platformAdapter,
     hands,
