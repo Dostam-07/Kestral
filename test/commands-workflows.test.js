@@ -181,3 +181,14 @@ test('AI step uses ask callback and reports missing AI cleanly', async () => {
   assert.equal(r2.ok, false);
   assert.match(r2.error, /AI is not available/);
 });
+
+test('stop during the last authorization invalidates that step',async()=>{
+  const dir=tmp(), ctrl=new AbortController();
+  let called=false;
+  const wf=createWorkflows({file:path.join(dir,'commands.json'),stateFile:path.join(dir,'runs.json'),
+    system:{screenshot:async()=>{called=true;return 'late.png';}}});
+  const w=wf.save({name:'stop',steps:[{op:'screenshot'}]});
+  const result=await wf.run(w.id,{}, {signal:ctrl.signal,authorize:async()=>{ctrl.abort();return {allowed:true};}});
+  assert.equal(called,false);
+  assert.equal(result.cancelled,true);
+});

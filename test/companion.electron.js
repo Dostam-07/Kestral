@@ -66,6 +66,22 @@ async function run() {
   }
   const pj = s => perch.webContents.executeJavaScript('window.perch.'+s);
   if (process.argv.includes('--voice')) await dash.webContents.executeJavaScript("window.kestrel.settingsSet({voice:{language:'en',model:'base'}})");
+  if (process.argv.includes('--stop-run')) {
+    const call = code=>dash.webContents.executeJavaScript('window.kestrel.'+code);
+    const wf=await call("workflowsSave({name:'Stop test',steps:[{op:'wait',ms:1800},{op:'wait',ms:20}]})");
+    const run=call('workflowsRun({id:'+JSON.stringify(wf.data.id)+'})');
+    await sleep(350);
+    await ask('ruk jao');
+    const result=await run;
+    assert.equal(result.data.cancelled,true);
+    await sleep(1900);
+    const state=await call('workflowsState('+JSON.stringify(result.data.runId)+')');
+    console.log('after stop',state.data.status,state.data.results.length);
+    assert.equal(state.data.status,'cancelled');
+    assert.equal(state.data.results.length,0);
+    assert.equal((await ask('17 plus 5')).data.text,'22');
+    return;
+  }
   const initial = perch.getBounds();
   const gripHeight = () => perch.webContents.executeJavaScript("document.querySelector('#pill').getBoundingClientRect().height");
   assert.equal(await gripHeight(),6);

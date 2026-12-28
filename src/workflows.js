@@ -125,6 +125,7 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
       let res;
       try {
         if (authorize && !(await authorize(step.op)).allowed) throw new Error('Workflow step cancelled.');
+        signal?.throwIfAborted();
         if (step.op === 'open') {
           // Policy lives in consent.js: open never asks; executeCommand/executor logs it.
           const openCmd = parseCommand('open ' + step.target);
@@ -141,11 +142,17 @@ function createWorkflows({ file, stateFile, system, ask, now = () => Date.now() 
           res = await verify(step, lastResult);
         }
       } catch (e) {
-        if (e && e.name === 'AbortError') {
+        if (signal?.aborted || e?.name === 'AbortError') {
           cp.status = 'cancelled'; cp.index = i; cp.updatedAt = now(); state[runId] = cp; saveState(state);
           return { ok: false, cancelled: true, runId, error: 'Cancelled at step ' + (i + 1), results: cp.results };
         }
         res = { ok: false, error: String((e && e.message) || e) };
+      }
+      if (signal?.aborted) {
+        cp.status='cancelled'; cp.index=i+(res?.ok?1:0); cp.updatedAt=now();
+        if (res?.ok) cp.results.push({index:i,op:step.op,...res});
+        state[runId]=cp; saveState(state);
+        return {ok:false,cancelled:true,runId,error:'Workflow stopped.',results:cp.results};
       }
       cp.results.push({ index: i, op: step.op, ...res });
       cp.index = i + 1;

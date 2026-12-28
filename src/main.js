@@ -420,13 +420,14 @@ function startGuideSession({ display, target, choices, origin, matchControl = nu
     retracting: false
   };
 
+  const session = activeGuide;
   if (watchClicks) {
     // Small delay so the click that triggered a Preview button doesn't immediately retract it.
     const watchedGuide = activeGuide;
     setTimeout(() => {
       if (activeGuide !== watchedGuide || activeGuide.retracting) return;
       activeGuide.clickProc = startClickWatcher(() => {
-        if (activeGuide && !activeGuide.retracting) retractGuide('click');
+        if (activeGuide === session && !session.retracting) retractGuide('click');
       });
     }, 300);
   }
@@ -439,7 +440,7 @@ function startGuideSession({ display, target, choices, origin, matchControl = nu
       polling = true;
       try {
         const res = await getControls({ adapter: platformAdapter, hwnd: matchControl.hwnd || 0, max: 140, timeoutMs: 3500 });
-        if (!activeGuide || activeGuide.retracting || !res.ok) return;
+        if (activeGuide !== session || session.retracting || !res.ok) return;
         const found = (res.controls || []).find((c) => {
           if (matchControl.automationId && c.automationId === matchControl.automationId) return true;
           return matchControl.name && c.name === matchControl.name && (!matchControl.type || c.type === matchControl.type);
@@ -462,7 +463,7 @@ function startGuideSession({ display, target, choices, origin, matchControl = nu
     if (activeGuide.trackTimer.unref) activeGuide.trackTimer.unref();
   }
 
-  const sendShow = () => sendToMarks('marks:show', { style, choices, target: localTarget, origin: resolvedOrigin, ttlMs });
+  const sendShow = () => activeGuide === session && !session.retracting && sendToMarks('marks:show', { style, choices, target: localTarget, origin: resolvedOrigin, ttlMs });
   if (mw.webContents.isLoading()) mw.webContents.once('did-finish-load', sendShow);
   else sendShow();
 
@@ -1229,6 +1230,8 @@ function handleConsentEvent(e) {
 }
 
 async function runScreenGuidance(payload = {}) {
+  const epoch = actionStopEpoch;
+  const assertCurrent = () => { if (epoch !== actionStopEpoch) throw new Error('Stopped.'); };
   const s = store.get();
   if (s.examMode) throw new Error('Screen guidance is paused while Study Lock / Exam Mode is enabled.');
   const question = String(payload.question || '').trim().slice(0, 600) || DEFAULT_QUESTION;
@@ -1250,6 +1253,7 @@ async function runScreenGuidance(payload = {}) {
     } finally {
       if (hadBeacon && beacon && !beacon.isDestroyed()) { try { beacon.showInactive(); } catch { /* ignore */ } }
     }
+    assertCurrent();
     beaconBubble('Inspecting screen...', { streaming: true });
     windows = capture.windows;
     if (windows.ok && windows.foreground) controls = await getControls({ adapter: platformAdapter, hwnd: 0, max: 140 });
@@ -1276,6 +1280,7 @@ async function runScreenGuidance(payload = {}) {
     const matchedCta = matchCtaControl(question, controls.controls || []);
     let acc = '';
     let route = {};
+    assertCurrent();
     const rawAnswer = await chat.ask(question, {
       imageDataUrl,
       screenContext: promptText,
@@ -1283,9 +1288,10 @@ async function runScreenGuidance(payload = {}) {
       vision: true,
       promptMode: 'guidance',
       storedText: question,
-      onToken: (d) => { acc += d; beaconBubble(stripVisionBox(acc), { streaming: true }); },
+      onToken: (d) => { if (epoch !== actionStopEpoch) return; acc += d; beaconBubble(stripVisionBox(acc), { streaming: true }); },
       onRoute: (r) => { route = r || {}; }
     });
+    assertCurrent();
     const answer = stripVisionBox(rawAnswer);
     beaconBubble(answer, { streaming: false, provider: route.provider, model: route.model });
 
@@ -1332,7 +1338,7 @@ async function runScreenGuidance(payload = {}) {
       note: lastGuidance.note
     };
   } catch (e) {
-    beaconBubble('Screen guidance failed: ' + ((e && e.message) || e), { streaming: false });
+    if (epoch === actionStopEpoch) beaconBubble('Screen guidance failed: ' + ((e && e.message) || e), { streaming: false });
     throw e;
   } finally {
     if (capture && capture.file) { try { fs.unlinkSync(capture.file); } catch { /* gone */ } }
